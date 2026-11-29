@@ -38,13 +38,13 @@ by a model.
 - **Spec a header component** with its tokens.
 - **Build a card** on a scratch page, with its fill bound to a variable (12 checks).
 
-The table gives the median score of 3 runs and the input tokens for all four tasks together.
+The table gives the score and the input tokens for all four tasks together, without cache reads. The AllCrew column is the median of 3 runs. Method, tasks and how to run it: [bench/README.md](bench/README.md).
 
-| Model | Traditional: one tool per op (v1.16) | Figma MCP, `use_figma`¹ | AllCrew now |
+| Model | Traditional: one tool per op (v1.16)¹ | Figma MCP, `use_figma`¹ | AllCrew now |
 |---|---|---|---|
 | Claude Sonnet 5.5 | 1.00 · 1,323k | 0.83 · 1,326k | **1.00 · 105k** |
 | Claude Haiku 5.5 | 0.92 · 899k | 0.08 · 1,066k | **1.00 · 144k** |
-| qwen3.5 9B, local, 32k context | doesn't fit in the context | — | **1.00 · 146k** |
+| qwen3.5 9B, local, 32k context | doesn't fit in the context | — | **1.00 · 145k** |
 
 ¹ A single run.
 
