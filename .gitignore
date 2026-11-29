@@ -15,3 +15,6 @@ __pycache__/
 # generated release artifacts
 /build/*.zip
 /build/SHA256SUMS
+
+# Benchmark output: raw model answers and tool results from a live file
+bench/results/

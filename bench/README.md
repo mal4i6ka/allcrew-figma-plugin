@@ -1,0 +1,85 @@
+# Model benchmark
+
+Measures how many tokens and tool calls an agent spends on typical Figma work through the AllCrew MCP
+server, and whether the answer is right. The same tasks run against a cloud Claude model, a local Ollama
+model, and (for comparison) Figma's own remote MCP server with `use_figma`.
+
+Every answer is graded against ground truth read straight from the bridge, never by a model grading
+itself.
+
+## Tasks
+
+All four run against one live Design file through the plugin. The prompts, ground truth and graders are in
+[`tasks.mjs`](tasks.mjs).
+
+| id | kind | what the model must do |
+|---|---|---|
+| `pages` | read | list the pages and the top-level nodes of the page the designer has open |
+| `theme` | read | export one variable collection as `name → #RRGGBB`, following aliases |
+| `header` | read | give a component's layout spec (size, auto-layout, gap, padding, alignment) and every token used inside it |
+| `card` | write | build a vertical auto-layout card on a scratch page, fill bound to a colour variable, two text layers; 12 checks, including the page it lands on |
+
+The tasks name layers, a collection and a scratch page in the maintainer's test file. To run them on
+another file, change the names and the `card` truth in `tasks.mjs`.
+
+## Running
+
+Prerequisites:
+- the bridge is running (`node agent/bridge.mjs`);
+- the plugin is open in the target file, with **Allow changes** on for `card`;
+- the file has a page named `Bench scratch`;
+- the designer is on the page the read tasks expect.
+
+```bash
+node bench/model-bench.mjs --target agentic-dev --models claude:sonnet,claude:haiku --runs 3
+node bench/model-bench.mjs --target agentic-dev --models ollama:qwen3.5:9b --ctx 32768
+ALLCREW_MCP_PROFILE=local node bench/model-bench.mjs --target agentic-dev --models ollama:qwen3.5:9b --ctx 32768
+node bench/model-bench.mjs --target agentic-dev --models claude:sonnet@figma   # Figma's MCP, use_figma
+```
+
+| model spec | what runs |
+|---|---|
+| `claude:<model>` | the given Claude model through `claude -p`, with only the AllCrew MCP server and built-in tools off |
+| `ollama:<model>` | the given local model through Ollama's `/api/chat`. The MCP tool list is translated to function tools, and the server's `instructions` go into the system prompt. |
+| `…@figma` | Figma's remote MCP ([`figma-mcp.json`](figma-mcp.json)) instead of AllCrew, with the `figma-use` skill in the system prompt. Its tool description requires that skill. Sign in once with `claude --mcp-config bench/figma-mcp.json --strict-mcp-config`, then `/mcp`. |
+
+| flag | meaning |
+|---|---|
+| `--tasks` | which tasks to run |
+| `--runs` | repeats per task |
+| `--ctx` | Ollama `num_ctx` |
+| `--predict` | per-step output cap for Ollama, default 4096 |
+| `--steps` | step limit, default 16 |
+| `--mcp` | another `mcp.mjs` to test, for example a worktree |
+| `--out` | results directory |
+
+Results are written to `bench/results/`. That directory is ignored by git: the raw rows hold model output
+and tool answers from the live file.
+
+The plugin runs one call at a time, so never run two benchmark processes against the same file at once.
+The timings and failures you would get are meaningless.
+
+## Results (November 2026, Apple M1 Max, one live Design file)
+
+Median score over 3 runs, total input tokens over the 4 tasks (cache reads included).
+
+| | before compact catalogue (v1.16) | now (main after #5–#9) |
+|---|---|---|
+| Claude Sonnet 5.5 | 1.00 · 1,323k | 1.00 · ~132k |
+| Claude Haiku 5.5 | 0.92 · 899k | 1.00 · ~132k |
+| qwen3.5 9B, 32k context, compact | could not fit the ~70k-token tool list | 1.00 · ~139k · ~11 min |
+| qwen3.5 9B, 32k context, `ALLCREW_MCP_PROFILE=local` | — | 1.00 · ~202k · ~14 min |
+| Figma MCP `use_figma`, Sonnet (single run) | 0.83 · 1,326k | — |
+| Figma MCP `use_figma`, Haiku (single run) | 0.08 · 1,066k | — |
+
+What moved the numbers:
+- **Compact catalogue (#5).** 141 tool schemas (243k characters) became 5 tools and a one-line-per-group
+  catalogue (~9k characters).
+- **Recipes and signatures (#6).** Models stopped guessing parameter names. Haiku's `card` went from 0.00
+  to 1.00.
+- **String `params` accepted (#7).** Local models often send `params` as a JSON-encoded string.
+- **Forgiving operations (#8).** JSON repair, case-insensitive `node.fromJsx` types, inline variable
+  binding, `variables.get {format:"tokens"}` and `component.api` without fake variants. qwen's `theme`
+  went from 0.53–0.76 to 1.00, and its `header` from 0.00 to 1.00.
+- **Placement fixes (#9).** `parentId` inside the tree, `Collection:name`, size words. qwen's `card`
+  reached 1.00 in both modes.
