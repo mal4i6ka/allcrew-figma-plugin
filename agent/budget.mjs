@@ -193,10 +193,12 @@ export function createStore({ max = 8, ttlMs = 15 * 60_000, now = () => Date.now
   let counter = 0
   return {
     put(value) {
-      const cursor = `c${(++counter).toString(36)}${Math.random().toString(36).slice(2, 6)}`
-      entries.set(cursor, { value, at: now() })
+      // `more-…`, never a bare number: an op's own paging hands back numeric `nextCursor`s, and a
+      // model that saw both fed one to the other.
+      const id = `more-${(++counter).toString(36)}${Math.random().toString(36).slice(2, 6)}`
+      entries.set(id, { value, at: now() })
       while (entries.size > max) entries.delete(entries.keys().next().value)
-      return cursor
+      return id
     },
     get(cursor) {
       const entry = entries.get(cursor)
@@ -219,7 +221,7 @@ const TRUNCATED_BLOCK_ROOM = 640
 
 /**
  * Hold one whole answer body to `maxBytes`: within it, the body as it is; over it, the full body
- * goes into `store` and the cut one comes back with `truncated: { cursor, totalBytes, maxBytes,
+ * goes into `store` and the cut one comes back with `truncated: { moreId, totalBytes, maxBytes,
  * cuts, next }`. Shared by the bridge's `/call` and the MCP front, so a curl agent and an MCP
  * client page the same answers the same way. `next` is the caller's own instruction for reading
  * the rest — the route to use differs between the two.
@@ -230,8 +232,8 @@ export function budgetBody(body, maxBytes, store, next) {
   if (totalBytes <= maxBytes) return body
   const fitted = fitToBudget(body, Math.max(256, maxBytes - TRUNCATED_BLOCK_ROOM))
   if (fitted.cuts.length === 0) return body
-  const cursor = store.put(body)
-  return { ...fitted.value, truncated: { cursor, totalBytes, maxBytes, cuts: fitted.cuts, next } }
+  const moreId = store.put(body)
+  return { ...fitted.value, truncated: { moreId, totalBytes, maxBytes, cuts: fitted.cuts, next } }
 }
 
 /** A `maxBytes` value as a caller sent it: a non-negative integer, or `fallback` when it is
@@ -239,4 +241,22 @@ export function budgetBody(body, maxBytes, store, next) {
 export function budgetOf(value, fallback) {
   const n = Number(value)
   return value !== undefined && value !== null && value !== '' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback
+}
+
+/** The id a continuation call names: `moreId`, or the `cursor` / `id` older callers send. */
+export function moreIdOf(body) {
+  for (const key of ['moreId', 'id', 'cursor']) {
+    if (body?.[key] !== undefined && body[key] !== null && body[key] !== '') return body[key]
+  }
+  return undefined
+}
+
+/** Why a continuation id found nothing — and when it is plainly an op's own paging cursor, where
+ * that one goes instead. */
+export function staleMoreId(id) {
+  const opCursor = typeof id === 'number' || (typeof id === 'string' && /^\d+$/.test(id))
+  return opCursor
+    ? `${id} is an op's own paging cursor (its nextCursor) — call that op again with params.cursor: ${id} and the same filters. ` +
+        'This route reads only a cut answer, by its truncated.moreId.'
+    : 'that moreId has expired or was never issued — run the op again (narrower, if you can).'
 }

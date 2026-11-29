@@ -338,3 +338,59 @@ export function groupByCollection<C extends CollectionLike, V extends VariableLi
   }
   return out
 }
+
+/** A value as a token file writes it: a colour as hex, anything else as itself. */
+function tokenValue(value: unknown): unknown {
+  if (value && typeof value === 'object' && 'r' in value && 'g' in value && 'b' in value) {
+    return hexOf(value as { r: number; g: number; b: number; a?: number })
+  }
+  return value
+}
+
+/** A variable name as a CSS custom property: `bg/surface default` → `--bg-surface-default`. */
+export function cssName(name: string): string {
+  return '--' + name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+}
+
+interface TokenRow {
+  readonly entry: { readonly name: string; readonly collectionId: string; readonly valuesByMode: Readonly<Record<string, unknown>> }
+  /** Per mode id: what resolveVariableValue answered — `{ value }` or `{ error }`. */
+  readonly resolved?: Readonly<Record<string, unknown>>
+}
+
+/**
+ * Variables as a token file: per collection, per mode NAME, `{ "<variable name>": value }` with
+ * every alias already followed — and the same as CSS custom properties, the default mode under
+ * `:root`, every other under `[data-mode="<name>"]`. Measured: a model asked for a theme's tokens
+ * rewrote 38 values by hand from the compact answer, and got a quarter of them wrong.
+ */
+export function tokensOf(
+  collections: readonly { readonly id: string; readonly name: string; readonly defaultModeId?: string }[],
+  rows: readonly TokenRow[],
+  modesOf: (collection: { readonly id: string }) => readonly { readonly modeId: string; readonly name: string }[]
+): { collections: Array<{ name: string; modes: Record<string, Record<string, unknown>> }>; css: string; unresolved?: string[] } {
+  const unresolved: string[] = []
+  const out: Array<{ name: string; modes: Record<string, Record<string, unknown>> }> = []
+  const css: string[] = []
+  for (const collection of collections) {
+    const mine = rows.filter((row) => row.entry.collectionId === collection.id)
+    if (mine.length === 0) continue
+    const modes: Record<string, Record<string, unknown>> = {}
+    for (const mode of modesOf(collection)) {
+      const values: Record<string, unknown> = {}
+      for (const row of mine) {
+        const resolved = row.resolved?.[mode.modeId] as { value?: unknown; error?: string } | undefined
+        const raw = row.entry.valuesByMode[mode.modeId]
+        if (resolved && 'value' in resolved) values[row.entry.name] = tokenValue(resolved.value)
+        else if (!ALIAS(raw) && raw !== undefined) values[row.entry.name] = tokenValue(raw)
+        else unresolved.push(`${row.entry.name} (${mode.name})`)
+      }
+      modes[mode.name] = values
+      const selector = mode.modeId === collection.defaultModeId ? ':root' : `[data-mode="${mode.name}"]`
+      const lines = Object.entries(values).map(([name, value]) => `  ${cssName(name)}: ${typeof value === 'number' ? `${value}px` : String(value)};`)
+      css.push(`/* ${collection.name} · ${mode.name} */\n${selector} {\n${lines.join('\n')}\n}`)
+    }
+    out.push({ name: collection.name, modes })
+  }
+  return { collections: out, css: css.join('\n\n'), ...(unresolved.length ? { unresolved } : {}) }
+}

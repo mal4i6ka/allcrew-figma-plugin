@@ -87,7 +87,7 @@ test('node.bind binds and unbinds a FLOAT variable on layer opacity', async (t) 
   const bound = (await op.run({
     bindings: [{ node: node.id, field: 'opacity', variable: variable.name }],
   })) as { bound: number; failed: number }
-  assert.deepEqual(bound, { dryRun: false, total: 1, bound: 1, failed: 0, results: [{
+  assert.deepEqual(bound, { dryRun: false, total: 1, bound: 1, failed: 0, changes: ['Muted card (1:2) opacity: unbound → opacity/muted'], results: [{
     node: '1:2',
     name: 'Muted card',
     field: 'opacity',
@@ -96,6 +96,7 @@ test('node.bind binds and unbinds a FLOAT variable on layer opacity', async (t) 
     target: 'node',
     detail: 'opacity',
     before: 'unbound',
+    after: 'opacity/muted',
   }] })
   assert.equal(boundVariables.opacity.id, variable.id)
 
@@ -246,4 +247,57 @@ test('node.style applies a LIBRARY text style — by its id, by the key inside i
   const bare = (await op.run({ assignments: [{ node: '1:3', field: 'text', like: '1:2' }, { node: '1:3', field: 'text' }] })) as Report
   assert.equal(bare.applied, 1, 'like copies whatever the model has now')
   assert.match(String(bare.results[1].error), /missing "style"/)
+})
+
+test('node.fromJsx binds the variables its tree names, in the same call, and lists each change', async (t) => {
+  const { REACH_OPS } = await import('./reach-ops.ts')
+  const variable = { id: 'VariableID:o', name: 'opacity/muted', resolvedType: 'FLOAT', scopes: ['OPACITY'] } as unknown as Variable
+  const page = { id: '0:1', type: 'PAGE', parent: null, appendChild() {} }
+  const byId = new Map<string, any>()
+  let next = 10
+  const build = (el: any, parent: any): any => {
+    const boundVariables: Record<string, VariableAlias> = {}
+    const node: any = {
+      id: `1:${next++}`,
+      name: el.props?.name ?? el.type,
+      type: el.type === 'AutoLayout' ? 'FRAME' : el.type.toUpperCase(),
+      parent,
+      opacity: 1,
+      boundVariables,
+      setBoundVariable(field: string, value: Variable | null) {
+        if (value) boundVariables[field] = { type: 'VARIABLE_ALIAS', id: value.id }
+      },
+    }
+    if (el.type !== 'Text') node.children = el.children.filter((c: any) => typeof c === 'object').map((c: any) => build(c, node))
+    byId.set(node.id, node)
+    return node
+  }
+  const previousFigma = globalThis.figma
+  const writableGlobal = globalThis as unknown as { figma: unknown }
+  writableGlobal.figma = {
+    widget: { h: (type: string, props: unknown, ...children: unknown[]) => ({ type, props, children }), AutoLayout: 'AutoLayout', Text: 'Text', Rectangle: 'Rectangle' },
+    createNodeFromJSXAsync: async (el: unknown) => build(el, page),
+    commitUndo: () => undefined,
+    notify: () => undefined,
+    currentPage: page,
+    getNodeByIdAsync: async (id: string) => byId.get(id) ?? null,
+    variables: {
+      getLocalVariablesAsync: async () => [variable],
+      getVariableByIdAsync: async (id: string) => (id === variable.id ? variable : null),
+    },
+  }
+  t.after(() => {
+    writableGlobal.figma = previousFigma
+  })
+
+  const op = REACH_OPS.find((entry) => entry.name === 'node.fromJsx')!
+  const answer = (await op.run({
+    tree: { type: 'AUTOLAYOUT', props: { name: 'Card' }, children: ['Title', { type: 'rect', props: { name: 'Veil', opacity: { variable: 'opacity/muted' } } }] },
+  })) as any
+  assert.equal(answer.created.name, 'Card')
+  assert.deepEqual(answer.nodes.children.map((c: any) => c.name), ['Text', 'Veil'])
+  assert.deepEqual(answer.bindings, { bound: 1, failed: 0, changes: [`Veil (${answer.nodes.children[1].id}) opacity: unbound → opacity/muted`] })
+  assert.equal(byId.get(answer.nodes.children[1].id).boundVariables.opacity.id, 'VariableID:o')
+  assert.match(answer.fixes.join(' '), /"AUTOLAYOUT" → AutoLayout/)
+  assert.equal(answer.warning, undefined)
 })

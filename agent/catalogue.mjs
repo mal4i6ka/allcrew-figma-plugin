@@ -159,14 +159,24 @@ export const RECIPES = [
     ops: ['variables.get'],
     text: 'tokens: variables.get {collection:"<name>"} — colours come resolved as hex; add modes:["Dark"] or name:"color/" to narrow',
   },
+  {
+    ops: ['variables.get'],
+    text:
+      'tokens to code: variables.get {collection:"<name>", format:"tokens"} → {name: value} per mode, aliases followed, plus `css` ' +
+      'custom properties — copy them, do not retype the values; complete:true means nothing more to read',
+  },
   { ops: ['variables.match'], text: 'which token is this colour: variables.match {colors:["#FB5B0A"]}' },
   {
-    ops: ['node.fromJsx', 'node.get', 'node.bind'],
+    ops: ['node.fromJsx'],
     text:
-      'create layers: node.fromJsx {parentId?, tree:{type:"AutoLayout", props:{name:"Card", direction:"vertical", width:320, ' +
-      'padding:16, spacing:8, cornerRadius:12, fill:"#FFFFFF"}, children:[{type:"Text", props:{name:"Title", fontSize:16}, ' +
-      'children:["Hello"]}]}} → node.get {nodeId:"<created.id>", depth:2} for the child ids → node.bind {bindings:[{node:"<id>", ' +
-      'field:"fill", variable:"<variable name or id>"}]}',
+      'create layers, tokens bound in the same call: node.fromJsx {parentId?, tree:{type:"AutoLayout", props:{name:"Card", ' +
+      'direction:"vertical", width:320, padding:16, spacing:8, cornerRadius:12, fill:{variable:"<variable name>"}}, ' +
+      'children:[{type:"Text", props:{name:"Title", fontSize:16, fill:{variable:"<name>"}}, children:["Hello"]}]}} — the answer ' +
+      'lists the created ids (`nodes`) and each binding as before → after; trust it, do not delete and rebuild',
+  },
+  {
+    ops: ['node.bind'],
+    text: 'bind tokens on existing layers: node.bind {bindings:[{node:"<id>", field:"fill", variable:"<name>"}]} — `changes` says before → after per layer',
   },
   { ops: ['node.screenshot'], text: 'check what you drew: node.screenshot {nodeId}' },
   {
@@ -179,7 +189,7 @@ export const RECIPES = [
  * the guessing starts. Keyed `op.param`; checked against the registry by test. */
 export const PARAM_SHAPES = {
   'node.bind.bindings': '[{node, field, variable}]',
-  'node.fromJsx.tree': '{type, props?, children?}',
+  'node.fromJsx.tree': '{type, props?: {…, fill?: {variable}}, children?}',
   'variables.set.updates': '[{variable, mode?, value}]',
   'node.build.nodes': '<node.spec answer>.nodes',
 }

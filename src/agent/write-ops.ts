@@ -283,6 +283,8 @@ interface BindResult {
    * write happened and not what it displaced, so it cannot be reviewed or reversed from itself.
    * Written for a dry run too: that is the whole point of previewing one. */
   before?: string
+  /** What it holds now: the variable's name, or "unbound". */
+  after?: string
   error?: string
 }
 
@@ -1171,6 +1173,7 @@ export const WRITE_OPS: readonly OpDef[] = [
                 target: where,
                 detail,
                 before,
+                after: variable ? variable.name : 'unbound',
               })
             } catch (err) {
               results.push({
@@ -1204,6 +1207,13 @@ export const WRITE_OPS: readonly OpDef[] = [
         total: results.length,
         bound: bound.length,
         failed: results.length - bound.length,
+        // One line per write, said as the change it made — measured, a model that saw only
+        // `bound: 1` re-read the node, misread it, and deleted and rebuilt the card twice.
+        changes: results.map((entry) =>
+          entry.ok
+            ? `${entry.name} (${entry.node}) ${entry.field}: ${entry.before ?? 'unbound'} → ${entry.after}${dryRun ? ' (dry run)' : ''}`
+            : `${entry.name} (${entry.node}) ${entry.field}: FAILED — ${entry.error}`
+        ),
         results,
       }
     },

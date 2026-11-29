@@ -70,7 +70,8 @@ test('compact by default: grouped by collection, mode names, hex, aliases by nam
   install()
   const answer = await run({ maxBytes: 0 })
   assert.equal(answer.total, 61)
-  assert.equal(answer.truncated, false)
+  assert.equal('truncated' in answer, false, 'op paging never says truncated — that word is the MCP cut')
+  assert.match(answer.next, /^nothing — 61 of 61 variables/)
   const [themeOut, paletteOut] = answer.collections
   assert.deepEqual(themeOut.modes, ['Light', 'Dark'])
   assert.deepEqual(
@@ -128,4 +129,22 @@ test('only colour aliases are resolved by default, and only once each', async ()
   const paged = await run({ maxBytes: 1500 })
   assert.equal(paged.complete, false)
   assert.equal(typeof paged.nextCursor, 'number')
+})
+
+test('paging names the op, not allcrew_channel_more', async () => {
+  install()
+  const paged = await run({ maxBytes: 1500 })
+  assert.match(paged.next, /variables\.get again with params\.cursor: \d+ .*not allcrew_channel_more/)
+})
+
+test('format: "tokens" is name → value per mode with aliases followed, and the same as CSS', async () => {
+  install()
+  const answer = await run({ format: 'tokens', collection: 'Theme', maxBytes: 0 })
+  assert.deepEqual(answer.collections, [
+    { name: 'Theme', modes: { Light: { 'surface/default': '#FBFBFB' }, Dark: { 'surface/default': '#1A334D' } } },
+  ])
+  assert.match(answer.css, /:root \{\n  --surface-default: #FBFBFB;\n\}/)
+  assert.match(answer.css, /\[data-mode="Dark"\] \{\n  --surface-default: #1A334D;/)
+  assert.equal(answer.complete, true)
+  assert.equal(answer.unresolved, undefined)
 })

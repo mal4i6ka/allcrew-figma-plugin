@@ -162,7 +162,7 @@ test('a set whose definitions Figma refuses reports the refusal instead of empty
   assert.equal(api.propertiesError, 'Component set has existing errors')
   assert.deepEqual(api.axes, [])
   // The members are still real and still addressable — that much never depended on the getter.
-  assert.equal(api.variants.length, 3)
+  assert.equal(api.variants?.length, 3)
 })
 
 /* ------------------------------------------------------------ bound tokens */
@@ -210,4 +210,20 @@ test('when the budget runs out the signature survives and the gap is named', asy
   } finally {
     Date.now = realNow
   }
+})
+
+test('a plain component has no variants — its children are layers, not members', async () => {
+  const card = {
+    id: '56:32431',
+    name: 'Header',
+    type: 'COMPONENT',
+    children: [layer('30:31294', 'Container', {}), layer('30:31304', 'Title', {})],
+    getCSSAsync: async () => ({}),
+  }
+  const api = await componentApi(card as never, { 'Title#1:1': { type: 'TEXT', defaultValue: 'Hi' } }, undefined, { resolveToken })
+  assert.equal(api.isVariantSet, false)
+  assert.equal(api.variants, undefined)
+  assert.equal(api.defaultVariant, undefined, 'a child layer is not the default variant')
+  assert.deepEqual(api.axes, [])
+  assert.equal(api.properties.length, 1)
 })

@@ -228,6 +228,17 @@ needs to stop guessing:
   `params: "{\"tree\":{…}}"`: the right call, quoted once too many. The string is parsed, and the
   answer says so (`coerced`). This holds in call, in each batch call, and for a typed tool's `json` value.
   A string that is not valid JSON fails as `param_type`, naming the type as the problem.
+- **Broken JSON is repaired, near-miss names are read.** A params string with an extra brace or a
+  trailing comma is repaired, and each repair is listed (`repaired`). When it can't be repaired,
+  the error gives the position and the text there. `node.delete` is read as `node.remove`, and
+  `nodeId`/`node`/`id` as whichever id param the op declares (`aliased`).
+- **Create and bind in one call.** In node.fromJsx, `fill: { variable: "bg/surface" }` (or
+  `"var:bg/surface"`) binds as the layers are made. The answer gives each binding as before → after
+  and the created ids, so nobody re-reads the card and rebuilds it. Types in any case, bare text and
+  node-style `layout: { mode, itemSpacing, padding }` are accepted and listed in `fixes`.
+- **Tokens ready to copy.** `variables.get { collection, format: "tokens" }` returns name → value per
+  mode with aliases followed, plus `css` custom properties. Its paging says which call reads the rest
+  (`params.cursor`, never `allcrew_channel_more`), or that the answer is complete.
 - **A default file stays the default.** With `ALLCREW_CHANNEL_AGENT_FILE` set, the instructions,
   `allcrew_channel_status` (`defaultTarget`) and the doorway's description name it, and a write
   aimed at another open file is refused before it reaches the bridge (`code: "other_file"`).
@@ -238,7 +249,9 @@ needs to stop guessing:
 - **A profile for local and small models.** `ALLCREW_MCP_PROFILE=local` lists the eleven ops a
   task starts with as typed tools — document.info, page.frames, selection.get, node.find,
   node.get, design.ir, variables.get, variables.match, node.fromJsx, node.bind, node.screenshot
-  (~10k tokens). Tokens are free to a local model; guessing costs it minutes.
+  (~10k tokens). Tokens are free to a local model; guessing costs it minutes. **Use it for
+  local models.** Measured with qwen3.5:9b on -agentic-dev: the header task went from 7 calls in
+  548 s in compact mode to 2 calls in 75 s with the profile, and its score from 0.00 to 1.00.
 
 **Back to one typed tool per op.** For a client that wants every op typed up front, start the
 server with `--tools=full` (or `ALLCREW_MCP_TOOLS=full`) — the pre-1.17 surface, unfiltered.
@@ -253,10 +266,12 @@ without the full set, `ALLCREW_MCP_GROUPS=design,variables`.
 **A budget on every answer.** Each tool takes `maxBytes` (default 48000, `ALLCREW_MCP_MAX_BYTES`
 to change it, 0 for none). An answer over it is cut *structurally* — the biggest array keeps a
 prefix of its items, the biggest string a prefix of its text, shared between them — and comes
-back with a `truncated` block: the `cursor`, and per cut its `path` plus `nextOffset` (items) or
+back with a `truncated` block: the `moreId`, and per cut its `path` plus `nextOffset` (items) or
 `nextByteOffset` (text), the same continuation NODE_EXPORT uses for parted renders. Read the rest
-with `allcrew_channel_more { cursor, path, offset }`; each page carries its own next offset until
-`last: true`. Narrower params on the op itself are usually cheaper than paging — see
+with `allcrew_channel_more { moreId, path, offset }`; each page carries its own next offset until
+`last: true`. This is not an op's own paging. A `nextCursor` (variables.get, node.find, …) goes back
+to that op as `params.cursor`, and `allcrew_channel_more` says so when it is given one. The older
+name `cursor` is still accepted. Narrower params on the op itself are usually cheaper than paging — see
 [Heavy reads](#heavy-reads-ask-for-less).
 
 Everything else carries over unchanged: the read/write gates still decide (a mutating op is

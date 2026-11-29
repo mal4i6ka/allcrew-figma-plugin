@@ -53,12 +53,16 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { fidelityInstructions } from './design-policy.mjs'
-import { budgetBody, budgetOf as parseBudget, createStore, continuation } from './budget.mjs'
+import { budgetBody, budgetOf as parseBudget, createStore, continuation, moreIdOf, staleMoreId } from './budget.mjs'
 import { buildCatalogue, catalogueText, groupOf, rosterSignature, selectOps } from './catalogue.mjs'
 import {
   LOCAL_PROFILE,
   coerceParamValues,
+  aliasParams,
+  aliasedNote,
   coercedNote,
+  parseLenient,
+  resolveOpAlias,
   otherFileWrite,
   paramsObject,
   playbook,
@@ -198,7 +202,7 @@ const FILE_KEY_PROP = {
  * cut is reported with how to read the rest (allcrew_channel_more). */
 const MAX_BYTES_PROP = {
   type: 'number',
-  description: 'Answer budget in bytes (default 48000, 0 = none). Bigger answers come back cut, marked truncated, with a cursor for the rest.',
+  description: 'Answer budget in bytes (default 48000, 0 = none). Bigger answers come back cut, marked truncated, with a moreId for the rest.',
 }
 /** Which params each op declares — so `maxBytes` is forwarded only to ops that budget themselves. */
 const opDeclares = new Map()
@@ -428,19 +432,19 @@ const DISCOVERY_TOOLS = [
     title: 'Read More Of An AllCrew Answer',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description:
-      'Read the part of an answer the size budget cut. A cut answer carries truncated.cursor and truncated.cuts — each cut ' +
+      'Read the part of an answer the size budget cut. A cut answer carries truncated.moreId and truncated.cuts — each cut ' +
       'names a path and a nextOffset (array items) or nextByteOffset (text). Pass them back here; the page carries its own ' +
-      'next offset until last: true.',
+      'next offset until last: true. Not for an op\'s own paging: a `nextCursor` goes back to that op as params.cursor.',
     inputSchema: {
       type: 'object',
       properties: {
-        cursor: { type: 'string', description: 'truncated.cursor from the cut answer.' },
+        moreId: { type: 'string', description: 'truncated.moreId from the cut answer.' },
         path: { type: 'string', description: 'The cut path, e.g. result.variables.' },
         offset: { type: 'number', description: 'Array item to resume from (nextOffset).' },
         byteOffset: { type: 'number', description: 'Character to resume a cut text from (nextByteOffset).' },
         maxBytes: { type: 'number', description: 'Budget for this page; defaults to the server budget.' },
       },
-      required: ['cursor', 'path'],
+      required: ['moreId', 'path'],
     },
   },
 ]
@@ -534,7 +538,7 @@ export function applyBudget(result, maxBytes, store = answers) {
     result.structuredContent,
     maxBytes,
     store,
-    'allcrew_channel_more { cursor, path, offset: nextOffset } (or byteOffset: nextByteOffset for text). ' +
+    'allcrew_channel_more { moreId, path, offset: nextOffset } (or byteOffset: nextByteOffset for text). ' +
       'Narrower params on the op itself (nodeId, depth, fields, collection, modes) are usually cheaper than paging.'
   )
   return cut === result.structuredContent ? result : structuredResult(cut)
@@ -574,17 +578,16 @@ async function callTool(name, args, signal) {
   }
 
   if (name === 'allcrew_channel_more') {
-    const full = typeof params.cursor === 'string' ? answers.get(params.cursor) : undefined
-    if (full === undefined) {
-      return structuredResult({ error: 'that cursor has expired or was never issued — run the op again (narrower, if you can).' }, true)
-    }
+    const moreId = moreIdOf(params)
+    const full = typeof moreId === 'string' ? answers.get(moreId) : undefined
+    if (full === undefined) return structuredResult({ error: staleMoreId(moreId), code: 'more_expired' }, true)
     const page = continuation(full, String(params.path || ''), {
       offset: params.offset,
       byteOffset: params.byteOffset,
       maxBytes: maxBytes || DEFAULT_MAX_BYTES || 48_000,
     })
     if (page.error) return structuredResult(page, true)
-    return structuredResult({ cursor: params.cursor, ...page })
+    return structuredResult({ moreId, ...page })
   }
 
   if (name === 'allcrew_channel_status') {
@@ -608,39 +611,38 @@ async function callTool(name, args, signal) {
     const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
     const prepared = await prepareParams(op, params.params, 'params', signal)
     if (prepared.error) return paramsError(prepared.error)
-    const refused = await guardTarget(target, [op], signal)
+    const refused = await guardTarget(target, [prepared.op], signal)
     if (refused) return refused
     return finish(
       await bridge(
         'POST',
         '/call',
         {
-          op,
+          op: prepared.op,
           params: prepared.params,
           ...(target ? { target } : {}),
           ...(fileKey ? { fileKey } : {}),
         },
         signal
       ),
-      [op],
+      [prepared.op],
       maxBytes,
-      prepared.coerced
+      prepared.fixes
     )
   }
 
   if (name === 'allcrew_channel_batch') {
     let calls = Array.isArray(params.calls) ? params.calls : null
-    const coerced = []
+    const fixes = { coerced: [], repaired: [], aliased: [] }
     if (typeof params.calls === 'string') {
       // The same one-quote-too-many, a level up: the whole list as a JSON string.
-      try {
-        const parsed = JSON.parse(params.calls)
-        if (Array.isArray(parsed)) {
-          calls = parsed
-          coerced.push('calls')
-        }
-      } catch {}
-      if (!calls) return paramsError(stringParamsError('calls').replace('a JSON object', 'a JSON array of { op, params }'))
+      const parsed = parseLenient(params.calls)
+      if (Array.isArray(parsed?.value)) {
+        calls = parsed.value
+        fixes.coerced.push('calls')
+        if (parsed.repaired) fixes.repaired.push(...parsed.repaired.map((fix) => `calls: ${fix}`))
+      }
+      if (!calls) return paramsError(stringParamsError('calls', parsed?.error).replace('a JSON object', 'a JSON array of { op, params }'))
     }
     if (calls && calls.length > 0) {
       const prepared = []
@@ -651,8 +653,8 @@ async function callTool(name, args, signal) {
         }
         const one = await prepareParams(call.op, call.params, `calls[${index}].params`, signal)
         if (one.error) return paramsError(one.error)
-        coerced.push(...one.coerced)
-        prepared.push(one.params === call.params ? call : { ...call, params: one.params })
+        for (const key of Object.keys(fixes)) fixes[key].push(...one.fixes[key])
+        prepared.push(one.params === call.params && one.op === call.op ? call : { ...call, op: one.op, params: one.params })
       }
       calls = prepared
     }
@@ -681,7 +683,7 @@ async function callTool(name, args, signal) {
       ),
       names,
       maxBytes,
-      coerced
+      fixes
     )
   }
 
@@ -703,15 +705,17 @@ async function callTool(name, args, signal) {
   // `maxBytes` is the MCP layer's own unless the op declares it too (design.ir, variables.get
   // budget themselves, structurally) — then it travels on and both agree on the same number.
   if (!opDeclares.get(op)?.has('maxBytes')) delete params.maxBytes
-  const typed = coerceParamValues(params, (await currentCatalogue(signal)).ops.find((entry) => entry.name === op)?.params)
+  const specs = (await currentCatalogue(signal)).ops.find((entry) => entry.name === op)?.params
+  const typed = coerceParamValues(params, specs)
   if (typed.error) return paramsError(typed.error)
+  const named = aliasParams(op, typed.params, specs)
   const refused = await guardTarget(target, [op], signal)
   if (refused) return refused
   return finish(
-    await bridge('POST', '/call', { op, params: typed.params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal),
+    await bridge('POST', '/call', { op, params: named.params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal),
     [op],
     maxBytes,
-    typed.coerced
+    { coerced: typed.coerced, repaired: typed.repaired, aliased: named.aliased }
   )
 }
 
@@ -720,10 +724,21 @@ async function callTool(name, args, signal) {
 async function prepareParams(opName, raw, label, signal) {
   const top = paramsObject(raw, label)
   if (top.error) return top
-  const spec = (await currentCatalogue(signal)).ops.find((entry) => entry.name === opName)?.params
-  const inner = coerceParamValues(top.params, spec)
+  const catalogue = await currentCatalogue(signal)
+  const { op, aliased: opAliased } = resolveOpAlias(opName, catalogue)
+  const specs = catalogue.ops.find((entry) => entry.name === op)?.params
+  const inner = coerceParamValues(top.params, specs)
   if (inner.error) return inner
-  return { params: inner.params, coerced: [...(top.coerced ? [label] : []), ...inner.coerced] }
+  const named = aliasParams(op, inner.params, specs)
+  return {
+    op,
+    params: named.params,
+    fixes: {
+      coerced: [...(top.coerced ? [label] : []), ...inner.coerced],
+      repaired: [...(top.repaired || []).map((fix) => `${label}: ${fix}`), ...inner.repaired],
+      aliased: [...(opAliased ? [opAliased] : []), ...named.aliased],
+    },
+  }
 }
 
 /** Params of the wrong type — said as a type problem, so a model does not hunt for a missing field. */
@@ -733,15 +748,24 @@ function paramsError(error) {
 
 /** Bridge answer → tool result: shaped, reviewed (schema on a param error, node.build that made
  * nothing flagged), then held to the budget — review first, so a hint is never the part cut. */
-async function finish(answer, opNames, maxBytes, coerced = []) {
+async function finish(answer, opNames, maxBytes, fixes = {}) {
   const catalogue = catalogueCache.catalogue
   let reviewed = reviewResult(toResult(answer), opNames, catalogue, (op) => describeOp(op, catalogue))
-  if (coerced.length > 0) {
-    const note = coercedNote(coerced)
+  const { coerced = [], repaired = [], aliased = [] } = fixes
+  const notes = [
+    ...(coerced.length ? [coercedNote(coerced, repaired)] : []),
+    ...(aliased.length ? [aliasedNote(aliased)] : []),
+  ]
+  if (notes.length > 0) {
     reviewed = {
       ...reviewed,
-      content: [{ type: 'text', text: `${reviewed.content?.[0]?.text ?? ''}\n\n${note}` }],
-      structuredContent: { ...(reviewed.structuredContent || {}), coerced },
+      content: [{ type: 'text', text: `${reviewed.content?.[0]?.text ?? ''}\n\n${notes.join('\n')}` }],
+      structuredContent: {
+        ...(reviewed.structuredContent || {}),
+        ...(coerced.length ? { coerced } : {}),
+        ...(repaired.length ? { repaired } : {}),
+        ...(aliased.length ? { aliased } : {}),
+      },
     }
   }
   return applyBudget(reviewed, maxBytes)

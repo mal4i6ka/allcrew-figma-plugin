@@ -320,7 +320,7 @@ test('an answer over maxBytes comes back cut, marked truncated, and allcrew_chan
     fakeBridge(() => roster('figma'), () => ({ ok: true, op: 'variables.get', file: 'F', handle: 'f', result: { variables } }))
     const first = await mcp.callTool('allcrew_channel_call', { op: 'variables.get', maxBytes: 3000 })
     const { truncated } = first.structuredContent
-    assert.ok(truncated?.cursor, 'a cut answer carries a cursor')
+    assert.ok(truncated?.moreId, "a cut answer carries a moreId")
     assert.ok(first.content[0].text.length <= 3500)
     const cut = truncated.cuts.find((c) => c.path === 'result.variables')
     assert.equal(cut.total, 400)
@@ -328,7 +328,7 @@ test('an answer over maxBytes comes back cut, marked truncated, and allcrew_chan
     const names = first.structuredContent.result.variables.map((v) => v.name)
     let offset = cut.nextOffset
     for (let guard = 0; guard < 200 && offset !== undefined; guard++) {
-      const page = await mcp.callTool('allcrew_channel_more', { cursor: truncated.cursor, path: cut.path, offset, maxBytes: 3000 })
+      const page = await mcp.callTool('allcrew_channel_more', { moreId: truncated.moreId, path: cut.path, offset, maxBytes: 3000 })
       names.push(...page.structuredContent.items.map((v) => v.name))
       offset = page.structuredContent.nextOffset
     }
@@ -448,22 +448,74 @@ test('params that are a string but not JSON fail as a type problem and never rea
     const fromJsx = { name: 'node.fromJsx', summary: 'Create.', mutates: true, params: { tree: { type: 'json', required: true } } }
     const calls = fakeBridge(() => [{ handle: 'f', file: 'F', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS, fromJsx] }])
     await mcp.listTools()
-    const broken = '{"tree":{"type":"AutoLayout",'
+    const broken = '{"tree":{"type": AutoLayout}}'
 
     const viaCall = await mcp.callTool('allcrew_channel_call', { op: 'node.fromJsx', params: broken })
     assert.equal(viaCall.isError, true)
     assert.equal(viaCall.structuredContent.code, 'param_type')
     assert.match(viaCall.structuredContent.error, /"params" arrived as a string; pass a JSON object, not a JSON-encoded string/)
+    assert.match(viaCall.structuredContent.error, /not valid JSON: `A` cannot start a value .* at char 17: .*"type": AutoLayout/, 'where it broke, and what is there')
 
     const viaBatch = await mcp.callTool('allcrew_channel_batch', { calls: [{ op: 'node.fromJsx', params: broken }] })
     assert.equal(viaBatch.isError, true)
     assert.match(viaBatch.structuredContent.error, /"calls\[0\]\.params" arrived as a string/)
 
-    const typed = await mcp.callTool('node_fromJsx', { tree: '{"type":"AutoLayout",' })
+    const typed = await mcp.callTool('node_fromJsx', { tree: '{"type": Frame}' })
     assert.equal(typed.isError, true)
     assert.match(typed.structuredContent.error, /"tree" arrived as a string; pass a JSON object/)
     assert.equal(calls.length, 0, 'nothing reached the bridge')
   } finally {
     globalThis.fetch = original
   }
+})
+
+test('a params string with qwen\'s extra brace is repaired, and the answer says what was mended', async () => {
+  const original = globalThis.fetch
+  try {
+    const fromJsx = { name: 'node.fromJsx', summary: 'Create.', mutates: true, params: { parentId: { type: 'string' }, tree: { type: 'json', required: true } } }
+    const calls = fakeBridge(() => [{ handle: 'f', file: 'F', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS, fromJsx] }])
+    await mcp.listTools()
+    const sent = '{"parentId":"785:5812","tree":{"type":"AutoLayout","children":[{"type":"Text","children":["blocked"]}]}}, "fill":"bg/surface"}'
+    const result = await mcp.callTool('allcrew_channel_call', { op: 'node.fromJsx', params: sent })
+    assert.equal(calls.length, 1, 'it reached the bridge')
+    assert.equal(calls[0].body.params.parentId, '785:5812')
+    assert.equal(calls[0].body.params.tree.type, 'AutoLayout')
+    assert.match(result.structuredContent.repaired[0], /params: dropped an unbalanced `}` at char \d+/)
+    assert.match(result.content[0].text, /was not valid JSON and was repaired/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('node.delete and nodeId are read as node.remove and nodes; node.bind rows take nodeId for node', async () => {
+  const original = globalThis.fetch
+  try {
+    const extra = [
+      { name: 'node.remove', summary: 'Delete nodes.', mutates: true, params: { nodes: { type: 'string[]', required: true } } },
+      { name: 'node.get', summary: 'One node.', mutates: false, params: { nodeId: { type: 'string', required: true } } },
+      { name: 'node.bind', summary: 'Bind.', mutates: true, params: { bindings: { type: 'json', required: true } } },
+    ]
+    const calls = fakeBridge(() => [{ handle: 'f', file: 'F', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS, ...extra] }])
+    await mcp.listTools()
+    const removed = await mcp.callTool('allcrew_channel_call', { op: 'node.delete', params: { nodeId: '1:2' } })
+    assert.equal(calls.at(-1).body.op, 'node.remove')
+    assert.deepEqual(calls.at(-1).body.params, { nodes: ['1:2'] })
+    assert.deepEqual(removed.structuredContent.aliased, ['node.delete → node.remove', 'nodeId → nodes'])
+    await mcp.callTool('allcrew_channel_call', { op: 'node.get', params: { id: '3:4' } })
+    assert.deepEqual(calls.at(-1).body.params, { nodeId: '3:4' })
+    await mcp.callTool('allcrew_channel_batch', { calls: [{ op: 'node.bind', params: { bindings: [{ nodeId: '5:6', field: 'fill', variable: 'bg' }] } }] })
+    assert.deepEqual(calls.at(-1).body.calls[0].params.bindings, [{ node: '5:6', field: 'fill', variable: 'bg' }])
+    await mcp.callTool('node_remove', { node: '7:8' })
+    assert.deepEqual(calls.at(-1).body.params, { nodes: ['7:8'] }, 'typed tools too')
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('allcrew_channel_more given an op\'s numeric nextCursor says where that cursor goes instead', async () => {
+  const numeric = await mcp.callTool('allcrew_channel_more', { cursor: '91', path: 'result.variables' })
+  assert.equal(numeric.isError, true)
+  assert.match(numeric.structuredContent.error, /91 is an op's own paging cursor .* params\.cursor: 91/)
+  const stale = await mcp.callTool('allcrew_channel_more', { moreId: 'more-zz', path: 'result.variables' })
+  assert.match(stale.structuredContent.error, /that moreId has expired/)
 })

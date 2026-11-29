@@ -87,11 +87,14 @@ export interface ComponentApi {
   readonly type: string
   readonly description?: string
   readonly documentationLinks?: readonly string[]
+  /** False for a plain COMPONENT: it has no variants, and its children are layers. */
+  readonly isVariantSet: boolean
   readonly defaultVariant?: { readonly id: string; readonly name: string }
   readonly axes: readonly VariantAxis[]
   readonly properties: readonly ComponentProperty[]
-  /** Every member, with its own axis values parsed - the map from a combination to a node id. */
-  readonly variants: readonly {
+  /** Every member of a set, with its own axis values parsed - the map from a combination to a
+   * node id. Absent on a plain component. */
+  readonly variants?: readonly {
     readonly id: string
     readonly name: string
     readonly values: Record<string, string>
@@ -218,7 +221,11 @@ export async function componentApi(
   propertiesError: string | undefined,
   options: ComponentApiOptions = {}
 ): Promise<ComponentApi> {
-  const members = (set.children ?? []) as readonly VariantMember[]
+  // Only a COMPONENT_SET has variants. A plain COMPONENT's children are its layers, and listing
+  // them as `variants` (with the first as `defaultVariant`) sent a model to read a sublayer as if
+  // it were the component.
+  const isVariantSet = set.type === 'COMPONENT_SET'
+  const members = (isVariantSet ? (set.children ?? []) : []) as readonly VariantMember[]
   const entries = Object.entries(definitions ?? {})
   const variantEntries = entries.filter(([, spec]) => spec.type === 'VARIANT')
   const axisDefaults = variantEntries.map(([name, spec]) => [name, String(spec.defaultValue ?? '')] as [string, string])
@@ -279,14 +286,19 @@ export async function componentApi(
           ),
         }
       : {}),
+    isVariantSet,
     ...(defaultVariant ? { defaultVariant: { id: defaultVariant.id, name: defaultVariant.name } } : {}),
     axes,
     properties,
-    variants: members.map((member) => ({
-      id: member.id,
-      name: member.name,
-      values: { ...(member.variantProperties ?? {}) },
-    })),
+    ...(isVariantSet
+      ? {
+          variants: members.map((member) => ({
+            id: member.id,
+            name: member.name,
+            values: { ...(member.variantProperties ?? {}) },
+          })),
+        }
+      : {}),
     ...(propertiesError ? { propertiesError } : {}),
     ...(ranOut
       ? {
