@@ -7,8 +7,10 @@
 import { recordEvent } from './events.ts'
 import type { OpDef } from './protocol.ts'
 
-/** The elements Figma's JSX runtime builds — the same ones a widget renders. */
-export const JSX_ELEMENTS = ['AutoLayout', 'Frame', 'Text', 'Rectangle', 'Ellipse', 'Image', 'SVG', 'Line', 'Span', 'Fragment'] as const
+import { JSX_ELEMENTS, normaliseJsx } from './jsx-normalise.ts'
+import { WRITE_OPS } from './write-ops.ts'
+
+export { JSX_ELEMENTS }
 
 type JsxRuntime = { h: (...args: unknown[]) => unknown } & Record<string, unknown>
 
@@ -35,23 +37,45 @@ export function jsxFromJson(raw: unknown, widget: JsxRuntime, where = 'tree'): u
 
 const brief = (node: BaseNode) => ({ id: node.id, name: node.name, type: node.type })
 
+/** The created tree as ids, names and types, three levels down — what the next call needs, so
+ * nobody re-reads the node to find a child. */
+function outline(node: BaseNode, depth = 3): Record<string, unknown> {
+  const kids = depth > 0 && 'children' in node ? (node as ChildrenMixin).children : []
+  return { ...brief(node), ...(kids.length ? { children: kids.map((child) => outline(child, depth - 1)) } : {}) }
+}
+
 export const REACH_OPS: readonly OpDef[] = [
   {
     name: 'node.fromJsx',
-    summary: 'Build nodes from a widget-style JSX tree given as JSON — Figma\'s createNodeFromJSXAsync.',
+    summary: 'Build nodes from a widget-style JSX tree given as JSON — and bind the variables it names, in one call.',
     agent:
-      'An alternative to node.create when the shape is easiest said as nested auto-layout: ' +
-      '{ type: "AutoLayout", props: { direction: "vertical", padding: 16, fill: "#FFF" }, children: [{ type: "Text", ' +
-      'children: ["Hi"] }] }. Props are the widget API\'s, not the node vocabulary. Read the result back with node.get.',
+      'The way to create layers: { type: "AutoLayout", props: { direction: "vertical", padding: 16, spacing: 8, ' +
+      'fill: { variable: "bg/surface" }, cornerRadius: 12 }, children: [{ type: "Text", props: { fill: "var:text/primary" }, ' +
+      'children: ["Hi"] }] }. Props are the widget API\'s; a variable named on fill, stroke, cornerRadius, spacing, padding, ' +
+      'opacity, width or height is bound in the same call — no node.bind afterwards, and the answer lists each binding as ' +
+      'before → after. Forgiving of the usual slips, each reported in `fixes`: types in any case (FRAME, auto-layout), text ' +
+      'straight inside a frame (wrapped in Text), node-vocabulary layout ({ layout: { mode, itemSpacing, padding } }, ' +
+      'layoutMode, itemSpacing, paddingLeft…, fills, borderRadius). `nodes` in the answer is the created tree\'s ids.',
     mutates: true,
     params: {
-      tree: { type: 'json', required: true, description: `{ type, props?, children? } — type one of ${JSX_ELEMENTS.join(', ')}; a child may be plain text inside Text.` },
-      parentId: { type: 'string', description: 'Where the result goes; omitted, the current page.' },
+      tree: {
+        type: 'json',
+        required: true,
+        description:
+          `{ type, props?, children? } — type one of ${JSX_ELEMENTS.join(', ')}; text inside Text. A prop value ` +
+          '{ variable: "<name>" } or "var:<name>" binds that variable.',
+      },
+      parentId: {
+        type: 'string',
+        description:
+          'The frame or page the result goes into — pass it. Omitted, the layers land on the page the designer has open, whatever that is.',
+      },
     },
     async run(params) {
       const widget = (figma as unknown as { widget?: JsxRuntime }).widget
       if (!widget?.h) throw new Error('this Figma offers no JSX runtime to plugins')
-      const element = jsxFromJson(params.tree, widget)
+      const normalised = normaliseJsx(params.tree)
+      const element = jsxFromJson(normalised.tree, widget)
       let parent: (BaseNode & ChildrenMixin) | null = null
       if (typeof params.parentId === 'string' && params.parentId !== '') {
         const found = await figma.getNodeByIdAsync(params.parentId)
@@ -60,8 +84,46 @@ export const REACH_OPS: readonly OpDef[] = [
       }
       const node = await figma.createNodeFromJSXAsync(element)
       if (parent) parent.appendChild(node)
+
+      // The variables the tree named, bound on the nodes they were named on — through node.bind
+      // itself, so the rules (types, scopes, main-component redirects) and the report are the same.
+      let bound: Record<string, unknown> | undefined
+      if (normalised.bindings.length > 0) {
+        const rows: Array<Record<string, unknown>> = []
+        const missing: string[] = []
+        for (const binding of normalised.bindings) {
+          let at: BaseNode | undefined = node
+          for (const index of binding.path) at = at && 'children' in at ? (at as ChildrenMixin).children[index] : undefined
+          if (at) rows.push({ node: at.id, field: binding.field, variable: binding.variable })
+          else missing.push(`${binding.where}: no node at that place in the built tree`)
+        }
+        const bind = WRITE_OPS.find((op) => op.name === 'node.bind')!
+        const report = rows.length ? ((await bind.run({ bindings: rows, dryRun: false })) as Record<string, unknown>) : { bound: 0, failed: 0, changes: [] }
+        bound = {
+          bound: report.bound,
+          failed: Number(report.failed ?? 0) + missing.length,
+          changes: [...((report.changes as string[]) ?? []), ...missing],
+        }
+      }
       figma.commitUndo()
-      return { created: brief(node), parent: node.parent ? brief(node.parent) : null }
+      // Where it landed, always said: a tree with no parentId goes to whatever page the designer
+      // has open, and a model that never reads this builds the right card on the wrong page.
+      let page: BaseNode | null = node.parent
+      while (page && page.type !== 'PAGE') page = page.parent
+      const placed = page ? `placed on page "${page.name}" (${page.id})` : 'placed off any page'
+      const warnings = [
+        ...(parent ? [] : ["no parentId: placed on the designer's current page; pass parentId to place it elsewhere"]),
+        ...(bound && Number(bound.failed) > 0 ? ['some variables did not bind — the layers exist; fix those with node.bind, do not rebuild'] : []),
+      ]
+      return {
+        created: brief(node),
+        placed,
+        parent: node.parent ? brief(node.parent) : null,
+        nodes: outline(node),
+        ...(bound ? { bindings: bound } : {}),
+        ...(warnings.length ? { warning: warnings.join('; ') } : {}),
+        ...(normalised.fixes.length ? { fixes: normalised.fixes } : {}),
+      }
     },
   },
 

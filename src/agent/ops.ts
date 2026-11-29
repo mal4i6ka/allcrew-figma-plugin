@@ -63,7 +63,7 @@ import { regionFills, summarizeRegions, type RegionSummary } from '../utils/vect
 import { pageOf, resolvePage } from './scope.ts'
 import { openSweep, resolveSweepRoots, SWEEP_PARAMS } from './sweep.ts'
 import { checkpoint, stopReason } from '../utils/budget.ts'
-import { compactVariable, groupByCollection, jsonBytes, pickModes } from './shape.ts'
+import { compactVariable, groupByCollection, jsonBytes, pickModes, tokensOf } from './shape.ts'
 
 /* ------------------------------------------------------------- serializers */
 
@@ -895,6 +895,7 @@ function readPropertyDefinitions(node: ComponentNode | ComponentSetNode): {
 
 /* -------------------------------------------------------------------- ops */
 
+/** compact and tokens both shape the answer; only full hands back Figma's raw entries. */
 const compactFormat = (format: unknown) => format !== 'full'
 
 export const READ_OPS: readonly OpDef[] = [
@@ -1466,7 +1467,8 @@ export const READ_OPS: readonly OpDef[] = [
       '`{ ref: "<variable name>" }` — a COLOR alias with its resolved `value: "#RRGGBB"` inside — and `complete: true` once ' +
       'the filters are exhausted, so there is nothing to re-check. `format: "full"` gives the raw Figma shape. Ask for less: ' +
       '`collection`, `modes` (["Dark"]) and `name` ("color/") filter before anything is read out, and a long answer ' +
-      'stops at `maxBytes` with `nextCursor` — call again with `cursor` for the rest. ' +
+      'stops at `maxBytes` with `nextCursor` — call variables.get again with params.cursor for the rest (not allcrew_channel_more). ' +
+      'To write tokens to code, `format: "tokens"` gives name → value per mode, aliases followed, and `css` custom properties. ' +
       'resolve: true follows alias chains per mode — a semantic token differs between Light and Dark; never collapse the modes. ' +
       '`library: true` imports every variable of every enabled library one at a time - minutes on a big file. Name a ' +
       '`collection` and only that one is imported; otherwise page it with `budgetMs` and the `nextOffset` it hands back. ' +
@@ -1497,9 +1499,12 @@ export const READ_OPS: readonly OpDef[] = [
       },
       format: {
         type: 'string',
-        enum: ['compact', 'full'],
+        enum: ['compact', 'full', 'tokens'],
         default: 'compact',
-        description: 'compact: grouped by collection, mode names, hex, aliases by name. full: the raw entries (ids, keys, valuesByMode).',
+        description:
+          'compact: grouped by collection, mode names, hex, aliases by name. full: the raw entries (ids, keys, valuesByMode). ' +
+          'tokens: ready to write to a file — per collection and mode, { "<name>": "#RRGGBB" | number | text } with every alias ' +
+          'followed, plus the same as CSS custom properties in `css`. Copy it; do not retype the values.',
       },
       cursor: {
         type: 'number',
@@ -1595,7 +1600,8 @@ export const READ_OPS: readonly OpDef[] = [
       const wantStatus = params.publishStatus === true
       /* Compact answers resolve colour aliases unless told not to: measured, a model asked for a
        * theme's colours got `{ ref }`s, then spent five more calls finding the hex. */
-      const resolveAll = params.resolve === true
+      const asTokens = params.format === 'tokens'
+      const resolveAll = params.resolve === true || (asTokens && params.resolve !== false)
       const resolveColours = compactFormat(params.format) && params.resolve === undefined
       // What the sweep itself could not finish, alongside what the page cut off: two different
       // kinds of "there is more", and a caller resumes them differently.
@@ -1621,7 +1627,7 @@ export const READ_OPS: readonly OpDef[] = [
         }
       }
 
-      const page: Array<{ entry: (typeof variables)[number]; item: Record<string, unknown> }> = []
+      const page: Array<{ entry: (typeof variables)[number]; item: Record<string, unknown>; resolved?: Record<string, unknown> }> = []
       let used = 512
       let next = cursor
       for (let i = cursor; i < variables.length && page.length < limit; i++) {
@@ -1664,7 +1670,7 @@ export const READ_OPS: readonly OpDef[] = [
         // At least one per page, so a single oversized variable still moves the cursor.
         if (maxBytes > 0 && page.length > 0 && used + cost > maxBytes) break
         used += cost
-        page.push({ entry, item })
+        page.push({ entry, item, ...(resolved ? { resolved } : {}) })
         next = i + 1
       }
       const more = next < variables.length
@@ -1674,12 +1680,18 @@ export const READ_OPS: readonly OpDef[] = [
         // Said outright, so a caller does not re-read "to make sure": this page and the ones
         // before it are everything the filters match.
         complete: !more,
-        truncated: more,
         ...(cursor > 0 ? { cursor } : {}),
-        ...(more ? { nextCursor: next, next: `call again with cursor: ${next} (same filters) for the rest` } : {}),
+        // Op paging, said so: a model that met allcrew_channel_more's cut-answer ids fed this
+        // number to it and was told the cursor had expired.
+        ...(more
+          ? { nextCursor: next, next: `call variables.get again with params.cursor: ${next} (same filters) — not allcrew_channel_more` }
+          : { next: `nothing — ${next} of ${variables.length} variables, the whole answer` }),
       }
       if (!compact) {
         return { collections, ...paging, ...progress, variables: page.map((row) => row.item) }
+      }
+      if (asTokens) {
+        return { ...paging, ...progress, ...tokensOf(collections, page, (collection) => modesOf.get(collection.id) ?? []) }
       }
       return {
         ...paging,

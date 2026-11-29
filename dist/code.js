@@ -8236,8 +8236,8 @@ ${themeBlockDeclarations(matched, theme).join("\n")}
   };
   function overflowFlag(node) {
     if (!node.clipsContent) return {};
-    const direction = node.overflowDirection;
-    return direction && direction !== "NONE" ? { overflow: OVERFLOW_DIRECTION[direction] } : {};
+    const direction2 = node.overflowDirection;
+    return direction2 && direction2 !== "NONE" ? { overflow: OVERFLOW_DIRECTION[direction2] } : {};
   }
   var MEASURED_OVERFLOW_SLACK_PX = 8;
   function measuredOverflowFlag(node) {
@@ -8306,10 +8306,10 @@ ${themeBlockDeclarations(matched, theme).join("\n")}
     }
     const inferred = readInferredAutoLayout(node);
     if (inferred && (inferred.layoutMode === "HORIZONTAL" || inferred.layoutMode === "VERTICAL")) {
-      const direction = inferred.layoutMode === "HORIZONTAL" ? "row" : "column";
+      const direction2 = inferred.layoutMode === "HORIZONTAL" ? "row" : "column";
       return {
         layout: flexLayout(inferred, node),
-        warnings: [`"${node.name}" has no Auto Layout \u2014 inferred a ${direction} flex layout from its children`]
+        warnings: [`"${node.name}" has no Auto Layout \u2014 inferred a ${direction2} flex layout from its children`]
       };
     }
     return {
@@ -8483,11 +8483,11 @@ ${themeBlockDeclarations(matched, theme).join("\n")}
     if (!transition) return {};
     try {
       const timing = transitionToCssTiming(transition);
-      const direction = "direction" in transition ? { direction: transition.direction } : {};
+      const direction2 = "direction" in transition ? { direction: transition.direction } : {};
       return {
         transition: __spreadValues(__spreadValues(__spreadValues(__spreadProps(__spreadValues({
           style: transition.type
-        }, direction), {
+        }, direction2), {
           durationMs: timing.durationMs,
           timingFunction: timing.timingFunction,
           curve: timing.curve
@@ -11242,7 +11242,7 @@ ${indent2}</${tag}>`;
     return edges;
   }
   var DIRECTIONAL_STYLES = /* @__PURE__ */ new Set(["MOVE_IN", "MOVE_OUT", "PUSH", "SLIDE_IN", "SLIDE_OUT"]);
-  function directionTransforms(style, direction) {
+  function directionTransforms(style, direction2) {
     var _a, _b, _c;
     const enter = {
       LEFT: "translateX(-100%)",
@@ -11256,9 +11256,9 @@ ${indent2}</${tag}>`;
       TOP: "translateY(100%)",
       BOTTOM: "translateY(-100%)"
     };
-    const newFrom = (_a = enter[direction]) != null ? _a : enter.RIGHT;
-    if (style === "PUSH") return { newFrom, oldTo: (_b = exit[direction]) != null ? _b : exit.RIGHT };
-    if (style === "MOVE_OUT" || style === "SLIDE_OUT") return { newFrom: "none", oldTo: (_c = exit[direction]) != null ? _c : exit.RIGHT };
+    const newFrom = (_a = enter[direction2]) != null ? _a : enter.RIGHT;
+    if (style === "PUSH") return { newFrom, oldTo: (_b = exit[direction2]) != null ? _b : exit.RIGHT };
+    if (style === "MOVE_OUT" || style === "SLIDE_OUT") return { newFrom: "none", oldTo: (_c = exit[direction2]) != null ? _c : exit.RIGHT };
     return { newFrom };
   }
   var MAX_MATCHED_LAYERS = 40;
@@ -11311,8 +11311,8 @@ ${indent2}</${tag}>`;
         return `${edge.transition.style}/${(_a2 = edge.transition.direction) != null ? _a2 : "RIGHT"}`;
       }));
       if (directional.length === animated.length && styles.size === 1) {
-        const { style, direction = "RIGHT" } = directional[0].transition;
-        const { newFrom, oldTo } = directionTransforms(style, direction);
+        const { style, direction: direction2 = "RIGHT" } = directional[0].transition;
+        const { newFrom, oldTo } = directionTransforms(style, direction2);
         if (newFrom !== "none") {
           lines.push(
             "@keyframes pgvt-enter {",
@@ -20121,10 +20121,10 @@ ${scrollGuards}` : project.css;
     node.fills = [solid2(hex5)];
     return node;
   }
-  function autoLayout(name, direction, gap) {
+  function autoLayout(name, direction2, gap) {
     const frame3 = figma.createFrame();
     frame3.name = name;
-    frame3.layoutMode = direction;
+    frame3.layoutMode = direction2;
     frame3.itemSpacing = gap;
     frame3.primaryAxisSizingMode = "AUTO";
     frame3.counterAxisSizingMode = "AUTO";
@@ -21121,9 +21121,9 @@ ${scrollGuards}` : project.css;
       if (delta > 0.01) up++;
       else if (delta < -0.01) down++;
     }
-    const direction = down > up ? -1 : up > down ? 1 : 0;
-    if (direction === 0) return outliers;
-    const follows = (earlier, later) => direction < 0 ? earlier >= later - LADDER_BREAK : earlier <= later + LADDER_BREAK;
+    const direction2 = down > up ? -1 : up > down ? 1 : 0;
+    if (direction2 === 0) return outliers;
+    const follows = (earlier, later) => direction2 < 0 ? earlier >= later - LADDER_BREAK : earlier <= later + LADDER_BREAK;
     for (let i = 0; i < ladder.length; i++) {
       const previous = ladder[i - 1];
       const next = ladder[i + 1];
@@ -22386,10 +22386,10 @@ ${scrollGuards}` : project.css;
     node.fills = [solid3(hex5)];
     return node;
   }
-  function autoLayout2(name, direction, gap) {
+  function autoLayout2(name, direction2, gap) {
     const frame3 = figma.createFrame();
     frame3.name = name;
-    frame3.layoutMode = direction;
+    frame3.layoutMode = direction2;
     frame3.itemSpacing = gap;
     frame3.primaryAxisSizingMode = "AUTO";
     frame3.counterAxisSizingMode = "AUTO";
@@ -26989,11 +26989,11 @@ ${renderSections(sections)}
     }
     const cut = animation.lastIndexOf("_");
     const base = cut === -1 ? "" : animation.slice(0, cut);
-    const direction = cut === -1 ? "" : animation.slice(cut + 1);
-    if (!DIRECTIONAL_ANIMATIONS.includes(base) || !DIRECTIONS.includes(direction)) return void 0;
+    const direction2 = cut === -1 ? "" : animation.slice(cut + 1);
+    if (!DIRECTIONAL_ANIMATIONS.includes(base) || !DIRECTIONS.includes(direction2)) return void 0;
     return {
       type: base,
-      direction,
+      direction: direction2,
       matchLayers: matchLayers2,
       easing,
       duration
@@ -27911,16 +27911,16 @@ ${renderSections(sections)}
         problems.push(`${where2}.stretch must be one of: ${STRETCH_BRUSHES.join(", ")}`);
         return null;
       }
-      const direction = spec.direction === void 0 ? "FORWARD" : spec.direction;
-      if (direction !== "FORWARD" && direction !== "BACKWARD") {
+      const direction2 = spec.direction === void 0 ? "FORWARD" : spec.direction;
+      if (direction2 !== "FORWARD" && direction2 !== "BACKWARD") {
         problems.push(`${where2}.direction must be FORWARD or BACKWARD`);
         return null;
       }
       return {
         step: "brush",
-        brush: { type: "BRUSH", brushType: "STRETCH", brushName: name, direction },
+        brush: { type: "BRUSH", brushType: "STRETCH", brushName: name, direction: direction2 },
         loads: "STRETCH",
-        summary: `stretch ${name}${direction === "FORWARD" ? "" : " backward"}`
+        summary: `stretch ${name}${direction2 === "FORWARD" ? "" : " backward"}`
       };
     }
     problems.push(`${where2} must name one of: dynamic, scatter, stretch \u2014 or be "BASIC"`);
@@ -28817,6 +28817,15 @@ ${renderSections(sections)}
     if (exact.length > 1) {
       const owners = await collectionNames(exact);
       throw new Error(`"${ref}" exists in ${owners.join(", ")} \u2014 qualify it as "Collection/${ref}"`);
+    }
+    const colon = ref.indexOf(":");
+    if (colon > 0) {
+      const collectionName = ref.slice(0, colon).trim().toLowerCase();
+      const variableName3 = ref.slice(colon + 1).trim();
+      const collections = await figma.variables.getLocalVariableCollectionsAsync();
+      const collection = collections.find((entry) => entry.name.toLowerCase() === collectionName);
+      const match = collection && variables.find((variable) => variable.variableCollectionId === collection.id && variable.name === variableName3);
+      if (match) return match;
     }
     const slash = ref.indexOf("/");
     if (slash > 0) {
@@ -30466,7 +30475,8 @@ ${renderSections(sections)}
   }
   async function componentApi(set, definitions, propertiesError, options = {}) {
     var _a, _b, _c, _d, _e;
-    const members = (_a = set.children) != null ? _a : [];
+    const isVariantSet = set.type === "COMPONENT_SET";
+    const members = isVariantSet ? (_a = set.children) != null ? _a : [] : [];
     const entries = Object.entries(definitions != null ? definitions : {});
     const variantEntries = entries.filter(([, spec]) => spec.type === "VARIANT");
     const axisDefaults = variantEntries.map(([name, spec]) => {
@@ -30498,7 +30508,7 @@ ${renderSections(sections)}
     }, spec.defaultValue !== void 0 ? { defaultValue: spec.defaultValue } : {}), spec.preferredValues ? { preferredValues: spec.preferredValues } : {}), {
       targets: targetsAcross(referenceMembers, defaultVariant, key)
     }));
-    return __spreadValues(__spreadValues(__spreadProps(__spreadValues(__spreadValues(__spreadValues(__spreadProps(__spreadValues({
+    return __spreadValues(__spreadValues(__spreadValues(__spreadProps(__spreadValues(__spreadProps(__spreadValues(__spreadValues(__spreadProps(__spreadValues({
       id: set.id,
       name: set.name
     }, typeof set.key === "string" ? { key: set.key } : {}), {
@@ -30507,9 +30517,12 @@ ${renderSections(sections)}
       documentationLinks: set.documentationLinks.map(
         (link) => link.uri
       )
-    } : {}), defaultVariant ? { defaultVariant: { id: defaultVariant.id, name: defaultVariant.name } } : {}), {
+    } : {}), {
+      isVariantSet
+    }), defaultVariant ? { defaultVariant: { id: defaultVariant.id, name: defaultVariant.name } } : {}), {
       axes,
-      properties,
+      properties
+    }), isVariantSet ? {
       variants: members.map((member) => {
         var _a2;
         return {
@@ -30518,7 +30531,7 @@ ${renderSections(sections)}
           values: __spreadValues({}, (_a2 = member.variantProperties) != null ? _a2 : {})
         };
       })
-    }), propertiesError ? { propertiesError } : {}), ranOut ? {
+    } : {}), propertiesError ? { propertiesError } : {}), ranOut ? {
       stoppedOn: "budgetMs",
       note: "The budget ran out before every option was diffed: options without `changes` were not measured, which is not the same as measuring them and finding nothing. Raise budgetMs, or ask for one axis at a time."
     } : {});
@@ -32918,6 +32931,45 @@ ${scripts}`, "");
     }
     return out;
   }
+  function tokenValue(value2) {
+    if (value2 && typeof value2 === "object" && "r" in value2 && "g" in value2 && "b" in value2) {
+      return hexOf2(value2);
+    }
+    return value2;
+  }
+  function cssName(name) {
+    return "--" + name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+  function tokensOf(collections, rows, modesOf2) {
+    var _a;
+    const unresolved = [];
+    const out = [];
+    const css = [];
+    for (const collection of collections) {
+      const mine = rows.filter((row) => row.entry.collectionId === collection.id);
+      if (mine.length === 0) continue;
+      const modes = {};
+      for (const mode of modesOf2(collection)) {
+        const values = {};
+        for (const row of mine) {
+          const resolved = (_a = row.resolved) == null ? void 0 : _a[mode.modeId];
+          const raw = row.entry.valuesByMode[mode.modeId];
+          if (resolved && "value" in resolved) values[row.entry.name] = tokenValue(resolved.value);
+          else if (!ALIAS(raw) && raw !== void 0) values[row.entry.name] = tokenValue(raw);
+          else unresolved.push(`${row.entry.name} (${mode.name})`);
+        }
+        modes[mode.name] = values;
+        const selector = mode.modeId === collection.defaultModeId ? ":root" : `[data-mode="${mode.name}"]`;
+        const lines = Object.entries(values).map(([name, value2]) => `  ${cssName(name)}: ${typeof value2 === "number" ? `${value2}px` : String(value2)};`);
+        css.push(`/* ${collection.name} \xB7 ${mode.name} */
+${selector} {
+${lines.join("\n")}
+}`);
+      }
+      out.push({ name: collection.name, modes });
+    }
+    return __spreadValues({ collections: out, css: css.join("\n\n") }, unresolved.length ? { unresolved } : {});
+  }
 
   // src/agent/ir-ops.ts
   function countIrNodes(node, into = {}) {
@@ -33173,9 +33225,9 @@ ${scripts}`, "");
         const tree = JSON.stringify(fileTree, null, 2);
         let inlineAnswer = null;
         if (summary) {
-          const outline = outlineTree(shaped, depth != null ? depth : 3);
-          inlineAnswer = { outline, next: 'call design.ir again with nodeId set to a node from this outline (or detail: "tree")' };
-          if (maxBytes > 0 && jsonBytes(outline) > maxBytes) {
+          const outline2 = outlineTree(shaped, depth != null ? depth : 3);
+          inlineAnswer = { outline: outline2, next: 'call design.ir again with nodeId set to a node from this outline (or detail: "tree")' };
+          if (maxBytes > 0 && jsonBytes(outline2) > maxBytes) {
             const fitted = fitTreeDepth(outlineTree(shaped, maxDepth(shaped)), maxBytes, { depth: depth != null ? depth : 3 });
             inlineAnswer = { outline: fitted.tree, truncated: { depth: fitted.depth, reason: "maxBytes" }, next: inlineAnswer.next };
           }
@@ -35105,10 +35157,10 @@ ${scripts}`, "");
   function obj(value2) {
     return typeof value2 === "object" && value2 !== null && !Array.isArray(value2) ? value2 : {};
   }
-  function frame2(name, direction, gap) {
+  function frame2(name, direction2, gap) {
     const node = figma.createFrame();
     node.name = name;
-    node.layoutMode = direction;
+    node.layoutMode = direction2;
     node.itemSpacing = gap;
     node.primaryAxisSizingMode = "AUTO";
     node.counterAxisSizingMode = "AUTO";
@@ -35344,16 +35396,16 @@ ${scripts}`, "");
         return node;
       }
       case "group": {
-        const direction = str(spec.direction, "VERTICAL").toUpperCase() === "HORIZONTAL" ? "HORIZONTAL" : "VERTICAL";
-        const node = frame2(str(spec.title, "group"), direction, num(spec.gap, 24));
+        const direction2 = str(spec.direction, "VERTICAL").toUpperCase() === "HORIZONTAL" ? "HORIZONTAL" : "VERTICAL";
+        const node = frame2(str(spec.title, "group"), direction2, num(spec.gap, 24));
         if (spec.padding !== void 0 || spec.background) {
           pad(node, num(spec.padding, 24), num(spec.padding, 24));
           node.cornerRadius = num(spec.radius, 20);
           node.fills = [solid4(str(spec.background) || chrome.panel)];
         }
-        if (spec.title && direction === "VERTICAL") node.appendChild(text2(str(spec.title), 18, "bold", chrome.ink));
+        if (spec.title && direction2 === "VERTICAL") node.appendChild(text2(str(spec.title), 18, "bold", chrome.ink));
         await applyModes(node, obj(spec.modes), ctx);
-        const inner = __spreadProps(__spreadValues({}, ctx), { width: direction === "HORIZONTAL" ? Math.floor(ctx.width / Math.max(1, list(spec.blocks).length)) : ctx.width });
+        const inner = __spreadProps(__spreadValues({}, ctx), { width: direction2 === "HORIZONTAL" ? Math.floor(ctx.width / Math.max(1, list(spec.blocks).length)) : ctx.width });
         for (const child of list(spec.blocks)) {
           const rendered = await renderBlock(child, inner);
           if (rendered) node.appendChild(rendered);
@@ -37996,12 +38048,12 @@ ${scripts}`, "");
       case "svg":
         return figma.createNodeFromSvg(plan.of);
       case "textPath": {
-        const outline = await figma.getNodeByIdAsync(plan.of);
-        if (!outline || outline.type !== "VECTOR") {
-          throw new Error(`${plan.of} is ${outline ? `a ${outline.type}` : "not a node"}, and text follows a VECTOR`);
+        const outline2 = await figma.getNodeByIdAsync(plan.of);
+        if (!outline2 || outline2.type !== "VECTOR") {
+          throw new Error(`${plan.of} is ${outline2 ? `a ${outline2.type}` : "not a node"}, and text follows a VECTOR`);
         }
         const [segment, position] = (_b = plan.at) != null ? _b : [0, 0];
-        const path = figma.createTextPath(outline, segment, position);
+        const path = figma.createTextPath(outline2, segment, position);
         const font = path.fontName;
         if (font !== figma.mixed) await ensureFont(font);
         return path;
@@ -39224,7 +39276,8 @@ ${scripts}`, "");
                   ok: true,
                   target: where2,
                   detail,
-                  before
+                  before,
+                  after: variable ? variable.name : "unbound"
                 });
               } catch (err) {
                 results.push({
@@ -39257,6 +39310,14 @@ ${scripts}`, "");
           total: results.length,
           bound: bound.length,
           failed: results.length - bound.length,
+          // One line per write, said as the change it made — measured, a model that saw only
+          // `bound: 1` re-read the node, misread it, and deleted and rebuilt the card twice.
+          changes: results.map(
+            (entry) => {
+              var _a2;
+              return entry.ok ? `${entry.name} (${entry.node}) ${entry.field}: ${(_a2 = entry.before) != null ? _a2 : "unbound"} \u2192 ${entry.after}${dryRun ? " (dry run)" : ""}` : `${entry.name} (${entry.node}) ${entry.field}: FAILED \u2014 ${entry.error}`;
+            }
+          ),
           results
         };
       }
@@ -43248,8 +43309,198 @@ ${scripts}`, "");
     }
   ];
 
-  // src/agent/reach-ops.ts
+  // src/agent/jsx-normalise.ts
   var JSX_ELEMENTS = ["AutoLayout", "Frame", "Text", "Rectangle", "Ellipse", "Image", "SVG", "Line", "Span", "Fragment"];
+  var TYPE_ALIASES = {
+    autolayout: "AutoLayout",
+    stack: "AutoLayout",
+    vstack: "AutoLayout",
+    hstack: "AutoLayout",
+    frame: "Frame",
+    text: "Text",
+    rectangle: "Rectangle",
+    rect: "Rectangle",
+    ellipse: "Ellipse",
+    circle: "Ellipse",
+    image: "Image",
+    svg: "SVG",
+    vector: "SVG",
+    line: "Line",
+    span: "Span",
+    fragment: "Fragment"
+  };
+  var TEXTUAL = /* @__PURE__ */ new Set(["Text", "Span"]);
+  var BINDABLE_PROPS = {
+    fill: "fill",
+    stroke: "stroke",
+    cornerRadius: "cornerRadius",
+    spacing: "itemSpacing",
+    padding: "padding",
+    opacity: "opacity",
+    width: "width",
+    height: "height"
+  };
+  var PAINT_PROPS = /* @__PURE__ */ new Set(["fill", "stroke"]);
+  function variableOf(value2) {
+    var _a, _b, _c;
+    if (typeof value2 === "string") {
+      const m = /^\s*var\s*[:(]\s*([^)]+?)\s*\)?\s*$/i.exec(value2);
+      return m ? m[1] : null;
+    }
+    if (value2 && typeof value2 === "object" && !Array.isArray(value2)) {
+      const v = value2;
+      const name = (_c = (_b = (_a = v.variable) != null ? _a : v.$variable) != null ? _b : v.var) != null ? _c : v.token;
+      return typeof name === "string" && name.trim() ? name.trim() : null;
+    }
+    return null;
+  }
+  function direction(value2) {
+    const v = String(value2 != null ? value2 : "").toLowerCase();
+    if (v === "vertical" || v === "column" || v === "col" || v === "v") return "vertical";
+    if (v === "horizontal" || v === "row" || v === "h") return "horizontal";
+    return void 0;
+  }
+  function paintOf(value2) {
+    const first = Array.isArray(value2) ? value2[0] : value2;
+    if (first && typeof first === "object" && !Array.isArray(first)) {
+      const paint = first;
+      if (variableOf(paint)) return paint;
+      if (typeof paint.color === "string") return paint.color;
+      if (paint.color && typeof paint.color === "object") return paint;
+    }
+    return first;
+  }
+  function translateProps(type, props) {
+    var _a, _b, _c, _d, _e;
+    const fixes = [];
+    const move = (from, to, value2 = props[from]) => {
+      delete props[from];
+      if (value2 === void 0 || to in props) return;
+      props[to] = value2;
+      fixes.push(`${from} \u2192 ${to}`);
+    };
+    const layout = props.layout;
+    if (layout && typeof layout === "object" && !Array.isArray(layout)) {
+      const l = layout;
+      delete props.layout;
+      const dir = direction((_b = (_a = l.mode) != null ? _a : l.layoutMode) != null ? _b : l.direction);
+      if (dir && !("direction" in props)) props.direction = dir;
+      const gap = (_d = (_c = l.itemSpacing) != null ? _c : l.spacing) != null ? _d : l.gap;
+      if (gap !== void 0 && !("spacing" in props)) props.spacing = gap;
+      const pad3 = (_e = l.padding) != null ? _e : paddingOf(l);
+      if (pad3 !== void 0 && !("padding" in props)) props.padding = pad3;
+      for (const [from, to] of [
+        ["primaryAxisAlignItems", "horizontalAlignItems"],
+        ["counterAxisAlignItems", "verticalAlignItems"]
+      ]) {
+        if (l[from] !== void 0 && !(to in props)) props[to] = String(l[from]).toLowerCase();
+      }
+      fixes.push("layout {\u2026} \u2192 direction/spacing/padding");
+    }
+    if ("layoutMode" in props) move("layoutMode", "direction", direction(props.layoutMode));
+    if ("flexDirection" in props) move("flexDirection", "direction", direction(props.flexDirection));
+    if (typeof props.direction === "string" && direction(props.direction) && props.direction !== direction(props.direction)) {
+      props.direction = direction(props.direction);
+    }
+    for (const from of ["itemSpacing", "gap"]) if (from in props) move(from, "spacing");
+    const pad2 = paddingOf(props);
+    if (pad2 !== void 0 && !("padding" in props)) {
+      props.padding = pad2;
+      fixes.push("padding* \u2192 padding");
+    }
+    for (const key of ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "paddingHorizontal", "paddingVertical"]) delete props[key];
+    for (const from of ["fills", "backgroundColor", "background", "color"]) {
+      if (from in props && (from !== "color" || TEXTUAL.has(type))) move(from, "fill", paintOf(props[from]));
+    }
+    if ("strokes" in props) move("strokes", "stroke", paintOf(props.strokes));
+    for (const from of ["borderRadius", "radius"]) if (from in props) move(from, "cornerRadius");
+    return fixes;
+  }
+  function paddingOf(source) {
+    const sides = ["Top", "Right", "Bottom", "Left"].map((side) => source[`padding${side}`]);
+    const h = source.paddingHorizontal;
+    const v = source.paddingVertical;
+    if (sides.every((s) => s === void 0) && h === void 0 && v === void 0) return void 0;
+    if (h !== void 0 || v !== void 0) return { horizontal: h != null ? h : 0, vertical: v != null ? v : 0 };
+    const [top, right, bottom, left] = sides.map((s) => typeof s === "number" ? s : 0);
+    return { top, right, bottom, left };
+  }
+  function normaliseJsx(raw) {
+    const fixes = [];
+    const bindings = [];
+    const element = (value2, where2, path) => {
+      var _a, _b, _c, _d;
+      if (typeof value2 === "string") return value2;
+      if (typeof value2 !== "object" || value2 === null || Array.isArray(value2)) throw new Error(`${where2} must be { type, props?, children? } or text`);
+      const source = value2;
+      const rawType = typeof source.type === "string" ? source.type : "";
+      let type = JSX_ELEMENTS.includes(rawType) ? rawType : TYPE_ALIASES[rawType.toLowerCase().replace(/[\s_-]/g, "")];
+      if (!type) throw new Error(`${where2}.type must be one of: ${JSX_ELEMENTS.join(", ")}`);
+      if (type !== rawType) fixes.push(`${where2}.type "${rawType}" \u2192 ${type}`);
+      if (source.props !== void 0 && (typeof source.props !== "object" || source.props === null || Array.isArray(source.props))) {
+        throw new Error(`${where2}.props must be an object`);
+      }
+      const props = __spreadValues({}, (_a = source.props) != null ? _a : {});
+      for (const key of ["layout", "layoutMode", "direction", "itemSpacing", "spacing", "padding", "fill", "fills", "name"]) {
+        if (key in source && key !== "type" && !(key in props)) props[key] = source[key];
+      }
+      for (const fix of translateProps(type, props)) fixes.push(`${where2}.props.${fix}`);
+      const lower = rawType.toLowerCase();
+      if (type === "AutoLayout" && (lower === "vstack" || lower === "hstack") && !props.direction) props.direction = lower === "vstack" ? "vertical" : "horizontal";
+      if (type === "Frame" && (props.direction !== void 0 || props.spacing !== void 0 || props.padding !== void 0)) {
+        type = "AutoLayout";
+        fixes.push(`${where2}: Frame with layout \u2192 AutoLayout`);
+      }
+      if (rawType.toLowerCase() === "stack" && !props.direction) props.direction = "vertical";
+      for (const [prop, field] of Object.entries(BINDABLE_PROPS)) {
+        const name = variableOf(props[prop]);
+        if (!name) continue;
+        bindings.push({ path, field, variable: name, where: `${where2}.props.${prop}` });
+        if (PAINT_PROPS.has(prop)) props[prop] = "#000000";
+        else delete props[prop];
+      }
+      let children = source.children === void 0 ? [] : Array.isArray(source.children) ? source.children : [source.children];
+      if (TEXTUAL.has(type)) {
+        const said = (_d = (_c = (_b = props.text) != null ? _b : props.characters) != null ? _c : props.content) != null ? _d : props.value;
+        if (children.length === 0 && (typeof said === "string" || typeof said === "number")) {
+          children = [String(said)];
+          fixes.push(`${where2}.props.text \u2192 children`);
+        }
+        for (const key of ["text", "characters", "content", "value"]) delete props[key];
+        children = children.map((child, index2) => {
+          if (typeof child === "number") return String(child);
+          if (typeof child === "string") return child;
+          return element(child, `${where2}.children[${index2}]`, path);
+        });
+      } else {
+        const counter = { n: 0 };
+        children = nodeChildren(children, where2, path, counter);
+      }
+      return __spreadValues(__spreadValues({
+        type
+      }, Object.keys(props).length ? { props } : {}), children.length ? { children } : {});
+    };
+    const nodeChildren = (list2, where2, path, counter) => list2.map((child, index2) => {
+      var _a;
+      const at = `${where2}.children[${index2}]`;
+      if (typeof child === "string" || typeof child === "number") {
+        fixes.push(`${at}: text \u2192 Text`);
+        counter.n++;
+        return { type: "Text", children: [String(child)] };
+      }
+      const kind = typeof child === "object" && child !== null ? String((_a = child.type) != null ? _a : "").toLowerCase() : "";
+      if (kind === "fragment") {
+        const inner = child.children;
+        const list22 = inner === void 0 ? [] : Array.isArray(inner) ? inner : [inner];
+        return { type: "Fragment", children: nodeChildren(list22, at, path, counter) };
+      }
+      return element(child, at, [...path, counter.n++]);
+    });
+    const tree = element(raw, "tree", []);
+    return { tree, fixes, bindings };
+  }
+
+  // src/agent/reach-ops.ts
   function jsxFromJson(raw, widget, where2 = "tree") {
     var _a;
     if (typeof raw === "string") return raw;
@@ -43267,20 +43518,33 @@ ${scripts}`, "");
     return widget.h(component, (_a = element.props) != null ? _a : null, ...children.map((child, index2) => jsxFromJson(child, widget, `${where2}.children[${index2}]`)));
   }
   var brief2 = (node) => ({ id: node.id, name: node.name, type: node.type });
+  function outline(node, depth = 3) {
+    const kids = depth > 0 && "children" in node ? node.children : [];
+    return __spreadValues(__spreadValues({}, brief2(node)), kids.length ? { children: kids.map((child) => outline(child, depth - 1)) } : {});
+  }
   var REACH_OPS = [
     {
       name: "node.fromJsx",
-      summary: "Build nodes from a widget-style JSX tree given as JSON \u2014 Figma's createNodeFromJSXAsync.",
-      agent: `An alternative to node.create when the shape is easiest said as nested auto-layout: { type: "AutoLayout", props: { direction: "vertical", padding: 16, fill: "#FFF" }, children: [{ type: "Text", children: ["Hi"] }] }. Props are the widget API's, not the node vocabulary. Read the result back with node.get.`,
+      summary: "Build nodes from a widget-style JSX tree given as JSON \u2014 and bind the variables it names, in one call.",
+      agent: 'The way to create layers: { type: "AutoLayout", props: { direction: "vertical", padding: 16, spacing: 8, fill: { variable: "bg/surface" }, cornerRadius: 12 }, children: [{ type: "Text", props: { fill: "var:text/primary" }, children: ["Hi"] }] }. Props are the widget API\'s; a variable named on fill, stroke, cornerRadius, spacing, padding, opacity, width or height is bound in the same call \u2014 no node.bind afterwards, and the answer lists each binding as before \u2192 after. Forgiving of the usual slips, each reported in `fixes`: types in any case (FRAME, auto-layout), text straight inside a frame (wrapped in Text), node-vocabulary layout ({ layout: { mode, itemSpacing, padding } }, layoutMode, itemSpacing, paddingLeft\u2026, fills, borderRadius). `nodes` in the answer is the created tree\'s ids.',
       mutates: true,
       params: {
-        tree: { type: "json", required: true, description: `{ type, props?, children? } \u2014 type one of ${JSX_ELEMENTS.join(", ")}; a child may be plain text inside Text.` },
-        parentId: { type: "string", description: "Where the result goes; omitted, the current page." }
+        tree: {
+          type: "json",
+          required: true,
+          description: `{ type, props?, children? } \u2014 type one of ${JSX_ELEMENTS.join(", ")}; text inside Text. A prop value { variable: "<name>" } or "var:<name>" binds that variable.`
+        },
+        parentId: {
+          type: "string",
+          description: "The frame or page the result goes into \u2014 pass it. Omitted, the layers land on the page the designer has open, whatever that is."
+        }
       },
       async run(params) {
+        var _a, _b;
         const widget = figma.widget;
         if (!(widget == null ? void 0 : widget.h)) throw new Error("this Figma offers no JSX runtime to plugins");
-        const element = jsxFromJson(params.tree, widget);
+        const normalised = normaliseJsx(params.tree);
+        const element = jsxFromJson(normalised.tree, widget);
         let parent = null;
         if (typeof params.parentId === "string" && params.parentId !== "") {
           const found = await figma.getNodeByIdAsync(params.parentId);
@@ -43289,8 +43553,38 @@ ${scripts}`, "");
         }
         const node = await figma.createNodeFromJSXAsync(element);
         if (parent) parent.appendChild(node);
+        let bound;
+        if (normalised.bindings.length > 0) {
+          const rows = [];
+          const missing = [];
+          for (const binding of normalised.bindings) {
+            let at = node;
+            for (const index2 of binding.path) at = at && "children" in at ? at.children[index2] : void 0;
+            if (at) rows.push({ node: at.id, field: binding.field, variable: binding.variable });
+            else missing.push(`${binding.where}: no node at that place in the built tree`);
+          }
+          const bind = WRITE_OPS.find((op) => op.name === "node.bind");
+          const report2 = rows.length ? await bind.run({ bindings: rows, dryRun: false }) : { bound: 0, failed: 0, changes: [] };
+          bound = {
+            bound: report2.bound,
+            failed: Number((_a = report2.failed) != null ? _a : 0) + missing.length,
+            changes: [...(_b = report2.changes) != null ? _b : [], ...missing]
+          };
+        }
         figma.commitUndo();
-        return { created: brief2(node), parent: node.parent ? brief2(node.parent) : null };
+        let page = node.parent;
+        while (page && page.type !== "PAGE") page = page.parent;
+        const placed = page ? `placed on page "${page.name}" (${page.id})` : "placed off any page";
+        const warnings = [
+          ...parent ? [] : ["no parentId: placed on the designer's current page; pass parentId to place it elsewhere"],
+          ...bound && Number(bound.failed) > 0 ? ["some variables did not bind \u2014 the layers exist; fix those with node.bind, do not rebuild"] : []
+        ];
+        return __spreadValues(__spreadValues(__spreadValues({
+          created: brief2(node),
+          placed,
+          parent: node.parent ? brief2(node.parent) : null,
+          nodes: outline(node)
+        }, bound ? { bindings: bound } : {}), warnings.length ? { warning: warnings.join("; ") } : {}), normalised.fixes.length ? { fixes: normalised.fixes } : {});
       }
     },
     {
@@ -47032,7 +47326,7 @@ ${scripts}`, "");
     {
       name: "variables.get",
       summary: "Variable collections, modes and values \u2014 the same snapshot the token export reads.",
-      agent: 'Compact by default: variables nested under their collection, values keyed by mode NAME, colours as hex, aliases as `{ ref: "<variable name>" }` \u2014 a COLOR alias with its resolved `value: "#RRGGBB"` inside \u2014 and `complete: true` once the filters are exhausted, so there is nothing to re-check. `format: "full"` gives the raw Figma shape. Ask for less: `collection`, `modes` (["Dark"]) and `name` ("color/") filter before anything is read out, and a long answer stops at `maxBytes` with `nextCursor` \u2014 call again with `cursor` for the rest. resolve: true follows alias chains per mode \u2014 a semantic token differs between Light and Dark; never collapse the modes. `library: true` imports every variable of every enabled library one at a time - minutes on a big file. Name a `collection` and only that one is imported; otherwise page it with `budgetMs` and the `nextOffset` it hands back. Either way the call comes back inside its budget instead of dying at the bridge ceiling with nothing.',
+      agent: 'Compact by default: variables nested under their collection, values keyed by mode NAME, colours as hex, aliases as `{ ref: "<variable name>" }` \u2014 a COLOR alias with its resolved `value: "#RRGGBB"` inside \u2014 and `complete: true` once the filters are exhausted, so there is nothing to re-check. `format: "full"` gives the raw Figma shape. Ask for less: `collection`, `modes` (["Dark"]) and `name` ("color/") filter before anything is read out, and a long answer stops at `maxBytes` with `nextCursor` \u2014 call variables.get again with params.cursor for the rest (not allcrew_channel_more). To write tokens to code, `format: "tokens"` gives name \u2192 value per mode, aliases followed, and `css` custom properties. resolve: true follows alias chains per mode \u2014 a semantic token differs between Light and Dark; never collapse the modes. `library: true` imports every variable of every enabled library one at a time - minutes on a big file. Name a `collection` and only that one is imported; otherwise page it with `budgetMs` and the `nextOffset` it hands back. Either way the call comes back inside its budget instead of dying at the bridge ceiling with nothing.',
       mutates: false,
       params: {
         library: {
@@ -47054,9 +47348,9 @@ ${scripts}`, "");
         },
         format: {
           type: "string",
-          enum: ["compact", "full"],
+          enum: ["compact", "full", "tokens"],
           default: "compact",
-          description: "compact: grouped by collection, mode names, hex, aliases by name. full: the raw entries (ids, keys, valuesByMode)."
+          description: 'compact: grouped by collection, mode names, hex, aliases by name. full: the raw entries (ids, keys, valuesByMode). tokens: ready to write to a file \u2014 per collection and mode, { "<name>": "#RRGGBB" | number | text } with every alias followed, plus the same as CSS custom properties in `css`. Copy it; do not retype the values.'
         },
         cursor: {
           type: "number",
@@ -47131,7 +47425,8 @@ ${scripts}`, "");
         const cursor = Math.min(variables.length, Math.max(0, Math.floor(params.cursor || 0)));
         const maxBytes = Math.max(0, Math.floor(params.maxBytes || 0));
         const wantStatus = params.publishStatus === true;
-        const resolveAll = params.resolve === true;
+        const asTokens = params.format === "tokens";
+        const resolveAll = params.resolve === true || asTokens && params.resolve !== false;
         const resolveColours = compactFormat(params.format) && params.resolve === void 0;
         const progress2 = __spreadValues(__spreadValues({}, "nextOffset" in snapshot && snapshot.nextOffset !== void 0 ? { nextOffset: snapshot.nextOffset } : {}), "stoppedOn" in snapshot && snapshot.stoppedOn !== void 0 ? { stoppedOn: snapshot.stoppedOn } : {});
         const names = new Map(snapshot.variables.map((entry) => [entry.id, entry.name]));
@@ -47184,7 +47479,7 @@ ${scripts}`, "");
           const cost = jsonBytes(item) + 1;
           if (maxBytes > 0 && page.length > 0 && used + cost > maxBytes) break;
           used += cost;
-          page.push({ entry, item });
+          page.push(__spreadValues({ entry, item }, resolved ? { resolved } : {}));
           next = i + 1;
         }
         const more = next < variables.length;
@@ -47193,11 +47488,16 @@ ${scripts}`, "");
           returned: page.length,
           // Said outright, so a caller does not re-read "to make sure": this page and the ones
           // before it are everything the filters match.
-          complete: !more,
-          truncated: more
-        }, cursor > 0 ? { cursor } : {}), more ? { nextCursor: next, next: `call again with cursor: ${next} (same filters) for the rest` } : {});
+          complete: !more
+        }, cursor > 0 ? { cursor } : {}), more ? { nextCursor: next, next: `call variables.get again with params.cursor: ${next} (same filters) \u2014 not allcrew_channel_more` } : { next: `nothing \u2014 ${next} of ${variables.length} variables, the whole answer` });
         if (!compact) {
           return __spreadProps(__spreadValues(__spreadValues({ collections }, paging), progress2), { variables: page.map((row) => row.item) });
+        }
+        if (asTokens) {
+          return __spreadValues(__spreadValues(__spreadValues({}, paging), progress2), tokensOf(collections, page, (collection) => {
+            var _a2;
+            return (_a2 = modesOf2.get(collection.id)) != null ? _a2 : [];
+          }));
         }
         return __spreadProps(__spreadValues(__spreadValues({}, paging), progress2), {
           collections: groupByCollection(
@@ -50144,10 +50444,10 @@ figma make deploy --build-dir dist
     };
   }
   var BODY = (ctx, color = INK) => ({ size: 15, line: 24, font: ctx.fonts.regular, color });
-  function stack(name, direction, spacing) {
+  function stack(name, direction2, spacing) {
     const frame3 = figma.createFrame();
     frame3.name = name;
-    frame3.layoutMode = direction;
+    frame3.layoutMode = direction2;
     frame3.primaryAxisSizingMode = "AUTO";
     frame3.counterAxisSizingMode = "AUTO";
     frame3.itemSpacing = spacing;

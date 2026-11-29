@@ -108,3 +108,26 @@ test('a library variable already read off a layer is found by name without searc
     global.figma = previous
   }
 })
+
+test('a variable named with its collection resolves as "Collection/name" and "Collection:name"', async () => {
+  const global = globalThis as { figma?: unknown }
+  const previous = global.figma
+  const dark = { id: 'VariableID:1:1', name: 'bg/surface', variableCollectionId: 'C:dark' }
+  const light = { id: 'VariableID:1:2', name: 'bg/surface', variableCollectionId: 'C:light' }
+  global.figma = {
+    variables: {
+      getLocalVariablesAsync: async () => [dark, light],
+      getLocalVariableCollectionsAsync: async () => [{ id: 'C:dark', name: 'theme-dark' }, { id: 'C:light', name: 'theme-light' }],
+      getVariableCollectionByIdAsync: async (id: string) => ({ 'C:dark': { name: 'theme-dark' }, 'C:light': { name: 'theme-light' } })[id] ?? null,
+      getVariableByIdAsync: async () => null,
+    },
+  }
+  try {
+    await assert.rejects(resolveVariable('bg/surface'), /exists in .* qualify it/)
+    assert.equal(await resolveVariable('theme-dark/bg/surface'), dark)
+    assert.equal(await resolveVariable('theme-dark:bg/surface'), dark, 'the form qwen wrote after reading collection "theme-dark"')
+    assert.equal(await resolveVariable('Theme-Light : bg/surface'), light)
+  } finally {
+    global.figma = previous
+  }
+})

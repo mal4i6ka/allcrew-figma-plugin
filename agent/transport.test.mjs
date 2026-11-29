@@ -420,14 +420,14 @@ test('maxBytes on /call cuts a big answer, marks it truncated, and /more reads t
     const names = cut.result.variables.map((v) => v.name)
     let offset = list.nextOffset
     for (let guard = 0; guard < 100 && offset !== undefined; guard++) {
-      const page = await api('POST', '/more', { cursor: cut.truncated.cursor, path: list.path, offset })
+      const page = await api('POST', '/more', { moreId: cut.truncated.moreId, path: list.path, offset })
       assert.equal(page.status, 200)
       names.push(...page.body.items.map((v) => v.name))
       offset = page.body.nextOffset
     }
     assert.deepEqual(names, variables.map((v) => v.name), 'every item once, in order')
 
-    const rest = await api('POST', '/more', { cursor: cut.truncated.cursor, path: code.path, byteOffset: code.nextByteOffset })
+    const rest = await api('POST', '/more', { moreId: cut.truncated.moreId, path: code.path, byteOffset: code.nextByteOffset })
     assert.equal(rest.body.byteOffset, code.nextByteOffset)
     assert.ok(rest.body.text.length > 0)
 

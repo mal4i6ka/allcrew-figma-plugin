@@ -7,7 +7,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { LOCAL_PROFILE, builtNothing, coerceParamValues, nearestOps, otherFileWrite, paramsObject, playbook, resolveHandle, reviewResult } from './assist.mjs'
+import {
+  LOCAL_PROFILE,
+  aliasParams,
+  builtNothing,
+  coerceParamValues,
+  nearestOps,
+  otherFileWrite,
+  paramsObject,
+  parseLenient,
+  playbook,
+  repairJson,
+  resolveHandle,
+  reviewResult,
+} from './assist.mjs'
 import { PARAM_SHAPES, RECIPES, SIGNED_OPS, buildCatalogue, catalogueText, signature } from './catalogue.mjs'
 
 const { ALL_OPS } = await import('../src/agent/ops.ts')
@@ -39,17 +52,18 @@ test('signatures spell out the params a model got wrong', () => {
   assert.equal(signature(BY_NAME.get('node.bind')), 'node.bind(bindings!:[{node, field, variable}])')
   assert.match(signature(BY_NAME.get('variables.get')), /^variables\.get\(collection\?, modes\?, name\?/)
   assert.doesNotMatch(signature(BY_NAME.get('variables.get')), /query/)
-  assert.match(signature(BY_NAME.get('node.fromJsx')), /tree!:\{type, props\?, children\?\}/)
+  assert.match(signature(BY_NAME.get('node.fromJsx')), /tree!:\{type, props\?: \{…, fill\?: \{variable\}\}, children\?\}/)
 })
 
 test('the catalogue leads with recipes, steers creation to node.fromJsx, and drops write recipes with writes off', () => {
   const on = catalogueText(catalogue)
-  assert.match(on, /create layers: node\.fromJsx \{parentId\?, tree:\{type:"AutoLayout"/)
+  assert.match(on, /create layers, tokens bound in the same call: node\.fromJsx \{parentId:"<frame or page id>", tree:\{type:"AutoLayout"/)
+  assert.match(on, /format:"tokens"/)
   assert.match(on, /node\.build only builds node\.spec's answer/)
   assert.match(on, /variables\.get \{collection:"<name>"\}/)
   assert.match(on, /node\.bind\(bindings!:\[\{node, field, variable\}\]\)/)
   const off = catalogueText(buildCatalogue([file('agentic-dev', '-agentic-dev', false)]))
-  assert.doesNotMatch(off, /create layers/, 'a recipe for a write while writes are off would be a trap')
+  assert.doesNotMatch(off, /create layers|bind tokens on existing/, 'a recipe for a write while writes are off would be a trap')
   assert.doesNotMatch(off, /node\.fromJsx\(/)
   assert.match(off, /read a frame: design\.ir/)
 })
@@ -122,7 +136,7 @@ test('a params string is parsed when it holds an object, refused by type when it
   assert.deepEqual(paramsObject('{"nodeId":"1:2"}'), { params: { nodeId: '1:2' }, coerced: true })
   assert.deepEqual(paramsObject({ nodeId: '1:2' }), { params: { nodeId: '1:2' }, coerced: false })
   assert.deepEqual(paramsObject(undefined), { params: {}, coerced: false })
-  assert.match(paramsObject('{"nodeId":').error, /arrived as a string; pass a JSON object/)
+  assert.match(paramsObject('{"nodeId": 1:2}').error, /arrived as a string; pass a JSON object/)
   assert.match(paramsObject('[1,2]').error, /arrived as a string/, 'an array is not params')
   assert.match(paramsObject(42).error, /must be a JSON object/)
 })
@@ -133,5 +147,32 @@ test('json and string[] values that came as JSON strings are parsed; other strin
   assert.deepEqual(params, { tree: { type: 'Frame' }, ids: ['1:2'], name: '{not mine}' })
   assert.deepEqual(coerced, ['tree', 'ids'])
   assert.deepEqual(coerceParamValues({ ids: 'Card' }, specs).params, { ids: 'Card' }, 'a plain string is the op’s to judge')
-  assert.match(coerceParamValues({ tree: '{"type":' }, specs).error, /"tree" arrived as a string/)
+  assert.match(coerceParamValues({ tree: '{"type": Frame}' }, specs).error, /"tree" arrived as a string/)
+})
+
+test('repairJson mends the slips a small model makes and names each', () => {
+  const cases = [
+    ['{"a":{"b":1}}, "c":2}', { a: { b: 1 }, c: 2 }, /unbalanced `}` at char 12/],
+    ['{"a":[1,2,],}', { a: [1, 2] }, /trailing comma/],
+    ['{"a":{"b":[1,2', { a: { b: [1, 2] } }, /missing \]}} at the end/],
+    ['{"a":[1,2}', { a: [1, 2] }, /closed what was open/],
+    ['{"a":"line\nnext"}', { a: 'line\nnext' }, null],
+  ]
+  for (const [text, want, fix] of cases) {
+    const { text: mended, fixes } = repairJson(text)
+    assert.deepEqual(JSON.parse(mended), want, text)
+    if (fix) assert.match(fixes.join(' | '), fix, text)
+  }
+  assert.deepEqual(parseLenient('{"a":1}'), { value: { a: 1 } }, 'valid JSON is not "repaired"')
+  assert.equal(parseLenient('plain words'), null)
+  assert.match(parseLenient('{"a": nope}').error, /`n` cannot start a value .* at char 6: \{"a": nope\}/)
+})
+
+test('aliasParams renames only spellings the op does not declare', () => {
+  assert.deepEqual(aliasParams('node.remove', { nodeId: '1:2' }, { nodes: { type: 'string[]' } }).params, { nodes: ['1:2'] })
+  assert.deepEqual(aliasParams('node.remove', { nodes: '1:2' }, { nodes: { type: 'string[]' } }).params, { nodes: ['1:2'] })
+  assert.deepEqual(aliasParams('node.get', { node: '1:2' }, { nodeId: { type: 'string' } }).params, { nodeId: '1:2' })
+  const declared = { nodeId: { type: 'string' }, id: { type: 'string' } }
+  assert.deepEqual(aliasParams('x.y', { id: 'v' }, declared).params, { id: 'v' }, 'a declared `id` is its own param')
+  assert.deepEqual(aliasParams('node.get', { nodeId: '1:2' }, { nodeId: { type: 'string' } }).aliased, [])
 })

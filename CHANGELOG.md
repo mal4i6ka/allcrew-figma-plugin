@@ -2,6 +2,33 @@
 
 All notable changes to AllCrew Figma Workspace are documented here.
 
+## Unreleased
+
+### Added
+
+- **`node.fromJsx` binds variables in the same call.** A prop value `{ variable: "bg/surface" }` or `"var:bg/surface"` on fill, stroke, cornerRadius, spacing, padding, opacity, width or height is bound once the layers exist, through node.bind's own rules. The answer lists each binding as `before → after`, plus the ids of the created tree (`nodes`), so nothing needs to be re-read. In the benchmark, Haiku re-read a bound card, decided the binding hadn't worked, and rebuilt the card twice.
+- **`variables.get { format: "tokens" }`.** Returns name → value per collection and mode with every alias followed, plus the same values as CSS custom properties in `css` (`:root` for the default mode, `[data-mode="…"]` for the others). A model copies them instead of retyping 38 values.
+- **`node.bind` lists its `changes`**: one line per write, `Card (1:2) fill: #FFFFFF → bg/surface`.
+
+### Changed
+
+- **`node.fromJsx` accepts the usual slips and lists each one in `fixes`:**
+  - Element types in any case or spelling (`FRAME`, `auto-layout`, `rect`).
+  - Text placed directly in a frame (wrapped in Text), and a Text given as `props.text`.
+  - Layout written in node terms: `layout: { mode, itemSpacing, padding }`, `layoutMode`, `itemSpacing`, `paddingLeft…`, `fills`, `borderRadius`. A Frame given a layout becomes an AutoLayout.
+- **Cut answers and op paging have different names.** A cut answer now carries `truncated.moreId` (`more-…`) for `allcrew_channel_more` and `POST /more`; `cursor` is still accepted there. `variables.get` no longer says `truncated`; its `next` says either "call variables.get again with params.cursor: N — not allcrew_channel_more" or "nothing — 38 of 38 variables, the whole answer". Given a numeric op cursor, `allcrew_channel_more` says where that cursor goes instead.
+- **`mcp.mjs` reads near-miss names.** `node.delete` is read as `node.remove`, `nodeId`/`node`/`id` as the id param the op declares (a single id is wrapped for `nodes`), and node.bind rows' `nodeId` as `node`. The answer says what was read (`aliased`).
+- **`target` and `fileKey` written inside `params` are moved beside them**, in `allcrew_channel_call`, each batch call and typed tools, and the answer says so (`aliased: params.target → target`). In the benchmark, qwen put `"target":"agentic-dev"` inside params, got "unknown parameter target" and sent the same call ten times.
+- **`node.fromJsx` params that are the tree itself** (`{type, props, children}` with no `tree` around them) are read as `tree`.
+- **`design.ir` `detail: "full"`** (and `all`, `complete`) is read as `"tree"`, and `detail: "flat"` as `format: "flat"`. Sonnet's first header call sent `detail: "full"` in all three runs.
+- **`node.fromJsx` says where it put the layers**: `placed: 'placed on page "Bench scratch" (0:1)'`. Without `parentId` it adds a warning: the layers went to the designer's current page. The create recipe now names `parentId` first. qwen built a correct card, but on the designer's working page instead of the scratch page.
+
+### Fixed
+
+- **Broken JSON in a params string is repaired when it can be.** This covers a closer that ends the object while keys follow (qwen's `…}}, "fill":"x"}`), a closer of the wrong kind, trailing commas, raw newlines in strings, and brackets left unclosed. The answer lists each repair (`repaired`). When the JSON can't be repaired, the error names the position and quotes the text there, e.g. ``"params" … is not valid JSON: `A` cannot start a value — text needs "quotes" at char 17: {"tree":{"type": AutoLayout}}``.
+- **A call to the default file while its plugin reconnects** no longer fails with "no connected file matches — connected: <another file> (not retryable)". If `ALLCREW_CHANNEL_AGENT_FILE` was connected in the last five minutes, the call waits up to 8 s (`ALLCREW_CHANNEL_DEFAULT_WAIT_MS`) for it to return and then runs. If it stays away, the answer is `default_target_offline`, retryable, and names no other file.
+- **`component.api` on a plain component** no longer lists its child layers as `variants` and the first child as `defaultVariant`. It says `isVariantSet: false`. In the benchmark, qwen read a child layer as if it were the header component.
+
 ## 1.17.1 — 2026-11-29
 
 ### Fixed

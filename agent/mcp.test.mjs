@@ -320,7 +320,7 @@ test('an answer over maxBytes comes back cut, marked truncated, and allcrew_chan
     fakeBridge(() => roster('figma'), () => ({ ok: true, op: 'variables.get', file: 'F', handle: 'f', result: { variables } }))
     const first = await mcp.callTool('allcrew_channel_call', { op: 'variables.get', maxBytes: 3000 })
     const { truncated } = first.structuredContent
-    assert.ok(truncated?.cursor, 'a cut answer carries a cursor')
+    assert.ok(truncated?.moreId, "a cut answer carries a moreId")
     assert.ok(first.content[0].text.length <= 3500)
     const cut = truncated.cuts.find((c) => c.path === 'result.variables')
     assert.equal(cut.total, 400)
@@ -328,7 +328,7 @@ test('an answer over maxBytes comes back cut, marked truncated, and allcrew_chan
     const names = first.structuredContent.result.variables.map((v) => v.name)
     let offset = cut.nextOffset
     for (let guard = 0; guard < 200 && offset !== undefined; guard++) {
-      const page = await mcp.callTool('allcrew_channel_more', { cursor: truncated.cursor, path: cut.path, offset, maxBytes: 3000 })
+      const page = await mcp.callTool('allcrew_channel_more', { moreId: truncated.moreId, path: cut.path, offset, maxBytes: 3000 })
       names.push(...page.structuredContent.items.map((v) => v.name))
       offset = page.structuredContent.nextOffset
     }
@@ -448,22 +448,161 @@ test('params that are a string but not JSON fail as a type problem and never rea
     const fromJsx = { name: 'node.fromJsx', summary: 'Create.', mutates: true, params: { tree: { type: 'json', required: true } } }
     const calls = fakeBridge(() => [{ handle: 'f', file: 'F', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS, fromJsx] }])
     await mcp.listTools()
-    const broken = '{"tree":{"type":"AutoLayout",'
+    const broken = '{"tree":{"type": AutoLayout}}'
 
     const viaCall = await mcp.callTool('allcrew_channel_call', { op: 'node.fromJsx', params: broken })
     assert.equal(viaCall.isError, true)
     assert.equal(viaCall.structuredContent.code, 'param_type')
     assert.match(viaCall.structuredContent.error, /"params" arrived as a string; pass a JSON object, not a JSON-encoded string/)
+    assert.match(viaCall.structuredContent.error, /not valid JSON: `A` cannot start a value .* at char 17: .*"type": AutoLayout/, 'where it broke, and what is there')
 
     const viaBatch = await mcp.callTool('allcrew_channel_batch', { calls: [{ op: 'node.fromJsx', params: broken }] })
     assert.equal(viaBatch.isError, true)
     assert.match(viaBatch.structuredContent.error, /"calls\[0\]\.params" arrived as a string/)
 
-    const typed = await mcp.callTool('node_fromJsx', { tree: '{"type":"AutoLayout",' })
+    const typed = await mcp.callTool('node_fromJsx', { tree: '{"type": Frame}' })
     assert.equal(typed.isError, true)
     assert.match(typed.structuredContent.error, /"tree" arrived as a string; pass a JSON object/)
     assert.equal(calls.length, 0, 'nothing reached the bridge')
   } finally {
     globalThis.fetch = original
+  }
+})
+
+test('a params string with qwen\'s extra brace is repaired, and the answer says what was mended', async () => {
+  const original = globalThis.fetch
+  try {
+    const fromJsx = { name: 'node.fromJsx', summary: 'Create.', mutates: true, params: { parentId: { type: 'string' }, tree: { type: 'json', required: true } } }
+    const calls = fakeBridge(() => [{ handle: 'f', file: 'F', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS, fromJsx] }])
+    await mcp.listTools()
+    const sent = '{"parentId":"785:5812","tree":{"type":"AutoLayout","children":[{"type":"Text","children":["blocked"]}]}}, "fill":"bg/surface"}'
+    const result = await mcp.callTool('allcrew_channel_call', { op: 'node.fromJsx', params: sent })
+    assert.equal(calls.length, 1, 'it reached the bridge')
+    assert.equal(calls[0].body.params.parentId, '785:5812')
+    assert.equal(calls[0].body.params.tree.type, 'AutoLayout')
+    assert.match(result.structuredContent.repaired[0], /params: dropped an unbalanced `}` at char \d+/)
+    assert.match(result.content[0].text, /was not valid JSON and was repaired/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('node.delete and nodeId are read as node.remove and nodes; node.bind rows take nodeId for node', async () => {
+  const original = globalThis.fetch
+  try {
+    const extra = [
+      { name: 'node.remove', summary: 'Delete nodes.', mutates: true, params: { nodes: { type: 'string[]', required: true } } },
+      { name: 'node.get', summary: 'One node.', mutates: false, params: { nodeId: { type: 'string', required: true } } },
+      { name: 'node.bind', summary: 'Bind.', mutates: true, params: { bindings: { type: 'json', required: true } } },
+    ]
+    const calls = fakeBridge(() => [{ handle: 'f', file: 'F', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS, ...extra] }])
+    await mcp.listTools()
+    const removed = await mcp.callTool('allcrew_channel_call', { op: 'node.delete', params: { nodeId: '1:2' } })
+    assert.equal(calls.at(-1).body.op, 'node.remove')
+    assert.deepEqual(calls.at(-1).body.params, { nodes: ['1:2'] })
+    assert.deepEqual(removed.structuredContent.aliased, ['node.delete → node.remove', 'nodeId → nodes'])
+    await mcp.callTool('allcrew_channel_call', { op: 'node.get', params: { id: '3:4' } })
+    assert.deepEqual(calls.at(-1).body.params, { nodeId: '3:4' })
+    await mcp.callTool('allcrew_channel_batch', { calls: [{ op: 'node.bind', params: { bindings: [{ nodeId: '5:6', field: 'fill', variable: 'bg' }] } }] })
+    assert.deepEqual(calls.at(-1).body.calls[0].params.bindings, [{ node: '5:6', field: 'fill', variable: 'bg' }])
+    await mcp.callTool('node_remove', { node: '7:8' })
+    assert.deepEqual(calls.at(-1).body.params, { nodes: ['7:8'] }, 'typed tools too')
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('allcrew_channel_more given an op\'s numeric nextCursor says where that cursor goes instead', async () => {
+  const numeric = await mcp.callTool('allcrew_channel_more', { cursor: '91', path: 'result.variables' })
+  assert.equal(numeric.isError, true)
+  assert.match(numeric.structuredContent.error, /91 is an op's own paging cursor .* params\.cursor: 91/)
+  const stale = await mcp.callTool('allcrew_channel_more', { moreId: 'more-zz', path: 'result.variables' })
+  assert.match(stale.structuredContent.error, /that moreId has expired/)
+})
+
+test('target and fileKey written inside params go beside them; a bare tree is read as tree; a near-miss enum word is read', async () => {
+  const original = globalThis.fetch
+  try {
+    mcp._setDefaultTarget('')
+    const extra = [
+      { name: 'node.fromJsx', summary: 'Build.', mutates: true, params: { tree: { type: 'json', required: true }, parentId: { type: 'string' } } },
+      {
+        name: 'design.ir',
+        summary: 'Tree.',
+        mutates: false,
+        params: { nodeId: { type: 'string', required: true }, detail: { type: 'string', enum: ['tree', 'summary'] }, format: { type: 'string', enum: ['tree', 'flat'] } },
+      },
+    ]
+    const calls = fakeBridge(() => [{ handle: 'agentic-dev', file: '-agentic-dev', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS.filter((op) => op.name !== 'design.ir'), ...extra] }])
+    await mcp.listTools()
+    // qwen's card call, measured: the whole params as a string, the file named inside it, no `tree` around the tree.
+    const built = await mcp.callTool('allcrew_channel_call', {
+      op: 'node.fromJsx',
+      params: '{"target":"agentic-dev","parentId":"0:1","type":"AutoLayout","props":{"name":"Card"},"children":["Hi"],"maxBytes":48000}',
+    })
+    assert.equal(built.isError, undefined)
+    assert.equal(calls.at(-1).body.target, 'agentic-dev')
+    assert.deepEqual(calls.at(-1).body.params, { parentId: '0:1', tree: { type: 'AutoLayout', props: { name: 'Card' }, children: ['Hi'] } })
+    assert.deepEqual(built.structuredContent.aliased, ['params.target → target', 'params.maxBytes → maxBytes', '{type, props, children} → tree'])
+
+    await mcp.callTool('allcrew_channel_batch', { calls: [{ op: 'design.ir', params: { nodeId: '1:1', fileKey: 'KEY', detail: 'full' } }] })
+    assert.equal(calls.at(-1).body.calls[0].fileKey, 'KEY', 'a batch call keeps its own file')
+    assert.deepEqual(calls.at(-1).body.calls[0].params, { nodeId: '1:1', detail: 'tree' })
+
+    const typed = await mcp.callTool('design_ir', { nodeId: '1:1', detail: 'FULL' })
+    assert.deepEqual(calls.at(-1).body.params, { nodeId: '1:1', detail: 'tree' })
+    assert.deepEqual(typed.structuredContent.aliased, ['detail: "FULL" → "tree"'])
+    await mcp.callTool('design_ir', { nodeId: '1:1', detail: 'flat' })
+    assert.deepEqual(calls.at(-1).body.params, { nodeId: '1:1', format: 'flat' })
+    await mcp.callTool('design_ir', { nodeId: '1:1', detail: 'sideways' })
+    assert.deepEqual(calls.at(-1).body.params, { nodeId: '1:1', detail: 'sideways' }, 'an unknown word goes through to the op\'s own refusal')
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('the default file briefly gone: a call waits for it to reconnect, else answers retryable with no other file offered', async () => {
+  const original = globalThis.fetch
+  const wait = process.env.ALLCREW_CHANNEL_DEFAULT_WAIT_MS
+  try {
+    process.env.ALLCREW_CHANNEL_DEFAULT_WAIT_MS = '1200'
+    mcp._setDefaultTarget('agentic-dev')
+    const own = { handle: 'agentic-dev', file: '-agentic-dev', editorType: 'figma', gates: { read: true, write: true }, ops: OPS }
+    const other = { handle: 'https-elugachev-com', file: 'https://elugachev.com/', editorType: 'figma', gates: { read: true, write: false }, ops: OPS }
+    let online = [own, other]
+    const missing = () => ({ ok: false, code: 'ambiguous_target', error: 'no connected file matches "agentic-dev" — connected: https-elugachev-com', files: [other] })
+    const calls = fakeBridge(
+      () => online,
+      () => (online.includes(own) ? { ok: true, op: 'document.info', file: '-agentic-dev', handle: 'agentic-dev', result: { pages: 2 } } : missing())
+    )
+    await mcp.listTools() // the default file is seen connected
+
+    online = [other]
+    setTimeout(() => (online = [own, other]), 300) // the plugin reconnects
+    const back = await mcp.callTool('allcrew_channel_call', { op: 'document.info', params: {} })
+    assert.equal(back.isError, undefined, 'answered once the file came back')
+    assert.deepEqual(back.structuredContent.result, { pages: 2 })
+    assert.equal(calls.filter((c) => c.route === '/call').length, 2)
+
+    online = [other]
+    const gone = await mcp.callTool('allcrew_channel_call', { op: 'document.info', params: {} })
+    assert.equal(gone.isError, true)
+    assert.equal(gone.structuredContent.code, 'default_target_offline')
+    assert.equal(gone.structuredContent.retryable, true)
+    assert.equal(gone.structuredContent.files, undefined, 'no other file offered')
+    assert.match(gone.content[0].text, /not connected right now .* try the same call again .* Do not switch to another file/)
+    assert.doesNotMatch(gone.content[0].text, /elugachev/)
+
+    // A file never seen connected: no wait, the same retryable answer.
+    mcp._setDefaultTarget('agentic-dev')
+    const started = Date.now()
+    const never = await mcp.callTool('allcrew_channel_call', { op: 'document.info', params: {} })
+    assert.equal(never.structuredContent.code, 'default_target_offline')
+    assert.ok(Date.now() - started < 1000, 'no wait for a file that was never there')
+  } finally {
+    globalThis.fetch = original
+    if (wait === undefined) delete process.env.ALLCREW_CHANNEL_DEFAULT_WAIT_MS
+    else process.env.ALLCREW_CHANNEL_DEFAULT_WAIT_MS = wait
+    mcp._setDefaultTarget('')
   }
 })

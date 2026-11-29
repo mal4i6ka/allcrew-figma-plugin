@@ -84,7 +84,7 @@ import { fingerprint, sourceSetFingerprint } from './source-set.mjs'
 import { acceptWebSocket } from './websocket.mjs'
 import { matchTab, readDesktopTabs, runRecentHistory } from './desktop-tabs.mjs'
 import { FIDELITY_POLICY } from './design-policy.mjs'
-import { budgetBody, budgetOf, continuation, createStore } from './budget.mjs'
+import { budgetBody, budgetOf, continuation, createStore, moreIdOf, staleMoreId } from './budget.mjs'
 import {
   ANALYTICS_MANIFEST,
   ANALYTICS_OPS,
@@ -215,12 +215,12 @@ const CALL_TIMEOUT_MS = Math.max(5_000, Number(process.env.ALLCREW_CHANNEL_AGENT
 /* The answer budget. Off unless asked for — the CLI, the token sync and every script written
  * against /call expect whole answers — and an agent reading answers into its context passes
  * `maxBytes` (the skill tells it to). Over budget, the answer is cut where it is biggest, marked
- * `truncated`, and the rest is read by POST /more with the cursor: the same structural cut and
+ * `truncated`, and the rest is read by POST /more with its moreId: the same structural cut and
  * the same nextOffset / nextByteOffset vocabulary the MCP front uses. */
 const DEFAULT_MAX_BYTES = budgetOf(process.env.ALLCREW_CHANNEL_MAX_BYTES, 0)
 const cutAnswers = createStore({ max: 16 })
 const MORE_HINT =
-  'POST /more { cursor, path, offset: nextOffset } (or byteOffset: nextByteOffset for text) reads the rest. ' +
+  'POST /more { moreId, path, offset: nextOffset } (or byteOffset: nextByteOffset for text) reads the rest. ' +
   'Narrower op params (nodeId, depth, fields, collection, modes) are usually cheaper than paging.'
 
 /** A /call or /calls reply held to the body's `maxBytes`. Failures are never cut: an error is
@@ -234,12 +234,12 @@ export function budgetReply(answer, requested, store = cutAnswers) {
 
 /** POST /more: the next page of one cut in a budgeted answer. */
 export function moreReply(body, store = cutAnswers) {
-  const cursor = typeof body?.cursor === 'string' ? body.cursor : ''
-  const full = cursor ? store.get(cursor) : undefined
+  const moreId = moreIdOf(body)
+  const full = typeof moreId === 'string' ? store.get(moreId) : undefined
   if (full === undefined) {
     return {
       code: 404,
-      body: fail('bad_request', 'that cursor has expired or was never issued — run the op again (narrower, if you can)'),
+      body: fail('bad_request', staleMoreId(moreId)),
     }
   }
   const page = continuation(full, String(body.path || ''), {
@@ -248,7 +248,7 @@ export function moreReply(body, store = cutAnswers) {
     maxBytes: budgetOf(body.maxBytes, 0) || budgetOf(full?.truncated?.maxBytes, 0) || 40_000,
   })
   if (page.error) return { code: 400, body: fail('bad_request', page.error) }
-  return { code: 200, body: { ok: true, cursor, ...page } }
+  return { code: 200, body: { ok: true, moreId, ...page } }
 }
 /**
  * What a plain `fetch` client will wait, whatever this bridge promises.
@@ -3235,7 +3235,7 @@ const ROUTES = {
     return budgetReply(await runCall(body, callerSignal(res)), body.maxBytes)
   },
 
-  /** The rest of an answer `maxBytes` cut: `{ cursor, path, offset | byteOffset, maxBytes? }`. */
+  /** The rest of an answer `maxBytes` cut: `{ moreId, path, offset | byteOffset, maxBytes? }`. */
   'POST /more': async (req) => moreReply(await readBody(req)),
 
   /**
