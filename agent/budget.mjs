@@ -87,8 +87,20 @@ export function fitToBudget(input, maxBytes, { basePath = [], indexBase = 0 } = 
     const total = jsonBytes(value)
     if (total <= maxBytes) break
     const spots = candidates(value).sort((a, b) => b.bytes - a.bytes)
-    const spot = spots[0]
+    let spot = spots[0]
     if (!spot) break
+    /* Cut where the weight is. A short list whose bulk sits in ONE item — a batch of two answers,
+     * one of them a whole palette — loses that item outright if cut at the list. Descend while a
+     * spot nested inside holds more than half the bytes, and cut there instead. */
+    for (let depth = 0; depth < 32; depth++) {
+      const inner = spots.find(
+        (c) => c.path.length > spot.path.length && spot.path.every((segment, i) => segment === c.path[i]) && c.bytes * 2 > spot.bytes
+      )
+      if (!inner) break
+      spot = spots
+        .filter((c) => c.path.length > spot.path.length && spot.path.every((segment, i) => segment === c.path[i]) && c.bytes * 2 > spot.bytes)
+        .sort((a, b) => a.path.length - b.path.length || b.bytes - a.bytes)[0]
+    }
     /* Share the cut. The biggest spot only gives up enough to fall to the next biggest one it is
      * not nested in (or half the excess, when they are level), so a code string and a variable
      * list both come back partly rather than one whole and the other empty. */

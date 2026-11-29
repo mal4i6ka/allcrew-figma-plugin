@@ -81,3 +81,14 @@ test('the store forgets after its TTL and keeps only the newest answers', () => 
   clock = 5000
   assert.equal(store.get(c), undefined, 'expired')
 })
+
+test('a short list whose bulk is one item is cut inside that item, not by dropping it', () => {
+  // A batch of two answers, one of them a whole palette: cutting `results` to one entry would
+  // throw the palette away to save a few bytes of the other.
+  const batch = { ok: true, batch: true, results: [{ ok: true, result: { name: 'File' } }, { ok: true, result: { variables: palette(300) } }] }
+  const fitted = fitToBudget(batch, 6_000)
+  assert.ok(jsonBytes(fitted.value) <= 6_000)
+  assert.equal(fitted.value.results.length, 2, 'both answers kept')
+  assert.equal(fitted.cuts[0].path, 'results[1].result.variables')
+  assert.ok(fitted.cuts[0].kept > 0)
+})
