@@ -28818,6 +28818,15 @@ ${renderSections(sections)}
       const owners = await collectionNames(exact);
       throw new Error(`"${ref}" exists in ${owners.join(", ")} \u2014 qualify it as "Collection/${ref}"`);
     }
+    const colon = ref.indexOf(":");
+    if (colon > 0) {
+      const collectionName = ref.slice(0, colon).trim().toLowerCase();
+      const variableName3 = ref.slice(colon + 1).trim();
+      const collections = await figma.variables.getLocalVariableCollectionsAsync();
+      const collection = collections.find((entry) => entry.name.toLowerCase() === collectionName);
+      const match = collection && variables.find((variable) => variable.variableCollectionId === collection.id && variable.name === variableName3);
+      if (match) return match;
+    }
     const slash = ref.indexOf("/");
     if (slash > 0) {
       const collectionName = ref.slice(0, slash).toLowerCase();
