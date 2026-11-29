@@ -8,7 +8,7 @@ All notable changes to AllCrew Figma Workspace are documented here.
 
 ### Documentation
 
-- **A shorter README.** It opens with how the MCP server differs from a traditional one and the benchmark table. The full reference moved to `docs/guide.md`, and the editor-by-editor comparison with Figma's MCP to `docs/vs-figma-mcp.md`.
+- **A shorter README.** It opens with how the MCP server differs from a traditional one and the benchmark table. The full reference moved to `docs/guide.md`. The comparison with Figma's MCP server is gone.
 
 ### Added
 

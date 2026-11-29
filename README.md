@@ -47,20 +47,15 @@ completes every task. For small models, `ALLCREW_MCP_PROFILE=local` also lists e
 typed tools, and it scores 1.00 too. The MCP server also accepts the usual slips: params sent as a JSON
 string, broken JSON, near-miss names, layout written in node terms.
 
-### What else it does that Figma's MCP doesn't
+### What else it does
 
-- **Figma Buzz**, plus typed operations for FigJam and Slides.
-- **Dev Mode** measurements and code in the code panel.
+- **Every Figma editor:** typed operations in Design, FigJam, Slides and Buzz, and measurements and code in Dev Mode's code panel.
 - **Changes the designer controls.** Separate read and write switches in the panel, one undo step per
   operation, and a log of what the agent did.
 - **Version history, comments, and messages** between collaborators and their agents, stored in the file.
 - **Guidelines stored in the file** (DESIGN.md, a skill, brand rules), handed to every agent that opens it.
 - **Tokens and code for any stack:** CSS, JSON, TS, iOS and Android tokens, React, Django, Tauri, delivered to a folder, git, a PR or npm.
 - **No sign-in and no rate limits.** It runs locally on any Figma plan, with no hosted relay and no telemetry.
-
-Figma's MCP is ahead at making new files, diagrams and images, at code-to-design, and at search across team libraries.
-The two work side by side: AllCrew can also relay Figma's desktop Dev Mode MCP server.
-The full comparison, editor by editor, is in [docs/vs-figma-mcp.md](docs/vs-figma-mcp.md).
 
 ## Install
 
@@ -107,7 +102,7 @@ are described in the [guide](docs/guide.md).
 
 - [Guide](docs/guide.md): the panel, settings, exports, file mail, delivery and deployment.
 - [Agent channel](agent/README.md): every operation and the bridge protocol.
-- [AllCrew vs. Figma MCP](docs/vs-figma-mcp.md) and [one plugin, five editors](docs/editors.md).
+- [One plugin, five editors](docs/editors.md).
 - [Fidelity check](docs/fidelity.md) and the [delivery receiver](server/README.md).
 - [Changelog](CHANGELOG.md).
 
