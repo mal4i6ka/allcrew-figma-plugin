@@ -2,7 +2,7 @@
 
 All notable changes to AllCrew Figma Workspace are documented here.
 
-## Unreleased
+## 1.17.1 — 2026-11-29
 
 ### Fixed
 
