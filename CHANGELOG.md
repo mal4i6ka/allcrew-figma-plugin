@@ -4,11 +4,23 @@ All notable changes to AllCrew Figma Workspace are documented here.
 
 ## Unreleased
 
+## 1.18.1 — 2026-11-29
+
+### Documentation
+
+- **The README benchmark compares the traditional ways with AllCrew in one table:** Traditional MCP (one tool per operation), Figma MCP remote and Figma MCP local against AllCrew, for Sonnet, Haiku and a local 9B model. Each cell is quality · tokens, and the README says what the score means: the share of checks passed, where 1.00 is every answer right.
+- **The README notes that both Figma MCP servers need a paid plan.** The remote one stops at its call limit on a Starter team, and the local one needs a seat with Dev Mode. AllCrew works on any plan.
+- **`docs/vs-figma-mcp.md` is removed.** The measured comparison in the README replaces the feature-by-feature one.
+
+### Added
+
+- **The token and quality benchmark is in the repository** (`bench/`): four tasks graded against the live file, for Claude through `claude -p`, local models through Ollama, and Figma's MCP server, remote (`@figma`) or in the desktop app (`@figma-desktop`). `--file-key` names the file when the bridge can't tell its key from the title.
+
 ## 1.18.0 — 2026-11-29
 
 ### Documentation
 
-- **A shorter README.** It opens with how the MCP server differs from a traditional one and the benchmark table. The full reference moved to `docs/guide.md`. The comparison with Figma's MCP server is gone.
+- **A shorter README.** It opens with how the MCP server differs from a traditional one and the benchmark table. The full reference moved to `docs/guide.md`, and the editor-by-editor comparison with Figma's MCP server to `docs/vs-figma-mcp.md`.
 
 ### Added
 
