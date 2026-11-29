@@ -63,7 +63,7 @@ The timings and failures you would get are meaningless.
 
 ## Results (November 2026, Apple M1 Max, one live Design file)
 
-Score and total input tokens over the 4 tasks, without cache reads. The "now" column is the median of 3
+Score is answer quality: the share of checks passed, from 0 to 1, where 1.00 means every answer was right and anything lower is worse. Tokens are the total input tokens over the 4 tasks, without cache reads. The "now" column is the median of 3
 runs; the Traditional MCP column is a single run, scored as the mean over the tasks.
 
 | | Traditional MCP (v1.16, one tool per op) | AllCrew now (v1.18.0) |

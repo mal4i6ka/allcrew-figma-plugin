@@ -34,36 +34,32 @@ by a model.
 - **Spec a header component** with its tokens.
 - **Build a card** on a scratch page, with its fill bound to a variable (12 checks).
 
-The table gives the score and the input tokens for all four tasks together, without cache reads. The AllCrew column is the median of 3 runs, the Traditional MCP column (AllCrew v1.16, one tool per operation) a single run. Method, tasks and how to run it: [bench/README.md](bench/README.md).
+The table compares the traditional ways to give an agent a Figma file with AllCrew. Each cell is
+**quality · tokens**:
+- **Quality** is the share of checks the answer passed, from 0 to 1. **1.00 means every answer was right**;
+  anything lower means wrong or missing values.
+- **Tokens** are the input tokens for all four tasks together, without cache reads. Fewer is cheaper and faster.
 
-| Model | Traditional MCP | AllCrew now |
-|---|---|---|
-| Claude Sonnet 5.5 | 1.00 · 1,323k | **1.00 · 105k** |
-| Claude Haiku 5.5 | 0.92 · 899k | **1.00 · 144k** |
-| qwen3.5 9B, local, 32k context | doesn't fit in the context | **1.00 · 145k** |
+| Model | Traditional MCP | Figma MCP, remote | Figma MCP, local | AllCrew |
+|---|---|---|---|---|
+| Claude Sonnet 5.5 | 1.00 · 1,323k | 0.83 · 919k | 0.24 · 231k | **1.00 · 108k** |
+| Claude Haiku 5.5 | 0.92 · 899k | 0.77 · 1,469k | 0.17 · 291k | **1.00 · 185k** |
+| qwen3.5 9B, local, 32k context | doesn't fit in the context | — | — | **1.00 · 145k** |
 
-Claude uses **6–12× fewer tokens** than before, and a 9B model running on a laptop through Ollama
-completes every task. For small models, `ALLCREW_MCP_PROFILE=local` also lists eleven common operations as
-typed tools, and it scores 1.00 too. The MCP server also accepts the usual slips: params sent as a JSON
-string, broken JSON, near-miss names, layout written in node terms.
+- **Traditional MCP** is one tool per operation, with every schema listed up front (AllCrew v1.16, a
+  single run). The tool list alone is about 70k tokens.
+- **Figma MCP, remote** is Figma's hosted server. It works on its own copy of the document, so it can't see
+  which page the designer has open, and everything else goes through JavaScript the agent writes for `use_figma`.
+- **Figma MCP, local** is the Dev Mode server in the Figma desktop app. It only reads single nodes: no list
+  of variable collections, layout as generated code rather than properties, and no writes.
+- **Both Figma MCP servers need a paid plan.** On a Starter team the remote one stops at its call limit,
+  and the local one needs a seat with Dev Mode. AllCrew works on any plan, with no call limits.
 
-### AllCrew vs. Figma MCP
-
-The same four tasks against Figma's own MCP server, on a copy of the file in a paid organization. Three runs
-each, medians, input tokens without cache reads.
-
-| Model | Figma MCP, remote (`use_figma`) | Figma MCP, local (Dev Mode, desktop app) | AllCrew |
-|---|---|---|---|
-| Claude Sonnet 5.5 | 0.83 · 919k | 0.24 · 231k | **1.00 · 108k** |
-| Claude Haiku 5.5 | 0.77 · 1,469k | 0.17 · 291k | **1.00 · 185k** |
-
-- **Remote Figma MCP** works on its own copy of the document, so it can't see which page the designer has
-  open (0.33 on the pages task). Everything else goes through JavaScript the agent writes for `use_figma`,
-  which costs 8× the tokens.
-- **Local Figma MCP** only reads single nodes. It has no list of variable collections, gives layout as
-  generated code rather than properties, and can't write.
-- **Both need a paid plan.** On a Starter team the remote server stops at its call limit, and the local one
-  needs a seat with Dev Mode. AllCrew works on any plan, with no call limits.
+AllCrew is the only one that gets every answer right with every model, and it uses the fewest tokens: 5–12×
+fewer than the traditional MCP and 8× fewer than the remote Figma MCP. A 9B model running on a laptop
+through Ollama completes every task too. The Figma MCP and Claude AllCrew columns are the median of 3 runs
+on a copy of the file in a paid organization. Method, per-task scores and how to run it:
+[bench/README.md](bench/README.md).
 
 ### What else it does
 
