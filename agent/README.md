@@ -173,8 +173,11 @@ same environment variables apply (`ALLCREW_CHANNEL_AGENT_URL`, `ALLCREW_CHANNEL_
 most sessions call five ops. So by default the server lists five tools:
 
 - `allcrew_channel_status` — which files are connected and what each allows.
-- `allcrew_channel_call` — run any op by name. Its description **is the catalogue**: one line per
-  op group (`variables: get, usage, match, set*, …`, `*` marking a write), ~2k tokens in all.
+- `allcrew_channel_call` — run any op by name. Its description **is the catalogue**: recipes
+  (task → calls, with a minimal example each — "create layers: node.fromJsx {…} → node.bind {…}"),
+  the param signatures of the ~15 ops most tasks start with (`page.frames(pageId?)`,
+  `node.bind(bindings!:[{node, field, variable}])`, …), then one line per op group
+  (`variables: get, usage, match, set*, …`, `*` marking a write) — ~2.6k tokens in all.
 - `allcrew_channel_batch` — several ops in one round trip.
 - `allcrew_channel_describe` — full JSON schemas and usage notes on demand: `{ ops: ["design.ir"] }`,
   `{ groups: ["variables"] }` or a search, `{ query: "export png" }`. It covers every op the files
@@ -206,8 +209,32 @@ bytes ÷ 3.5:
 | tools/list | Figma Design | Dev Mode | FigJam | Slides | Buzz |
 |---|---|---|---|---|---|
 | full (`--tools=full`) | ~77k tokens | ~77k | ~77k | ~77k | ~77k |
-| compact, Allow changes on | ~2.0k | ~1.9k | ~2.0k | ~2.0k | ~2.0k |
-| compact, Allow changes off | ~1.9k | ~1.9k | ~1.9k | ~1.9k | ~1.9k |
+| compact, Allow changes on | ~2.6k | ~2.3k | ~2.6k | ~2.6k | ~2.6k |
+| compact, Allow changes off | ~2.3k | ~2.3k | ~2.3k | ~2.3k | ~2.3k |
+
+**Guessing costs more than reading.** Measured on the -agentic-dev benchmark, the first compact
+catalogue cut input tokens 2–12× but cost a small model the task: Haiku looking for "create
+layers" found node.build, guessed its spec eight times, and every attempt read as a success.
+So the catalogue now carries the recipes and signatures above, and the server adds what a model
+needs to stop guessing:
+
+- **A param error carries the op's schema** (`param_invalid` → the op's params and notes in the
+  error text and in `structuredContent.schema`), so one retry is enough. An unknown op names the
+  nearest ones (`nearest`).
+- **A node.build that made nothing is an error**, saying what was wrong with the spec and that
+  layers are created with node.fromJsx. Inside a batch too: a batch with a failed or empty call
+  is `isError`, with a hint per call.
+- **A default file stays the default.** With `ALLCREW_CHANNEL_AGENT_FILE` set, the instructions,
+  `allcrew_channel_status` (`defaultTarget`) and the doorway's description name it, and a write
+  aimed at another open file is refused before it reaches the bridge (`code: "other_file"`).
+  Reads of another file stay allowed. `ALLCREW_MCP_ALLOW_OTHER_FILES=1` lifts the guard.
+- **A playbook in `initialize`.** Five lines ahead of the fidelity contract — status first,
+  describe before guessing, read narrow, create with node.fromJsx, the default file — which
+  Claude Code and other clients that show server instructions read once per session.
+- **A profile for local and small models.** `ALLCREW_MCP_PROFILE=local` lists the eleven ops a
+  task starts with as typed tools — document.info, page.frames, selection.get, node.find,
+  node.get, design.ir, variables.get, variables.match, node.fromJsx, node.bind, node.screenshot
+  (~10k tokens). Tokens are free to a local model; guessing costs it minutes.
 
 **Back to one typed tool per op.** For a client that wants every op typed up front, start the
 server with `--tools=full` (or `ALLCREW_MCP_TOOLS=full`) — the pre-1.17 surface, unfiltered.
@@ -962,9 +989,11 @@ Compact means: `gridPlacement: null`, `warnings: []`, `componentPropertyReferenc
 | `format: "full"` | the raw Figma shape (ids, keys, `valuesByMode` by mode id, `collectionId` per row) |
 
 Compact means: variables nested under their collection (named once), values keyed by mode
-*name*, colours as `#RRGGBB[AA]`, aliases as `{ ref: "<variable name>" }` rather than resolved
-(`resolve: true` adds `resolved`, and only where an alias was followed), `scopes` only when
-narrower than `ALL_SCOPES`, no `key`, and a one-mode collection's value as `value`.
+*name*, colours as `#RRGGBB[AA]`, aliases as `{ ref: "<variable name>" }` — a COLOR alias with the
+hex it renders inside, `{ ref, value: "#RRGGBB" }` (`resolve: true` resolves every type,
+`resolve: false` none) — `scopes` only when narrower than `ALL_SCOPES`, no `key`, and a one-mode
+collection's value as `value`. Every page says `complete: true` once the filters are exhausted,
+so there is nothing to re-check.
 
 **A budget on the bridge too.** An agent on the curl path passes `maxBytes` beside `op` (not in
 `params`) on `POST /call` or `POST /calls`, and gets the same structural cut as the MCP front:

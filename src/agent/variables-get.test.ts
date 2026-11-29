@@ -38,12 +38,27 @@ const semantic = [
   },
 ]
 
+const library = {
+  id: 'V:lib',
+  name: 'library/ink',
+  variableCollectionId: 'C:lib',
+  resolvedType: 'COLOR',
+  valuesByMode: { libmode: { r: 0.1, g: 0.2, b: 0.3, a: 1 } },
+}
+let lookups = 0
 function install() {
+  lookups = 0
+  const byId = new Map<string, unknown>([...semantic, ...ramp, library].map((v) => [v.id, v]))
   ;(globalThis as { figma?: unknown }).figma = {
     variables: {
       getLocalVariableCollectionsAsync: async () => [theme, palette],
       getLocalVariablesAsync: async () => [...semantic, ...ramp],
-      getVariableByIdAsync: async (id: string) => (id === 'V:lib' ? { id, name: 'library/ink' } : null),
+      getVariableByIdAsync: async (id: string) => {
+        lookups++
+        return byId.get(id) ?? null
+      },
+      getVariableCollectionByIdAsync: async (id: string) =>
+        id === 'C:lib' ? { id, defaultModeId: 'libmode' } : id === 'C:2' ? palette : id === 'C:1' ? theme : null,
     },
   }
 }
@@ -58,7 +73,12 @@ test('compact by default: grouped by collection, mode names, hex, aliases by nam
   assert.equal(answer.truncated, false)
   const [themeOut, paletteOut] = answer.collections
   assert.deepEqual(themeOut.modes, ['Light', 'Dark'])
-  assert.deepEqual(themeOut.variables[0].values, { Light: { ref: 'gray/590' }, Dark: { ref: 'library/ink' } })
+  assert.deepEqual(
+    themeOut.variables[0].values,
+    { Light: { ref: 'gray/590', value: '#FBFBFB' }, Dark: { ref: 'library/ink', value: '#1A334D' } },
+    'a colour alias comes with the hex it renders — no second call to find it'
+  )
+  assert.equal(answer.complete, true, 'said outright: nothing left to re-check')
   assert.equal(paletteOut.variables[0].value, '#000000')
   assert.equal('key' in paletteOut.variables[0], false)
   assert.equal('valuesByMode' in paletteOut.variables[0], false)
@@ -66,9 +86,9 @@ test('compact by default: grouped by collection, mode names, hex, aliases by nam
 
 test('modes, collection and name filter before anything is read out', async () => {
   install()
-  const dark = await run({ modes: ['Dark'], maxBytes: 0 })
+  const dark = await run({ modes: ['Dark'], maxBytes: 0, resolve: false })
   assert.deepEqual(dark.collections[0].modes, ['Dark'])
-  assert.deepEqual(dark.collections[0].variables[0].value, { ref: 'library/ink' }, 'one mode left: its value, the collection says which')
+  assert.deepEqual(dark.collections[0].variables[0].value, { ref: 'library/ink' }, 'one mode left: its value; resolve: false leaves the bare ref')
   assert.deepEqual(dark.collections[1].modes, ['Value'], 'a collection without the mode keeps its own')
   const grays = await run({ collection: 'Palette', name: 'GRAY/59', maxBytes: 0 })
   assert.equal(grays.total, 1, 'substring, case-insensitive: gray/590 only')
@@ -99,4 +119,13 @@ test('format: "full" keeps the raw shape, with the mode filter applied', async (
   assert.equal(full.variables[0].collectionId, 'C:1')
   assert.deepEqual(Object.keys(full.variables[0].valuesByMode), ['m1'])
   assert.equal(full.collections.length, 2)
+})
+
+test('only colour aliases are resolved by default, and only once each', async () => {
+  install()
+  await run({ collection: 'Palette', maxBytes: 0 })
+  assert.equal(lookups, 0, 'a primitive ramp has no aliases: nothing is looked up')
+  const paged = await run({ maxBytes: 1500 })
+  assert.equal(paged.complete, false)
+  assert.equal(typeof paged.nextCursor, 'number')
 })

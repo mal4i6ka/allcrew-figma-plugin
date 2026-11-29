@@ -288,18 +288,21 @@ export function compactVariable(
   if (modes.length === 1 && Object.keys(values).length === 1) out.value = values[modes[0].name]
   else out.values = values
   if (resolved) {
-    const shown: Obj = {}
-    let differs = false
+    /* An alias followed: the value goes INSIDE the reference — `{ ref, value }` — rather than in a
+     * second map beside it. One place to read, and a variable with no alias (it resolves to
+     * itself) has nothing repeated. */
+    const target = (out.values ?? { [modes[0]?.name ?? '']: out.value }) as Obj
     for (const mode of modes) {
-      if (!(mode.modeId in resolved)) continue
+      if (!(mode.modeId in resolved) || !ALIAS(variable.valuesByMode[mode.modeId])) continue
       const raw = resolved[mode.modeId]
+      if (isObj(raw) && 'error' in raw) {
+        target[mode.name] = { ...(target[mode.name] as Obj), error: raw.error }
+        continue
+      }
       const value = isObj(raw) && 'value' in raw ? (raw as { value: unknown }).value : raw
-      shown[mode.name] = compactValue(value, nameOf)
-      if (ALIAS(variable.valuesByMode[mode.modeId])) differs = true
+      target[mode.name] = { ...(target[mode.name] as Obj), value: compactValue(value, nameOf) }
     }
-    // A variable with no alias resolves to itself: repeating its values is the duplicate this
-    // shape exists to drop.
-    if (differs) out.resolved = modes.length === 1 ? shown[modes[0].name] : shown
+    if ('value' in out && modes.length === 1) out.value = target[modes[0].name]
   }
   if (variable.description) out.description = variable.description
   if (Array.isArray(variable.scopes) && !(variable.scopes.length === 1 && variable.scopes[0] === 'ALL_SCOPES')) out.scopes = variable.scopes

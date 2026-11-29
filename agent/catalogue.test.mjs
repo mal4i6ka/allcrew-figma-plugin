@@ -110,7 +110,8 @@ test('the catalogue text is deterministic and small', () => {
   const a = catalogueText(buildCatalogue([file('figma')]))
   const b = catalogueText(buildCatalogue([file('figma')]))
   assert.equal(a, b)
-  assert.match(a, /^Ops by group/)
+  assert.match(a, /^Recipes \(task → calls\):/)
+  assert.match(a, /\nOps by group/)
   assert.match(a, /variables: get, create\*/)
 })
 

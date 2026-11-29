@@ -895,6 +895,8 @@ function readPropertyDefinitions(node: ComponentNode | ComponentSetNode): {
 
 /* -------------------------------------------------------------------- ops */
 
+const compactFormat = (format: unknown) => format !== 'full'
+
 export const READ_OPS: readonly OpDef[] = [
   {
     name: 'document.info',
@@ -1461,7 +1463,8 @@ export const READ_OPS: readonly OpDef[] = [
     summary: 'Variable collections, modes and values — the same snapshot the token export reads.',
     agent:
       'Compact by default: variables nested under their collection, values keyed by mode NAME, colours as hex, aliases as ' +
-      '`{ ref: "<variable name>" }` rather than resolved — `format: "full"` gives the raw Figma shape. Ask for less: ' +
+      '`{ ref: "<variable name>" }` — a COLOR alias with its resolved `value: "#RRGGBB"` inside — and `complete: true` once ' +
+      'the filters are exhausted, so there is nothing to re-check. `format: "full"` gives the raw Figma shape. Ask for less: ' +
       '`collection`, `modes` (["Dark"]) and `name` ("color/") filter before anything is read out, and a long answer ' +
       'stops at `maxBytes` with `nextCursor` — call again with `cursor` for the rest. ' +
       'resolve: true follows alias chains per mode — a semantic token differs between Light and Dark; never collapse the modes. ' +
@@ -1536,11 +1539,10 @@ export const READ_OPS: readonly OpDef[] = [
       },
       resolve: {
         type: 'boolean',
-        default: false,
         description:
-          'Follow alias chains and add `resolved` per mode — the value the variable actually ' +
-          'renders. Semantic collections are mostly aliases onto a primitive ramp, so without ' +
-          'this a caller matching a colour to a token has to walk the chains itself.',
+          'Follow alias chains to the value each mode actually renders. Compact format, by default: COLOR aliases ' +
+          'come resolved inline as `{ ref, value: "#RRGGBB" }` — a colour is what a caller matching one needs — and ' +
+          'true resolves every type, false none. Full format: true adds `resolved` per mode.',
       },
     },
     async run(params) {
@@ -1586,12 +1588,15 @@ export const READ_OPS: readonly OpDef[] = [
       const variables = snapshot.variables.filter(
         (entry) => keep.has(entry.collectionId) && (!needle || entry.name.toLowerCase().includes(needle))
       )
-      const compact = params.format !== 'full'
+      const compact = compactFormat(params.format)
       const limit = params.limit as number
       const cursor = Math.min(variables.length, Math.max(0, Math.floor((params.cursor as number) || 0)))
       const maxBytes = Math.max(0, Math.floor((params.maxBytes as number) || 0))
       const wantStatus = params.publishStatus === true
-      const wantResolved = params.resolve === true
+      /* Compact answers resolve colour aliases unless told not to: measured, a model asked for a
+       * theme's colours got `{ ref }`s, then spent five more calls finding the hex. */
+      const resolveAll = params.resolve === true
+      const resolveColours = compactFormat(params.format) && params.resolve === undefined
       // What the sweep itself could not finish, alongside what the page cut off: two different
       // kinds of "there is more", and a caller resumes them differently.
       const progress = {
@@ -1624,10 +1629,13 @@ export const READ_OPS: readonly OpDef[] = [
         const modes = modesOf.get(entry.collectionId) ?? []
         const extra: Record<string, unknown> = {}
         let resolved: Record<string, unknown> | undefined
-        if (wantStatus || wantResolved) {
+        const resolveThis =
+          resolveAll ||
+          (resolveColours && entry.resolvedType === 'COLOR' && modes.some((mode) => isAlias(entry.valuesByMode[mode.modeId])))
+        if (wantStatus || resolveThis) {
           const variable = await figma.variables.getVariableByIdAsync(entry.id)
           if (wantStatus) extra.publishStatus = variable ? await publishStatusOf(variable) : 'unknown (variable not found)'
-          if (wantResolved && variable) {
+          if (resolveThis && variable) {
             /* Per mode, because that is the unit a value has: a semantic token is one alias with a
              * different destination in Light and Dark, and collapsing that to one number would be
              * the wrong answer in exactly the case the caller is asking about. A broken or
@@ -1663,6 +1671,9 @@ export const READ_OPS: readonly OpDef[] = [
       const paging = {
         total: variables.length,
         returned: page.length,
+        // Said outright, so a caller does not re-read "to make sure": this page and the ones
+        // before it are everything the filters match.
+        complete: !more,
         truncated: more,
         ...(cursor > 0 ? { cursor } : {}),
         ...(more ? { nextCursor: next, next: `call again with cursor: ${next} (same filters) for the rest` } : {}),

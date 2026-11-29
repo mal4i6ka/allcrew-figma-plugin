@@ -139,6 +139,80 @@ export function buildCatalogue(files, extraOps = []) {
   }
 }
 
+/**
+ * Task → calls, with a minimal example each. Measured: without these, a small model looking for
+ * "create layers" picked node.build and guessed its spec eight times; Sonnet sent three calls
+ * with invented param names before it asked for a schema. A recipe is shown only when every op
+ * it names is offered here — a recipe for a write while writes are off would be a trap.
+ */
+export const RECIPES = [
+  {
+    ops: ['selection.get', 'page.frames'],
+    text: 'what is there: selection.get {} for "this frame"; page.frames {pageId?} for the top-level frames',
+  },
+  {
+    ops: ['design.ir'],
+    text: 'read a frame: design.ir {nodeId, detail:"summary"} → design.ir {nodeId:"<child id from the outline>"}',
+  },
+  { ops: ['design.context'], text: 'code for a frame: design.context {nodeId} (HTML + CSS files, with the tokens it binds)' },
+  {
+    ops: ['variables.get'],
+    text: 'tokens: variables.get {collection:"<name>"} — colours come resolved as hex; add modes:["Dark"] or name:"color/" to narrow',
+  },
+  { ops: ['variables.match'], text: 'which token is this colour: variables.match {colors:["#FB5B0A"]}' },
+  {
+    ops: ['node.fromJsx', 'node.get', 'node.bind'],
+    text:
+      'create layers: node.fromJsx {parentId?, tree:{type:"AutoLayout", props:{name:"Card", direction:"vertical", width:320, ' +
+      'padding:16, spacing:8, cornerRadius:12, fill:"#FFFFFF"}, children:[{type:"Text", props:{name:"Title", fontSize:16}, ' +
+      'children:["Hello"]}]}} → node.get {nodeId:"<created.id>", depth:2} for the child ids → node.bind {bindings:[{node:"<id>", ' +
+      'field:"fill", variable:"<variable name or id>"}]}',
+  },
+  { ops: ['node.screenshot'], text: 'check what you drew: node.screenshot {nodeId}' },
+  {
+    ops: ['node.build'],
+    text: 'node.build only builds node.spec\'s answer (copying layers between files) — never use it to create layers from scratch',
+  },
+]
+
+/** Params whose JSON shape a signature has to spell out — a `json` param named alone is where
+ * the guessing starts. Keyed `op.param`; checked against the registry by test. */
+export const PARAM_SHAPES = {
+  'node.bind.bindings': '[{node, field, variable}]',
+  'node.fromJsx.tree': '{type, props?, children?}',
+  'variables.set.updates': '[{variable, mode?, value}]',
+  'node.build.nodes': '<node.spec answer>.nodes',
+}
+
+/** The ops most tasks start with, signed inline so most calls need no describe first. */
+export const SIGNED_OPS = [
+  'document.info', 'page.frames', 'selection.get', 'node.find', 'node.get', 'node.screenshot',
+  'design.ir', 'design.context', 'variables.get', 'variables.match', 'components.list', 'component.api',
+  'node.fromJsx', 'node.bind', 'variables.set',
+]
+
+/** Paging and tuning knobs: real, but noise in a one-line signature — describe has them. */
+const UNSIGNED_PARAMS = new Set(['budgetMs', 'offset', 'limit', 'publishStatus', 'library', 'cssFile', 'scale', 'inline', 'assets', 'components', 'type', 'screen', 'screenshot', 'verbose', 'effects', 'paints', 'fullText', 'dryRun', 'pair'])
+
+/** `variables.get(collection?, modes?, name?, …)`: required params first, marked `!`. */
+export function signature(op, { maxParams = 7 } = {}) {
+  const entries = Object.entries(op.params || {})
+  const ordered = [...entries.filter(([, p]) => p?.required), ...entries.filter(([, p]) => !p?.required)]
+  const parts = []
+  let left = 0
+  for (const [name, spec] of ordered) {
+    if (!spec?.required && UNSIGNED_PARAMS.has(name)) continue
+    if (parts.length >= maxParams) {
+      left++
+      continue
+    }
+    const shape = PARAM_SHAPES[`${op.name}.${name}`]
+    const enumText = spec?.enum && spec.enum.length <= 4 ? `:${spec.enum.join('|')}` : ''
+    parts.push(`${name}${spec?.required ? '!' : '?'}${shape ? ':' + shape : enumText}`)
+  }
+  return `${op.name}(${parts.join(', ')}${left ? ', …' : ''})`
+}
+
 /** `group: a, b*, c` — the op names without their group prefix, `*` marking a write. */
 function groupLines(ops) {
   const groups = new Map()
@@ -157,7 +231,12 @@ export function catalogueText(catalogue) {
   if (catalogue.ops.length === 0) {
     return 'No file is connected yet: call allcrew_channel_status, or pass fileKey for the REST reads.'
   }
+  const offered = new Map(catalogue.visible.map((op) => [op.name, op]))
+  const recipes = RECIPES.filter((recipe) => recipe.ops.every((name) => offered.has(name)))
+  const signed = SIGNED_OPS.filter((name) => offered.has(name)).map((name) => signature(offered.get(name)))
   const lines = [
+    ...(recipes.length ? ['Recipes (task → calls):', ...recipes.map((recipe) => `- ${recipe.text}`), ''] : []),
+    ...(signed.length ? ['Params of the common ops (! = required; the rest via allcrew_channel_describe):', ...signed, ''] : []),
     `Ops by group (${catalogue.visible.length} offered here; * = writes). Call one as op "<group>.<name>".`,
     ...groupLines(catalogue.main),
   ]

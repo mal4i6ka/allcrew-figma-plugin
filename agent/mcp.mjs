@@ -39,6 +39,11 @@
  *                                      typed tool per op (~77k tokens of schemas on 1.16.1).
  *   ALLCREW_MCP_GROUPS                 compact mode: op groups (or op names) to list as typed tools
  *                                      from the start, comma-separated — e.g. "design,variables".
+ *   ALLCREW_MCP_PROFILE                local — list the ~10 ops a task starts with as typed tools
+ *                                      (reads, tokens, node.fromJsx, node.bind): for local or small
+ *                                      models, which guess less with a schema in front of them.
+ *   ALLCREW_MCP_ALLOW_OTHER_FILES      1 — let writes go to an open file other than
+ *                                      ALLCREW_CHANNEL_AGENT_FILE. Off: such a write is refused.
  *   ALLCREW_MCP_MAX_BYTES              per-answer budget, default 48000; 0 turns it off. Bigger
  *                                      answers are cut structurally and paged by allcrew_channel_more.
  */
@@ -50,6 +55,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { fidelityInstructions } from './design-policy.mjs'
 import { budgetBody, budgetOf as parseBudget, createStore, continuation } from './budget.mjs'
 import { buildCatalogue, catalogueText, groupOf, rosterSignature, selectOps } from './catalogue.mjs'
+import { LOCAL_PROFILE, otherFileWrite, playbook, reviewResult } from './assist.mjs'
 
 const BASE = (process.env.ALLCREW_CHANNEL_AGENT_URL || 'http://127.0.0.1:8788').replace(/\/+$/, '')
 const SECRET_FILE =
@@ -79,6 +85,11 @@ const enabled = new Set(
     .map((part) => part.trim())
     .filter(Boolean)
 )
+if ((process.env.ALLCREW_MCP_PROFILE || '').toLowerCase() === 'local') LOCAL_PROFILE.forEach((op) => enabled.add(op))
+let ALLOW_OTHER_FILES = process.env.ALLCREW_MCP_ALLOW_OTHER_FILES === '1'
+let defaultTarget = DEFAULT_TARGET
+/** The roster the last catalogue was built from — what a target name is resolved against. */
+let lastFiles = []
 /** Full answers kept for `allcrew_channel_more`. */
 const answers = createStore()
 
@@ -341,6 +352,7 @@ async function currentCatalogue(signal) {
             params: { fileKey: { type: 'string', description: 'Figma file key or URL — REST needs it named.' } },
           }))
       : []
+  lastFiles = files
   return catalogueFor(files, restOps)
 }
 
@@ -372,6 +384,9 @@ function compactMetaTools(catalogue) {
           description:
             'Run any AllCrew Figma Workspace op by name against a connected Figma file. Before the first call to an op, ' +
             'read its params with allcrew_channel_describe { ops: ["<op>"] } — or search with { query }.\n\n' +
+            (defaultTarget
+              ? `Default file: "${defaultTarget}" — leave target out to use it. Another open file only when the task names it; writes to other files are refused.\n\n`
+              : '') +
             catalogueText(catalogue),
         }
       : tool
@@ -566,7 +581,15 @@ async function callTool(name, args, signal) {
   if (name === 'allcrew_channel_status') {
     const answer = await bridge('GET', '/status', undefined, signal)
     if (!answer.ok) return structuredResult({ error: answer.error }, true)
-    return structuredResult(answer.body)
+    return structuredResult(
+      defaultTarget
+        ? {
+            defaultTarget,
+            defaultTargetNote: 'Calls without target go to this file. Use another open file only when the task names it; writes to other files are refused.',
+            ...answer.body,
+          }
+        : answer.body
+    )
   }
 
   if (name === 'allcrew_channel_call') {
@@ -574,7 +597,9 @@ async function callTool(name, args, signal) {
     if (!op) return structuredResult({ error: 'allcrew_channel_call needs an "op".' }, true)
     const target = pickTarget(params.target)
     const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
-    return applyBudget(toResult(
+    const refused = await guardTarget(target, [op], signal)
+    if (refused) return refused
+    return finish(
       await bridge(
         'POST',
         '/call',
@@ -585,8 +610,10 @@ async function callTool(name, args, signal) {
           ...(fileKey ? { fileKey } : {}),
         },
         signal
-      )
-    ), maxBytes)
+      ),
+      [op],
+      maxBytes
+    )
   }
 
   if (name === 'allcrew_channel_batch') {
@@ -596,7 +623,13 @@ async function callTool(name, args, signal) {
     }
     const target = pickTarget(params.target)
     const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
-    return applyBudget(toResult(
+    const names = calls.map((call) => (call && typeof call.op === 'string' ? call.op : ''))
+    // A call in a batch may name its own target; each one is checked against the default.
+    for (const call of calls) {
+      const refused = await guardTarget(typeof call?.target === 'string' && call.target ? call.target : target, [call?.op], signal)
+      if (refused) return refused
+    }
+    return finish(
       await bridge(
         'POST',
         '/calls',
@@ -607,8 +640,10 @@ async function callTool(name, args, signal) {
           ...(fileKey ? { fileKey } : {}),
         },
         signal
-      )
-    ), maxBytes)
+      ),
+      names,
+      maxBytes
+    )
   }
 
   // Resolve the tool to its op. If the map does not know it yet — a call that raced the first
@@ -629,16 +664,36 @@ async function callTool(name, args, signal) {
   // `maxBytes` is the MCP layer's own unless the op declares it too (design.ir, variables.get
   // budget themselves, structurally) — then it travels on and both agree on the same number.
   if (!opDeclares.get(op)?.has('maxBytes')) delete params.maxBytes
-  return applyBudget(toResult(
-    await bridge('POST', '/call', { op, params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal)
-  ), maxBytes)
+  const refused = await guardTarget(target, [op], signal)
+  if (refused) return refused
+  return finish(
+    await bridge('POST', '/call', { op, params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal),
+    [op],
+    maxBytes
+  )
+}
+
+/** Bridge answer → tool result: shaped, reviewed (schema on a param error, node.build that made
+ * nothing flagged), then held to the budget — review first, so a hint is never the part cut. */
+async function finish(answer, opNames, maxBytes) {
+  const catalogue = catalogueCache.catalogue
+  const reviewed = reviewResult(toResult(answer), opNames, catalogue, (op) => describeOp(op, catalogue))
+  return applyBudget(reviewed, maxBytes)
+}
+
+/** Refuse a write to a file other than the configured default (see assist.mjs). */
+async function guardTarget(target, opNames, signal) {
+  if (!defaultTarget || !target || ALLOW_OTHER_FILES) return null
+  const catalogue = await currentCatalogue(signal)
+  const why = otherFileWrite({ defaultTarget, target, opNames, catalogue, files: lastFiles })
+  return why ? structuredResult({ error: why, code: 'other_file', defaultTarget }, true) : null
 }
 
 /** An explicit target wins; otherwise the env default, if any. Empty string means "let the
  * bridge decide", which it can when exactly one file is connected. */
 function pickTarget(explicit) {
   if (typeof explicit === 'string' && explicit) return explicit
-  return DEFAULT_TARGET || ''
+  return defaultTarget || ''
 }
 
 /* --------------------------------------------------------------- protocol */
@@ -669,13 +724,18 @@ function modernResult(result) {
   }
 }
 
+/** The playbook first — short, and the part every session needs — then the fidelity contract. */
+function instructions() {
+  return playbook(defaultTarget) + '\n\n' + fidelityInstructions()
+}
+
 export function initializeResult(clientVersion = PROTOCOL_VERSION) {
   const protocolVersion = LEGACY_PROTOCOL_VERSIONS.includes(clientVersion) ? clientVersion : PROTOCOL_VERSION
   return {
     protocolVersion,
     capabilities: { tools: { listChanged: true } },
     serverInfo: SERVER_INFO,
-    instructions: fidelityInstructions(),
+    instructions: instructions(),
   }
 }
 
@@ -683,7 +743,7 @@ export function discoverResult() {
   return modernResult({
     supportedVersions: [MODERN_PROTOCOL_VERSION],
     capabilities: { tools: {} },
-    instructions: fidelityInstructions(),
+    instructions: instructions(),
     ttlMs: 3_600_000,
     cacheScope: 'private',
   })
@@ -936,6 +996,10 @@ export function _setMode(mode) {
 }
 export function _onListChanged(fn) {
   notifyListChanged = fn
+}
+export function _setDefaultTarget(value, allowOther = false) {
+  defaultTarget = value || ''
+  ALLOW_OTHER_FILES = allowOther
 }
 export function _resetEnabled(values = []) {
   enabled.clear()
