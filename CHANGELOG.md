@@ -2,6 +2,12 @@
 
 All notable changes to AllCrew Figma Workspace are documented here.
 
+## Unreleased
+
+### Fixed
+
+- **Params sent as a JSON string now work.** Small local models (qwen3.5:9b through Ollama) send `params: "{\"tree\":{…}}"`, a JSON object quoted as a string. `mcp.mjs` used to answer "missing required parameter tree", and the model retried the same call until it ran out of turns. Now the string is parsed and the answer says it was (`coerced`). This covers `allcrew_channel_call`, each call in `allcrew_channel_batch` (and the `calls` list itself), and any `json` or `string[]` value of a typed tool. A string that does not parse fails with `param_type`: `"params" arrived as a string; pass a JSON object, not a JSON-encoded string.`
+
 ## 1.17.0 — 2026-11-29
 
 ### Added

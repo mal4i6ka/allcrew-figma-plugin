@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { LOCAL_PROFILE, builtNothing, nearestOps, otherFileWrite, playbook, resolveHandle, reviewResult } from './assist.mjs'
+import { LOCAL_PROFILE, builtNothing, coerceParamValues, nearestOps, otherFileWrite, paramsObject, playbook, resolveHandle, reviewResult } from './assist.mjs'
 import { PARAM_SHAPES, RECIPES, SIGNED_OPS, buildCatalogue, catalogueText, signature } from './catalogue.mjs'
 
 const { ALL_OPS } = await import('../src/agent/ops.ts')
@@ -116,4 +116,22 @@ test('the playbook names the default file when there is one', () => {
   assert.doesNotMatch(playbook(), /Default file/)
   assert.match(playbook('agentic-dev'), /Default file: "agentic-dev".*writes to other files are refused/)
   assert.ok(playbook('agentic-dev').split('\n').length <= 7, 'short: it is read every session')
+})
+
+test('a params string is parsed when it holds an object, refused by type when it does not', () => {
+  assert.deepEqual(paramsObject('{"nodeId":"1:2"}'), { params: { nodeId: '1:2' }, coerced: true })
+  assert.deepEqual(paramsObject({ nodeId: '1:2' }), { params: { nodeId: '1:2' }, coerced: false })
+  assert.deepEqual(paramsObject(undefined), { params: {}, coerced: false })
+  assert.match(paramsObject('{"nodeId":').error, /arrived as a string; pass a JSON object/)
+  assert.match(paramsObject('[1,2]').error, /arrived as a string/, 'an array is not params')
+  assert.match(paramsObject(42).error, /must be a JSON object/)
+})
+
+test('json and string[] values that came as JSON strings are parsed; other strings are left alone', () => {
+  const specs = { tree: { type: 'json' }, ids: { type: 'string[]' }, name: { type: 'string' } }
+  const { params, coerced } = coerceParamValues({ tree: '{"type":"Frame"}', ids: '["1:2"]', name: '{not mine}' }, specs)
+  assert.deepEqual(params, { tree: { type: 'Frame' }, ids: ['1:2'], name: '{not mine}' })
+  assert.deepEqual(coerced, ['tree', 'ids'])
+  assert.deepEqual(coerceParamValues({ ids: 'Card' }, specs).params, { ids: 'Card' }, 'a plain string is the op’s to judge')
+  assert.match(coerceParamValues({ tree: '{"type":' }, specs).error, /"tree" arrived as a string/)
 })

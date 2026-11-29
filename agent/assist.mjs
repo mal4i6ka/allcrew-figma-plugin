@@ -188,3 +188,76 @@ export function reviewResult(result, calls, catalogue, describe) {
   }
   return result
 }
+
+/*
+ * Params that arrive as a JSON-encoded string. Small local models (qwen3.5:9b through Ollama on
+ * the -agentic-dev card task) send `params: "{\"tree\":{…}}"` — the right op, the right
+ * arguments, one level of quoting too many — and then read "missing required parameter tree"
+ * as a problem with the tree, retrying the same call until they run out of turns. The fix is to
+ * read the string as what it so plainly is, and to say so; and when it does not parse, to name
+ * the type as the problem.
+ */
+
+/** The error for a `params` (or a json param) that is a string and not valid JSON. */
+export function stringParamsError(name = 'params') {
+  return `"${name}" arrived as a string; pass a JSON object, not a JSON-encoded string.`
+}
+
+/** A JSON object or array encoded in a string → the value, or null when it is not one. */
+function parsedStructure(text) {
+  const trimmed = text.trim()
+  if (!/^[[{]/.test(trimmed)) return null
+  try {
+    const value = JSON.parse(trimmed)
+    return value && typeof value === 'object' ? value : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The `params` object of an allcrew_channel_call (or one batch call): an object as it is; a
+ * string holding a JSON object, parsed. Returns `{ params, coerced }` or `{ error }`.
+ */
+export function paramsObject(value, name = 'params') {
+  if (value === undefined || value === null) return { params: {}, coerced: false }
+  if (typeof value === 'string') {
+    if (!value.trim()) return { params: {}, coerced: true }
+    const parsed = parsedStructure(value)
+    return parsed && !Array.isArray(parsed) ? { params: parsed, coerced: true } : { error: stringParamsError(name) }
+  }
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return { error: `"${name}" must be a JSON object of the op's parameters, e.g. { "nodeId": "1:2" }.` }
+  }
+  return { params: value, coerced: false }
+}
+
+/**
+ * Within one op's params, the values declared `json` or `string[]` that came as a JSON string:
+ * parsed in place of the string. A string that looks like JSON (starts with { or [) and does not
+ * parse is an error naming the param; any other string is left for the op to judge.
+ * Returns `{ params, coerced: [names] }` or `{ error }`.
+ */
+export function coerceParamValues(params, specs) {
+  if (!specs || !params || typeof params !== 'object') return { params, coerced: [] }
+  let out = params
+  const coerced = []
+  for (const [key, spec] of Object.entries(specs)) {
+    const value = params[key]
+    if (typeof value !== 'string' || (spec?.type !== 'json' && spec?.type !== 'string[]')) continue
+    const parsed = parsedStructure(value)
+    if (parsed && (spec.type === 'json' || Array.isArray(parsed))) {
+      if (out === params) out = { ...params }
+      out[key] = parsed
+      coerced.push(key)
+    } else if (/^\s*[[{]/.test(value)) {
+      return { error: stringParamsError(key) }
+    }
+  }
+  return { params: out, coerced }
+}
+
+/** The line added to an answer whose params had to be parsed from a string. */
+export function coercedNote(names) {
+  return `note: ${names.map((n) => `"${n}"`).join(', ')} arrived as a JSON string and was parsed — next time pass the object itself.`
+}

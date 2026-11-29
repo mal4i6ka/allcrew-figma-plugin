@@ -55,7 +55,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { fidelityInstructions } from './design-policy.mjs'
 import { budgetBody, budgetOf as parseBudget, createStore, continuation } from './budget.mjs'
 import { buildCatalogue, catalogueText, groupOf, rosterSignature, selectOps } from './catalogue.mjs'
-import { LOCAL_PROFILE, otherFileWrite, playbook, reviewResult } from './assist.mjs'
+import {
+  LOCAL_PROFILE,
+  coerceParamValues,
+  coercedNote,
+  otherFileWrite,
+  paramsObject,
+  playbook,
+  reviewResult,
+  stringParamsError,
+} from './assist.mjs'
 
 const BASE = (process.env.ALLCREW_CHANNEL_AGENT_URL || 'http://127.0.0.1:8788').replace(/\/+$/, '')
 const SECRET_FILE =
@@ -597,6 +606,8 @@ async function callTool(name, args, signal) {
     if (!op) return structuredResult({ error: 'allcrew_channel_call needs an "op".' }, true)
     const target = pickTarget(params.target)
     const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
+    const prepared = await prepareParams(op, params.params, 'params', signal)
+    if (prepared.error) return paramsError(prepared.error)
     const refused = await guardTarget(target, [op], signal)
     if (refused) return refused
     return finish(
@@ -605,19 +616,46 @@ async function callTool(name, args, signal) {
         '/call',
         {
           op,
-          params: params.params || {},
+          params: prepared.params,
           ...(target ? { target } : {}),
           ...(fileKey ? { fileKey } : {}),
         },
         signal
       ),
       [op],
-      maxBytes
+      maxBytes,
+      prepared.coerced
     )
   }
 
   if (name === 'allcrew_channel_batch') {
-    const calls = Array.isArray(params.calls) ? params.calls : null
+    let calls = Array.isArray(params.calls) ? params.calls : null
+    const coerced = []
+    if (typeof params.calls === 'string') {
+      // The same one-quote-too-many, a level up: the whole list as a JSON string.
+      try {
+        const parsed = JSON.parse(params.calls)
+        if (Array.isArray(parsed)) {
+          calls = parsed
+          coerced.push('calls')
+        }
+      } catch {}
+      if (!calls) return paramsError(stringParamsError('calls').replace('a JSON object', 'a JSON array of { op, params }'))
+    }
+    if (calls && calls.length > 0) {
+      const prepared = []
+      for (const [index, call] of calls.entries()) {
+        if (!call || typeof call !== 'object' || typeof call.op !== 'string') {
+          prepared.push(call)
+          continue
+        }
+        const one = await prepareParams(call.op, call.params, `calls[${index}].params`, signal)
+        if (one.error) return paramsError(one.error)
+        coerced.push(...one.coerced)
+        prepared.push(one.params === call.params ? call : { ...call, params: one.params })
+      }
+      calls = prepared
+    }
     if (!calls || calls.length === 0) {
       return structuredResult({ error: 'allcrew_channel_batch needs a non-empty "calls" array of { op, params }.' }, true)
     }
@@ -642,7 +680,8 @@ async function callTool(name, args, signal) {
         signal
       ),
       names,
-      maxBytes
+      maxBytes,
+      coerced
     )
   }
 
@@ -664,20 +703,47 @@ async function callTool(name, args, signal) {
   // `maxBytes` is the MCP layer's own unless the op declares it too (design.ir, variables.get
   // budget themselves, structurally) — then it travels on and both agree on the same number.
   if (!opDeclares.get(op)?.has('maxBytes')) delete params.maxBytes
+  const typed = coerceParamValues(params, (await currentCatalogue(signal)).ops.find((entry) => entry.name === op)?.params)
+  if (typed.error) return paramsError(typed.error)
   const refused = await guardTarget(target, [op], signal)
   if (refused) return refused
   return finish(
-    await bridge('POST', '/call', { op, params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal),
+    await bridge('POST', '/call', { op, params: typed.params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal),
     [op],
-    maxBytes
+    maxBytes,
+    typed.coerced
   )
+}
+
+/** One call's params, made an object: a JSON-encoded string parsed, and inside it any `json` or
+ * `string[]` value that came as a string parsed too (see assist.mjs). */
+async function prepareParams(opName, raw, label, signal) {
+  const top = paramsObject(raw, label)
+  if (top.error) return top
+  const spec = (await currentCatalogue(signal)).ops.find((entry) => entry.name === opName)?.params
+  const inner = coerceParamValues(top.params, spec)
+  if (inner.error) return inner
+  return { params: inner.params, coerced: [...(top.coerced ? [label] : []), ...inner.coerced] }
+}
+
+/** Params of the wrong type — said as a type problem, so a model does not hunt for a missing field. */
+function paramsError(error) {
+  return structuredResult({ error, code: 'param_type' }, true)
 }
 
 /** Bridge answer → tool result: shaped, reviewed (schema on a param error, node.build that made
  * nothing flagged), then held to the budget — review first, so a hint is never the part cut. */
-async function finish(answer, opNames, maxBytes) {
+async function finish(answer, opNames, maxBytes, coerced = []) {
   const catalogue = catalogueCache.catalogue
-  const reviewed = reviewResult(toResult(answer), opNames, catalogue, (op) => describeOp(op, catalogue))
+  let reviewed = reviewResult(toResult(answer), opNames, catalogue, (op) => describeOp(op, catalogue))
+  if (coerced.length > 0) {
+    const note = coercedNote(coerced)
+    reviewed = {
+      ...reviewed,
+      content: [{ type: 'text', text: `${reviewed.content?.[0]?.text ?? ''}\n\n${note}` }],
+      structuredContent: { ...(reviewed.structuredContent || {}), coerced },
+    }
+  }
   return applyBudget(reviewed, maxBytes)
 }
 
