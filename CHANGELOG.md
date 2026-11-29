@@ -20,6 +20,7 @@ All notable changes to AllCrew Figma Workspace are documented here.
   - The list changes only when a file, its editor or a switch changes.
   - `--tools=full` (or `ALLCREW_MCP_TOOLS=full`) brings back one typed tool per op. `ALLCREW_MCP_GROUPS=design,variables` lists chosen groups as typed tools.
 - **A size budget on every MCP answer.** Every tool takes `maxBytes` (default 48000). A longer answer is cut where it is biggest and marked `truncated`, with a cursor and the offset to resume from. `allcrew_channel_more` reads the rest.
+- **The same budget on the bridge.** `POST /call` and `POST /calls` take `maxBytes` next to `op`. A longer answer is cut the same way and marked `truncated`; `POST /more` reads the rest. It is off unless a call asks for it, or `ALLCREW_CHANNEL_MAX_BYTES` sets a default, so scripts still get whole answers.
 - **`design.ir` reads less.** `detail: "summary"` returns an outline of ids, names, types, sizes and text, so the agent can pick one node and read only that. `depth` and `fields` cut the tree. `format: "flat"` pages it by `offset`. `maxBytes` caps an inline answer.
 - **`variables.get` reads less.** `modes` and `name` filter the variables. `cursor` with `maxBytes` pages them.
 

@@ -200,3 +200,31 @@ export function createStore({ max = 8, ttlMs = 15 * 60_000, now = () => Date.now
     },
   }
 }
+
+/** What a cut answer's `truncated` block costs, held back from the budget so the WHOLE reply —
+ * the block included — lands within it. */
+const TRUNCATED_BLOCK_ROOM = 640
+
+/**
+ * Hold one whole answer body to `maxBytes`: within it, the body as it is; over it, the full body
+ * goes into `store` and the cut one comes back with `truncated: { cursor, totalBytes, maxBytes,
+ * cuts, next }`. Shared by the bridge's `/call` and the MCP front, so a curl agent and an MCP
+ * client page the same answers the same way. `next` is the caller's own instruction for reading
+ * the rest — the route to use differs between the two.
+ */
+export function budgetBody(body, maxBytes, store, next) {
+  if (!(maxBytes > 0) || !body || typeof body !== 'object') return body
+  const totalBytes = jsonBytes(body)
+  if (totalBytes <= maxBytes) return body
+  const fitted = fitToBudget(body, Math.max(256, maxBytes - TRUNCATED_BLOCK_ROOM))
+  if (fitted.cuts.length === 0) return body
+  const cursor = store.put(body)
+  return { ...fitted.value, truncated: { cursor, totalBytes, maxBytes, cuts: fitted.cuts, next } }
+}
+
+/** A `maxBytes` value as a caller sent it: a non-negative integer, or `fallback` when it is
+ * missing or nonsense. */
+export function budgetOf(value, fallback) {
+  const n = Number(value)
+  return value !== undefined && value !== null && value !== '' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback
+}

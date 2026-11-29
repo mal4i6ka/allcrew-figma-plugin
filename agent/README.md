@@ -966,6 +966,26 @@ Compact means: variables nested under their collection (named once), values keye
 (`resolve: true` adds `resolved`, and only where an alias was followed), `scopes` only when
 narrower than `ALL_SCOPES`, no `key`, and a one-mode collection's value as `value`.
 
+**A budget on the bridge too.** An agent on the curl path passes `maxBytes` beside `op` (not in
+`params`) on `POST /call` or `POST /calls`, and gets the same structural cut as the MCP front:
+
+```bash
+curl -s localhost:8788/call -H "x-allcrew-channel-secret: $(cat ~/.allcrew-channel/agent-secret)" \
+  -d '{"op":"variables.get","maxBytes":40000}'
+# → { ok: true, result: {…cut…}, truncated: { cursor: "c1x2…", totalBytes, maxBytes,
+#     cuts: [{ path: "result.collections", total: 10, kept: 3, nextOffset: 3 }], next: "POST /more …" } }
+
+curl -s localhost:8788/more -H "x-allcrew-channel-secret: $(cat ~/.allcrew-channel/agent-secret)" \
+  -d '{"cursor":"c1x2…","path":"result.collections","offset":3}'
+# → { ok: true, path, offset: 3, total: 10, items: […], nextOffset: 6 }   … until last: true
+```
+
+`POST /more` takes `{ cursor, path, offset }` for an array or `{ cursor, path, byteOffset }` for
+text, and `maxBytes` (default: the original call's). The bridge keeps the last 16 cut answers for
+15 minutes; an expired cursor is a 404 — run the op again. Off by default, because the CLI, the
+token sync and existing scripts expect whole answers; `ALLCREW_CHANNEL_MAX_BYTES` sets a default
+for every call that names none. Failures are never cut.
+
 Measured on the "-agentic-dev" file: a typical "read a frame, then its tokens and code" task on
 "Drawer / live logs" (45 layers). Tokens are estimated as bytes ÷ 3.5.
 

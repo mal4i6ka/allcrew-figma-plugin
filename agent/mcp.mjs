@@ -48,7 +48,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { fidelityInstructions } from './design-policy.mjs'
-import { createStore, continuation, fitToBudget, jsonBytes } from './budget.mjs'
+import { budgetBody, budgetOf as parseBudget, createStore, continuation } from './budget.mjs'
 import { buildCatalogue, catalogueText, groupOf, rosterSignature, selectOps } from './catalogue.mjs'
 
 const BASE = (process.env.ALLCREW_CHANNEL_AGENT_URL || 'http://127.0.0.1:8788').replace(/\/+$/, '')
@@ -496,8 +496,7 @@ function toResult(answer) {
 
 /** The budget a call asked for, else the server's. 0 means no budget. */
 function budgetOf(value) {
-  const n = Number(value)
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_MAX_BYTES
+  return parseBudget(value, DEFAULT_MAX_BYTES)
 }
 
 /**
@@ -507,23 +506,14 @@ function budgetOf(value) {
  */
 export function applyBudget(result, maxBytes, store = answers) {
   if (!maxBytes || result.isError || !result.structuredContent || typeof result.structuredContent !== 'object') return result
-  const payload = result.structuredContent
-  const totalBytes = jsonBytes(payload)
-  if (totalBytes <= maxBytes) return result
-  const fitted = fitToBudget(payload, maxBytes)
-  if (fitted.cuts.length === 0) return result
-  const cursor = store.put(payload)
-  return structuredResult({
-    ...fitted.value,
-    truncated: {
-      cursor,
-      totalBytes,
-      maxBytes,
-      cuts: fitted.cuts,
-      next: 'allcrew_channel_more { cursor, path, offset: nextOffset } (or byteOffset: nextByteOffset for text). ' +
-        'Narrower params on the op itself (nodeId, depth, fields, collection, modes) are usually cheaper than paging.',
-    },
-  })
+  const cut = budgetBody(
+    result.structuredContent,
+    maxBytes,
+    store,
+    'allcrew_channel_more { cursor, path, offset: nextOffset } (or byteOffset: nextByteOffset for text). ' +
+      'Narrower params on the op itself (nodeId, depth, fields, collection, modes) are usually cheaper than paging.'
+  )
+  return cut === result.structuredContent ? result : structuredResult(cut)
 }
 
 let notifyListChanged = () => send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
