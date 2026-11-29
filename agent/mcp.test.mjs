@@ -187,3 +187,161 @@ test('a cancellation notification aborts the in-flight bridge fetch and suppress
     globalThis.fetch = originalFetch
   }
 })
+
+/* ------------------------------------------------------- compact tool list */
+
+const mcp = await import('./mcp.mjs')
+
+const OPS = [
+  { name: 'document.info', summary: 'File and pages.', mutates: false, params: {} },
+  { name: 'design.ir', summary: 'A screen as a tree.', mutates: false, params: { nodeId: { type: 'string', required: true, description: 'Layer.' } } },
+  { name: 'variables.get', summary: 'Variables.', mutates: false, params: { maxBytes: { type: 'number', description: 'Own budget.' } } },
+  { name: 'variables.set', summary: 'Set variable values.', mutates: true, params: {} },
+  { name: 'figjam.timer', summary: 'FigJam: the timer.', mutates: true, editors: ['figjam'], params: {} },
+]
+
+/** A bridge double: /ops answers the roster, /call answers whatever `reply` returns. */
+function fakeBridge(roster, reply = () => ({ ok: true, op: 'x', file: 'F', handle: 'f', result: {} })) {
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    const route = new URL(url).pathname
+    if (route === '/ops') return new Response(JSON.stringify({ online: true, files: roster() }), { status: 200 })
+    const body = init?.body ? JSON.parse(init.body) : {}
+    calls.push({ route, body })
+    return new Response(JSON.stringify(reply(body)), { status: 200 })
+  }
+  return calls
+}
+
+const roster = (editorType = 'figma', write = true) => [{ handle: 'f', file: 'F', editorType, gates: { read: true, write }, ops: OPS }]
+
+test('compact is the default mode, and --tools=full / ALLCREW_MCP_TOOLS=full bring every typed tool back', () => {
+  assert.equal(mcp.toolsMode(['node', 'mcp.mjs'], {}), 'compact')
+  assert.equal(mcp.toolsMode(['node', 'mcp.mjs', '--tools=full'], {}), 'full')
+  assert.equal(mcp.toolsMode(['node', 'mcp.mjs', '--full-tools'], {}), 'full')
+  assert.equal(mcp.toolsMode(['node', 'mcp.mjs'], { ALLCREW_MCP_TOOLS: 'full' }), 'full')
+})
+
+test('compact tools/list carries the catalogue instead of one schema per op', async () => {
+  const original = globalThis.fetch
+  try {
+    fakeBridge(() => roster('figma'))
+    mcp._resetEnabled()
+    mcp._setMode('compact')
+    const compact = await mcp.listTools()
+    assert.deepEqual(compact.map((t) => t.name), [
+      'allcrew_channel_status', 'allcrew_channel_call', 'allcrew_channel_batch', 'allcrew_channel_describe', 'allcrew_channel_more',
+    ])
+    const call = compact.find((t) => t.name === 'allcrew_channel_call')
+    assert.match(call.description, /design: ir/)
+    assert.match(call.description, /variables: get, set\*/)
+    assert.doesNotMatch(call.description, /timer/, 'a FigJam op is not offered in Figma Design')
+
+    mcp._setMode('full')
+    const full = await mcp.listTools()
+    assert.ok(full.some((t) => t.name === 'design_ir') && full.some((t) => t.name === 'figjam_timer'), 'full lists every op')
+    assert.ok(JSON.stringify(full).length > JSON.stringify(compact).length)
+  } finally {
+    mcp._setMode('compact')
+    globalThis.fetch = original
+  }
+})
+
+test('compact list per editor type and with Allow changes toggled', async () => {
+  const original = globalThis.fetch
+  try {
+    mcp._resetEnabled()
+    mcp._setMode('compact')
+    const doorway = async (editorType, write) => {
+      fakeBridge(() => roster(editorType, write))
+      return (await mcp.listTools()).find((t) => t.name === 'allcrew_channel_call').description
+    }
+    assert.match(await doorway('figjam', true), /figjam: timer\*/)
+    assert.doesNotMatch(await doorway('dev', true), /set\*/, 'Dev Mode lists no writes')
+    const off = await doorway('figma', false)
+    assert.doesNotMatch(off, /variables: get, set/)
+    assert.match(off, /writes are off — turn on Allow changes/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('describe returns schemas on demand — for filtered ops too — and enable lists them once, with list_changed', async () => {
+  const original = globalThis.fetch
+  const changed = []
+  try {
+    fakeBridge(() => roster('figma'))
+    mcp._resetEnabled()
+    mcp._setMode('compact')
+    mcp._onListChanged(() => changed.push(Date.now()))
+    const described = await mcp.callTool('allcrew_channel_describe', { ops: ['design.ir', 'figjam.timer'] })
+    const [ir, timer] = described.structuredContent.ops
+    assert.deepEqual(ir.params.required, ['nodeId'])
+    assert.equal('target' in ir.params.properties, false, 'shared params are said once, not per op')
+    assert.equal(timer.offeredHere, false)
+    assert.match(timer.why, /FigJam/)
+    assert.equal(changed.length, 0, 'describing does not touch the tool list')
+
+    await mcp.callTool('allcrew_channel_describe', { groups: ['variables'], enable: true })
+    assert.equal(changed.length, 1, 'enabling announces the change once')
+    const tools = (await mcp.listTools()).map((t) => t.name)
+    assert.ok(tools.includes('variables_get') && tools.includes('variables_set'))
+    await mcp.callTool('allcrew_channel_describe', { groups: ['variables'], enable: true })
+    assert.equal(changed.length, 1, 'enabling what is already listed changes nothing')
+  } finally {
+    mcp._resetEnabled()
+    mcp._onListChanged(() => {})
+    globalThis.fetch = original
+  }
+})
+
+test('a typed op tool still resolves in compact mode even when it is not listed', async () => {
+  const original = globalThis.fetch
+  try {
+    const calls = fakeBridge(() => roster('figma'))
+    mcp._resetEnabled()
+    mcp._setMode('compact')
+    await mcp.listTools()
+    const result = await mcp.callTool('design_ir', { nodeId: '1:2', maxBytes: 1000 })
+    assert.equal(result.isError, undefined)
+    assert.equal(calls.at(-1).body.op, 'design.ir')
+    assert.equal('maxBytes' in calls.at(-1).body.params, false, 'the MCP budget is not forwarded to an op that does not declare it')
+    await mcp.callTool('variables_get', { maxBytes: 1000 })
+    assert.equal(calls.at(-1).body.params.maxBytes, 1000, 'an op that budgets itself gets the same number')
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('an answer over maxBytes comes back cut, marked truncated, and allcrew_channel_more reads the rest', async () => {
+  const original = globalThis.fetch
+  try {
+    const variables = Array.from({ length: 400 }, (_, i) => ({ name: `color/${i}`, value: '#ffffff' }))
+    fakeBridge(() => roster('figma'), () => ({ ok: true, op: 'variables.get', file: 'F', handle: 'f', result: { variables } }))
+    const first = await mcp.callTool('allcrew_channel_call', { op: 'variables.get', maxBytes: 3000 })
+    const { truncated } = first.structuredContent
+    assert.ok(truncated?.cursor, 'a cut answer carries a cursor')
+    assert.ok(first.content[0].text.length <= 3500)
+    const cut = truncated.cuts.find((c) => c.path === 'result.variables')
+    assert.equal(cut.total, 400)
+
+    const names = first.structuredContent.result.variables.map((v) => v.name)
+    let offset = cut.nextOffset
+    for (let guard = 0; guard < 200 && offset !== undefined; guard++) {
+      const page = await mcp.callTool('allcrew_channel_more', { cursor: truncated.cursor, path: cut.path, offset, maxBytes: 3000 })
+      names.push(...page.structuredContent.items.map((v) => v.name))
+      offset = page.structuredContent.nextOffset
+    }
+    assert.deepEqual(names, variables.map((v) => v.name))
+
+    const expired = await mcp.callTool('allcrew_channel_more', { cursor: 'nope', path: 'result.variables' })
+    assert.equal(expired.isError, true)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('answers are compact JSON text — indentation is bytes nobody reads', () => {
+  const result = mcp.toResult({ ok: true, status: 200, body: { ok: true, op: 'x', file: 'F', handle: 'f', result: { a: [1, 2] } } })
+  assert.doesNotMatch(result.content[0].text, /\n/)
+})

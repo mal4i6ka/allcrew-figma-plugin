@@ -61,6 +61,9 @@
  *   ALLCREW_CHANNEL_AGENT_HOST         (default 127.0.0.1) — loopback on purpose. Anyone who can reach
  *                             this port and knows the secret can read every connected file.
  *   ALLCREW_CHANNEL_AGENT_CALL_TIMEOUT_MS  how long one call may take (default 180000)
+ *   ALLCREW_CHANNEL_MAX_BYTES         default answer budget for /call and /calls when the body
+ *                             names none (default 0 = off, so scripts keep whole answers). A
+ *                             body's own `maxBytes` always wins; see POST /more.
  *   ALLCREW_CHANNEL_AGENT_FILES        where ops that return files write them
  *                             (default ~/.allcrew-channel/agent-files)
  *   ALLCREW_CHANNEL_AGENT_SKILL_FILE   comma-separated paths --install-skill writes the skill to
@@ -81,6 +84,7 @@ import { fingerprint, sourceSetFingerprint } from './source-set.mjs'
 import { acceptWebSocket } from './websocket.mjs'
 import { matchTab, readDesktopTabs, runRecentHistory } from './desktop-tabs.mjs'
 import { FIDELITY_POLICY } from './design-policy.mjs'
+import { budgetBody, budgetOf, continuation, createStore } from './budget.mjs'
 import {
   ANALYTICS_MANIFEST,
   ANALYTICS_OPS,
@@ -207,6 +211,45 @@ const POLL_HOLD_MS = 25_000
  * only workaround from the agent's side is to split the batch, which costs one undo step per
  * chunk. Raise it rather than shred the batch. */
 const CALL_TIMEOUT_MS = Math.max(5_000, Number(process.env.ALLCREW_CHANNEL_AGENT_CALL_TIMEOUT_MS) || 180_000)
+
+/* The answer budget. Off unless asked for — the CLI, the token sync and every script written
+ * against /call expect whole answers — and an agent reading answers into its context passes
+ * `maxBytes` (the skill tells it to). Over budget, the answer is cut where it is biggest, marked
+ * `truncated`, and the rest is read by POST /more with the cursor: the same structural cut and
+ * the same nextOffset / nextByteOffset vocabulary the MCP front uses. */
+const DEFAULT_MAX_BYTES = budgetOf(process.env.ALLCREW_CHANNEL_MAX_BYTES, 0)
+const cutAnswers = createStore({ max: 16 })
+const MORE_HINT =
+  'POST /more { cursor, path, offset: nextOffset } (or byteOffset: nextByteOffset for text) reads the rest. ' +
+  'Narrower op params (nodeId, depth, fields, collection, modes) are usually cheaper than paging.'
+
+/** A /call or /calls reply held to the body's `maxBytes`. Failures are never cut: an error is
+ * short, and a cut one would hide the part that says what went wrong. */
+export function budgetReply(answer, requested, store = cutAnswers) {
+  const maxBytes = budgetOf(requested, DEFAULT_MAX_BYTES)
+  if (!maxBytes || !answer?.body || answer.code !== 200 || (answer.body.ok === false && !answer.body.batch)) return answer
+  const body = budgetBody(answer.body, maxBytes, store, MORE_HINT)
+  return body === answer.body ? answer : { ...answer, body }
+}
+
+/** POST /more: the next page of one cut in a budgeted answer. */
+export function moreReply(body, store = cutAnswers) {
+  const cursor = typeof body?.cursor === 'string' ? body.cursor : ''
+  const full = cursor ? store.get(cursor) : undefined
+  if (full === undefined) {
+    return {
+      code: 404,
+      body: fail('bad_request', 'that cursor has expired or was never issued — run the op again (narrower, if you can)'),
+    }
+  }
+  const page = continuation(full, String(body.path || ''), {
+    offset: body.offset,
+    byteOffset: body.byteOffset,
+    maxBytes: budgetOf(body.maxBytes, 0) || budgetOf(full?.truncated?.maxBytes, 0) || 40_000,
+  })
+  if (page.error) return { code: 400, body: fail('bad_request', page.error) }
+  return { code: 200, body: { ok: true, cursor, ...page } }
+}
 /**
  * What a plain `fetch` client will wait, whatever this bridge promises.
  *
@@ -264,6 +307,17 @@ function mintHandle(fileName) {
   for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`
 }
 
+/** The handshake's content counts, kept only as small non-negative integers: a soft hint for
+ * the MCP front's tool ordering, and nothing a plugin should be able to stuff the roster with. */
+function contentsOf(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const out = {}
+  for (const [key, value] of Object.entries(raw).slice(0, 16)) {
+    if (/^[A-Za-z]{1,32}$/.test(key) && Number.isInteger(value) && value >= 0) out[key] = value
+  }
+  return Object.keys(out).length ? out : null
+}
+
 function describe(plugin) {
   return {
     session: plugin.session,
@@ -272,6 +326,8 @@ function describe(plugin) {
     online: isOnline(plugin),
     stale: isStale(plugin),
     gates: plugin.gates,
+    editorType: plugin.editorType || null,
+    ...(plugin.contents ? { contents: plugin.contents } : {}),
     transport: plugin.ws && !plugin.ws.closed ? 'websocket' : 'poll',
     fileKey: plugin.fileKey || null,
     fileKeyVia: plugin.fileKeyVia || null,
@@ -3174,7 +3230,13 @@ const ROUTES = {
     return null
   },
 
-  'POST /call': async (req, res) => runCall(await readBody(req), callerSignal(res)),
+  'POST /call': async (req, res) => {
+    const body = await readBody(req)
+    return budgetReply(await runCall(body, callerSignal(res)), body.maxBytes)
+  },
+
+  /** The rest of an answer `maxBytes` cut: `{ cursor, path, offset | byteOffset, maxBytes? }`. */
+  'POST /more': async (req) => moreReply(await readBody(req)),
 
   /**
    * A batch: many ops, one round trip.
@@ -3226,7 +3288,7 @@ const ROUTES = {
     }
 
     const ok = results.every((result) => result.ok)
-    return {
+    return budgetReply({
       code: 200,
       body: {
         // `ok` is the batch's own verdict; every entry carries its own. A 200 here means the
@@ -3239,7 +3301,7 @@ const ROUTES = {
         ...(failed !== null ? { failedAt: failed } : {}),
         results,
       },
-    }
+    }, body.maxBytes)
   },
 
   /* ---- live browser client ---- */
@@ -3444,6 +3506,8 @@ const ROUTES = {
       known.ops = Array.isArray(body.ops) ? body.ops : []
       known.skill = typeof body.skill === 'string' ? body.skill : known.skill ?? null
       known.gates = { read: body.gates?.read === true, write: body.gates?.write === true }
+      known.editorType = typeof body.editorType === 'string' ? body.editorType : null
+      known.contents = contentsOf(body.contents)
       known.expects = typeof body.bridgeFingerprint === 'string' ? body.bridgeFingerprint : null
       known.lastSeen = Date.now()
       console.log(
@@ -3470,6 +3534,8 @@ const ROUTES = {
       ops: Array.isArray(body.ops) ? body.ops : [],
       skill: typeof body.skill === 'string' ? body.skill : null,
       gates: { read: body.gates?.read === true, write: body.gates?.write === true },
+      editorType: typeof body.editorType === 'string' ? body.editorType : null,
+      contents: contentsOf(body.contents),
       expects: typeof body.bridgeFingerprint === 'string' ? body.bridgeFingerprint : null,
       lastSeen: Date.now(),
       poller: null,

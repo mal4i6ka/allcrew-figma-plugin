@@ -46,6 +46,7 @@ import { isPlatform, unitProfile, type Platform } from './platform.ts'
 
 import { ExportGuard, MAX_REPLY_RAW_BYTES, pixelRefusal } from './export-guard.ts'
 import { checkpoint } from '../utils/budget.ts'
+import { compactJson, fitTreeDepth, flattenTree, jsonBytes, maxDepth, outlineTree, pageByBudget, shapeTree } from './shape.ts'
 /* ------------------------------------------------------------------ shapes */
 
 /** What the subtree is made of, by IR node type — the one number an agent reads before it
@@ -339,7 +340,11 @@ export const IR_OPS: readonly OpDef[] = [
       'one that ignores it. `painted` reports how many nodes got an appearance and how many this pass could not ' +
       'reach, so a node without one is never ambiguous. ' +
       'Motion is not in the tree: motion.context and transition.context answer that, and flow.map has the ' +
-      'navigation graph.',
+      'navigation graph. Ask for less: `detail: "summary"` answers inline with an outline (ids, names, types, sizes, ' +
+      'text) to pick a node from, then call again with that node as `nodeId`; `depth` cuts the tree (a cut node says ' +
+      'how much is under it in `more`), `fields` keeps only the node fields named; `format: "flat"` pages the tree as a ' +
+      'preorder list by `offset`/`nextOffset` under `maxBytes`. The tree is compact — no empty slots, no default ' +
+      'layout values, tokens without their literal — unless `verbose: true`.',
     mutates: false,
     params: {
       nodeId: { type: 'string', required: true, description: 'Frame, component or any layer to describe.' },
@@ -378,6 +383,42 @@ export const IR_OPS: readonly OpDef[] = [
         default: false,
         description:
           'Also carry how each layer is PAINTED — fills, strokes, radii, effects, opacity, rotation — with the token behind each value. Off by default: a web target reads this from CSS, and it roughly doubles the tree.',
+      },
+      detail: {
+        type: 'string',
+        enum: ['tree', 'summary'],
+        default: 'tree',
+        description:
+          'summary: an inline outline — ids, names, types, sizes and text, `depth` levels deep (default 3) — to choose a node to drill into with nodeId. tree: the full tree.',
+      },
+      depth: {
+        type: 'number',
+        min: 0,
+        max: 64,
+        description: 'Cut the tree this many levels below nodeId (0 = the node alone). A cut node carries `more: { children, nodes }`.',
+      },
+      fields: {
+        type: 'string[]',
+        description: 'Keep only these node fields (id, name and type always stay) — e.g. ["layout", "sizing", "characters"].',
+      },
+      format: {
+        type: 'string',
+        enum: ['tree', 'flat'],
+        default: 'tree',
+        description: 'flat: the tree as a preorder list with parent ids, inline, paged by offset/nextOffset under maxBytes.',
+      },
+      offset: { type: 'number', default: 0, min: 0, description: 'flat only: start at this node — the nextOffset of the previous page.' },
+      maxBytes: {
+        type: 'number',
+        default: 40_000,
+        min: 0,
+        description:
+          'Budget for an INLINE answer (summary, inline, flat). An inline tree over it is cut to the deepest depth that fits and marked truncated; a flat page stops and hands back nextOffset. 0 = none. The file is not budgeted.',
+      },
+      verbose: {
+        type: 'boolean',
+        default: false,
+        description: 'The uncompacted tree: empty slots, default layout values and the literal beside each token kept.',
       },
       platform: {
         type: 'string',
@@ -424,7 +465,48 @@ export const IR_OPS: readonly OpDef[] = [
 
       const assets = params.assets === false ? [] : await collectContextAssets(irNodes, sceneNodesById)
       const slug = slugify(root.name)
-      const tree = JSON.stringify(ir, null, 2)
+      /* Shaping happens on a copy, after every pass above has read the full tree: stats, screen
+       * and component uses describe the screen, whatever part of it the caller asked to see. */
+      const shaped = (params.verbose === true ? ir : compactJson(ir)) as unknown as Parameters<typeof shapeTree>[0]
+      const depth = typeof params.depth === 'number' ? Math.floor(params.depth) : undefined
+      const fields = Array.isArray(params.fields) ? (params.fields as string[]) : undefined
+      const maxBytes = Math.max(0, Math.floor((params.maxBytes as number) || 0))
+      const summary = params.detail === 'summary'
+      const flat = params.format === 'flat' || (typeof params.offset === 'number' && params.offset > 0)
+      const fileTree = shapeTree(shaped, { depth, fields })
+      const tree = JSON.stringify(fileTree, null, 2)
+      let inlineAnswer: Record<string, unknown> | null = null
+      if (summary) {
+        const outline = outlineTree(shaped, depth ?? 3)
+        inlineAnswer = { outline, next: 'call design.ir again with nodeId set to a node from this outline (or detail: "tree")' }
+        if (maxBytes > 0 && jsonBytes(outline) > maxBytes) {
+          const fitted = fitTreeDepth(outlineTree(shaped, maxDepth(shaped)), maxBytes, { depth: depth ?? 3 })
+          inlineAnswer = { outline: fitted.tree, truncated: { depth: fitted.depth, reason: 'maxBytes' }, next: inlineAnswer.next }
+        }
+      } else if (flat) {
+        const list = flattenTree(shapeTree(shaped, { depth, fields }))
+        const page = pageByBudget(list, { offset: (params.offset as number) || 0, maxBytes })
+        inlineAnswer = {
+          nodes: page.items,
+          offset: page.offset,
+          total: page.total,
+          ...(page.nextOffset !== undefined
+            ? { truncated: true, nextOffset: page.nextOffset, next: `call again with offset: ${page.nextOffset} (same params)` }
+            : {}),
+        }
+      } else if (params.inline === true) {
+        const fitted = fitTreeDepth(shaped, maxBytes, { depth, fields })
+        inlineAnswer = {
+          ir: fitted.tree,
+          ...(fitted.cut
+            ? {
+                truncated: { depth: fitted.depth, reason: 'maxBytes', maxBytes },
+                next:
+                  'nodes carrying `more` were cut: call design.ir with one of them as nodeId, or format: "flat" to page the whole tree',
+              }
+            : {}),
+        }
+      }
       /* The set id and axes behind each instantiated component: one `getMainComponentAsync` per
        * distinct component, so the answer names what an agent should call `component.api` on
        * instead of leaving it to search the document for a name it only has as a key. */
@@ -444,9 +526,7 @@ export const IR_OPS: readonly OpDef[] = [
         ...(platform ? { units: unitProfile(platform, root.width) } : {}),
         ...(painted ? { painted } : {}),
         bytes: tree.length,
-        ...(params.inline === true
-          ? { ir }
-          : { ir: textFile(`${slug}.ir.json`, 'application/json', tree) }),
+        ...(inlineAnswer ?? { ir: textFile(`${slug}.ir.json`, 'application/json', tree) }),
         ...(preview
           ? {
               preview: binaryFile(`${slug}.png`, 'image/png', preview.bytes),

@@ -1958,6 +1958,26 @@ async function gatesFor(): Promise<StoredGates> {
   return { read: false, write: false }
 }
 
+/** Cheap counts of what this file already holds, sent with the agent handshake. Only calls that
+ * need no page loading: a soft hint for ordering the agent's tool list, never a filter, so a
+ * count that cannot be read is left out rather than guessed. Components are not counted — that
+ * takes loading every page of a dynamic-page document. */
+async function agentFileContents(): Promise<Record<string, number>> {
+  const out: Record<string, number> = {}
+  const count = async (key: string, read: () => Promise<readonly unknown[]>) => {
+    try {
+      out[key] = (await read()).length
+    } catch {
+      /* this editor has no such API — no hint */
+    }
+  }
+  await count('variables', () => figma.variables.getLocalVariablesAsync())
+  await count('collections', () => figma.variables.getLocalVariableCollectionsAsync())
+  await count('paintStyles', () => figma.getLocalPaintStylesAsync())
+  await count('textStyles', () => figma.getLocalTextStylesAsync())
+  return out
+}
+
 async function rememberGates(gates: StoredGates): Promise<void> {
   // Stamped only to remember a grant: closing the gates in an unstamped file writes nothing.
   const id = fileIdentity(gates.read || gates.write)
@@ -4971,6 +4991,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         file: figma.root.name,
         pages: figma.root.children.map((page) => ({ id: page.id, name: page.name })),
         fileKey: figma.fileKey ?? null,
+        // What kind of file this is and, roughly, what it holds — the MCP front filters its
+        // compact tool list by the first and only reorders by the second.
+        editorType: figma.editorType,
+        contents: await agentFileContents(),
       })
       break
     }

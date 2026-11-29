@@ -391,6 +391,57 @@ test('a call reaches the plugin and the answer comes back named by file', async 
   }
 })
 
+test('maxBytes on /call cuts a big answer, marks it truncated, and /more reads the rest', async () => {
+  const variables = Array.from({ length: 300 }, (_, i) => ({ name: `color/${i}`, value: '#FFFFFF' }))
+  const plugin = await fakePlugin({
+    ops: ECHO_OPS,
+    handle: async () => ({ ok: true, result: { variables, code: 'x'.repeat(20_000) } }),
+  }).connect()
+  try {
+    const whole = await api('POST', '/call', { op: 'document.info' })
+    assert.equal(whole.body.result.variables.length, 300, 'no maxBytes: the whole answer, as scripts expect')
+    assert.equal(whole.body.truncated, undefined)
+
+    const res = await fetch(base() + '/call', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-allcrew-channel-secret': SECRET },
+      body: JSON.stringify({ op: 'document.info', maxBytes: 6000 }),
+    })
+    const text = await res.text()
+    assert.ok(Buffer.byteLength(text) <= 6000, `reply is ${Buffer.byteLength(text)} bytes`)
+    const cut = JSON.parse(text)
+    assert.equal(cut.ok, true)
+    assert.equal(cut.handle, plugin.handle, 'the envelope survives the cut')
+    const list = cut.truncated.cuts.find((c) => c.path === 'result.variables')
+    const code = cut.truncated.cuts.find((c) => c.path === 'result.code')
+    assert.equal(list.total, 300)
+    assert.match(cut.truncated.next, /POST \/more/)
+
+    const names = cut.result.variables.map((v) => v.name)
+    let offset = list.nextOffset
+    for (let guard = 0; guard < 100 && offset !== undefined; guard++) {
+      const page = await api('POST', '/more', { cursor: cut.truncated.cursor, path: list.path, offset })
+      assert.equal(page.status, 200)
+      names.push(...page.body.items.map((v) => v.name))
+      offset = page.body.nextOffset
+    }
+    assert.deepEqual(names, variables.map((v) => v.name), 'every item once, in order')
+
+    const rest = await api('POST', '/more', { cursor: cut.truncated.cursor, path: code.path, byteOffset: code.nextByteOffset })
+    assert.equal(rest.body.byteOffset, code.nextByteOffset)
+    assert.ok(rest.body.text.length > 0)
+
+    const batch = await api('POST', '/calls', { calls: [{ op: 'document.info' }, { op: 'document.info' }], maxBytes: 8000 })
+    assert.equal(batch.body.batch, true)
+    assert.ok(batch.body.truncated.cuts.length > 0, 'a batch is budgeted as one answer')
+
+    const expired = await api('POST', '/more', { cursor: 'nope', path: 'result.variables' })
+    assert.equal(expired.status, 404)
+  } finally {
+    await plugin.stop()
+  }
+})
+
 test("the plugin's own refusal code survives the trip instead of being guessed from the text", async () => {
   const plugin = await fakePlugin({
     ops: ECHO_OPS,

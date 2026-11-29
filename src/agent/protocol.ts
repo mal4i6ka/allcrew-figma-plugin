@@ -14,6 +14,7 @@
  */
 
 import { failure, type AgentFailure } from './errors.ts'
+import { editorsOf } from './op-editors.ts'
 
 /* ------------------------------------------------------------------ params */
 
@@ -68,18 +69,24 @@ export interface OpManifestEntry {
   mutates: boolean
   destructive?: boolean
   agent?: string
+  /** The editors this op is valid in (`op-editors.ts`); absent means every editor. */
+  editors?: readonly string[]
   params: Record<string, ParamSpec>
 }
 
 export function toManifest(ops: readonly OpDef[]): OpManifestEntry[] {
-  return ops.map((op) => ({
+  return ops.map((op) => {
+    const editors = editorsOf(op.name)
+    return {
     name: op.name,
     summary: op.summary,
     ...(op.agent ? { agent: op.agent } : {}),
     mutates: op.mutates,
     ...(op.destructive ? { destructive: true } : {}),
+    ...(editors ? { editors: [...editors] } : {}),
     params: { ...op.params },
-  }))
+    }
+  })
 }
 
 /* ------------------------------------------------------------------- gates */
