@@ -4,6 +4,12 @@ All notable changes to AllCrew Figma Workspace are documented here.
 
 ## Unreleased
 
+## 1.18.0 — 2026-11-29
+
+### Documentation
+
+- **A shorter README.** It opens with how the MCP server differs from a traditional one and the benchmark table. The full reference moved to `docs/guide.md`, and the editor-by-editor comparison with Figma's MCP to `docs/vs-figma-mcp.md`.
+
 ### Added
 
 - **`node.fromJsx` binds variables in the same call.** A prop value `{ variable: "bg/surface" }` or `"var:bg/surface"` on fill, stroke, cornerRadius, spacing, padding, opacity, width or height is bound once the layers exist, through node.bind's own rules. The answer lists each binding as `before → after`, plus the ids of the created tree (`nodes`), so nothing needs to be re-read. In the benchmark, Haiku re-read a bound card, decided the binding hadn't worked, and rebuilt the card twice.
