@@ -169,10 +169,10 @@ export const RECIPES = [
   {
     ops: ['node.fromJsx'],
     text:
-      'create layers, tokens bound in the same call: node.fromJsx {parentId?, tree:{type:"AutoLayout", props:{name:"Card", ' +
+      'create layers, tokens bound in the same call: node.fromJsx {parentId:"<frame or page id>", tree:{type:"AutoLayout", props:{name:"Card", ' +
       'direction:"vertical", width:320, padding:16, spacing:8, cornerRadius:12, fill:{variable:"<variable name>"}}, ' +
       'children:[{type:"Text", props:{name:"Title", fontSize:16, fill:{variable:"<name>"}}, children:["Hello"]}]}} — the answer ' +
-      'lists the created ids (`nodes`) and each binding as before → after; trust it, do not delete and rebuild',
+      'lists the created ids (`nodes`), the page it was `placed` on and each binding as before → after; trust it, do not delete and rebuild',
   },
   {
     ops: ['node.bind'],

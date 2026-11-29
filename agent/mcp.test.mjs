@@ -519,3 +519,90 @@ test('allcrew_channel_more given an op\'s numeric nextCursor says where that cur
   const stale = await mcp.callTool('allcrew_channel_more', { moreId: 'more-zz', path: 'result.variables' })
   assert.match(stale.structuredContent.error, /that moreId has expired/)
 })
+
+test('target and fileKey written inside params go beside them; a bare tree is read as tree; a near-miss enum word is read', async () => {
+  const original = globalThis.fetch
+  try {
+    mcp._setDefaultTarget('')
+    const extra = [
+      { name: 'node.fromJsx', summary: 'Build.', mutates: true, params: { tree: { type: 'json', required: true }, parentId: { type: 'string' } } },
+      {
+        name: 'design.ir',
+        summary: 'Tree.',
+        mutates: false,
+        params: { nodeId: { type: 'string', required: true }, detail: { type: 'string', enum: ['tree', 'summary'] }, format: { type: 'string', enum: ['tree', 'flat'] } },
+      },
+    ]
+    const calls = fakeBridge(() => [{ handle: 'agentic-dev', file: '-agentic-dev', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS.filter((op) => op.name !== 'design.ir'), ...extra] }])
+    await mcp.listTools()
+    // qwen's card call, measured: the whole params as a string, the file named inside it, no `tree` around the tree.
+    const built = await mcp.callTool('allcrew_channel_call', {
+      op: 'node.fromJsx',
+      params: '{"target":"agentic-dev","parentId":"0:1","type":"AutoLayout","props":{"name":"Card"},"children":["Hi"]}',
+    })
+    assert.equal(built.isError, undefined)
+    assert.equal(calls.at(-1).body.target, 'agentic-dev')
+    assert.deepEqual(calls.at(-1).body.params, { parentId: '0:1', tree: { type: 'AutoLayout', props: { name: 'Card' }, children: ['Hi'] } })
+    assert.deepEqual(built.structuredContent.aliased, ['params.target → target', '{type, props, children} → tree'])
+
+    await mcp.callTool('allcrew_channel_batch', { calls: [{ op: 'design.ir', params: { nodeId: '1:1', fileKey: 'KEY', detail: 'full' } }] })
+    assert.equal(calls.at(-1).body.calls[0].fileKey, 'KEY', 'a batch call keeps its own file')
+    assert.deepEqual(calls.at(-1).body.calls[0].params, { nodeId: '1:1', detail: 'tree' })
+
+    const typed = await mcp.callTool('design_ir', { nodeId: '1:1', detail: 'FULL' })
+    assert.deepEqual(calls.at(-1).body.params, { nodeId: '1:1', detail: 'tree' })
+    assert.deepEqual(typed.structuredContent.aliased, ['detail: "FULL" → "tree"'])
+    await mcp.callTool('design_ir', { nodeId: '1:1', detail: 'flat' })
+    assert.deepEqual(calls.at(-1).body.params, { nodeId: '1:1', format: 'flat' })
+    await mcp.callTool('design_ir', { nodeId: '1:1', detail: 'sideways' })
+    assert.deepEqual(calls.at(-1).body.params, { nodeId: '1:1', detail: 'sideways' }, 'an unknown word goes through to the op\'s own refusal')
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('the default file briefly gone: a call waits for it to reconnect, else answers retryable with no other file offered', async () => {
+  const original = globalThis.fetch
+  const wait = process.env.ALLCREW_CHANNEL_DEFAULT_WAIT_MS
+  try {
+    process.env.ALLCREW_CHANNEL_DEFAULT_WAIT_MS = '1200'
+    mcp._setDefaultTarget('agentic-dev')
+    const own = { handle: 'agentic-dev', file: '-agentic-dev', editorType: 'figma', gates: { read: true, write: true }, ops: OPS }
+    const other = { handle: 'https-elugachev-com', file: 'https://elugachev.com/', editorType: 'figma', gates: { read: true, write: false }, ops: OPS }
+    let online = [own, other]
+    const missing = () => ({ ok: false, code: 'ambiguous_target', error: 'no connected file matches "agentic-dev" — connected: https-elugachev-com', files: [other] })
+    const calls = fakeBridge(
+      () => online,
+      () => (online.includes(own) ? { ok: true, op: 'document.info', file: '-agentic-dev', handle: 'agentic-dev', result: { pages: 2 } } : missing())
+    )
+    await mcp.listTools() // the default file is seen connected
+
+    online = [other]
+    setTimeout(() => (online = [own, other]), 300) // the plugin reconnects
+    const back = await mcp.callTool('allcrew_channel_call', { op: 'document.info', params: {} })
+    assert.equal(back.isError, undefined, 'answered once the file came back')
+    assert.deepEqual(back.structuredContent.result, { pages: 2 })
+    assert.equal(calls.filter((c) => c.route === '/call').length, 2)
+
+    online = [other]
+    const gone = await mcp.callTool('allcrew_channel_call', { op: 'document.info', params: {} })
+    assert.equal(gone.isError, true)
+    assert.equal(gone.structuredContent.code, 'default_target_offline')
+    assert.equal(gone.structuredContent.retryable, true)
+    assert.equal(gone.structuredContent.files, undefined, 'no other file offered')
+    assert.match(gone.content[0].text, /not connected right now .* try the same call again .* Do not switch to another file/)
+    assert.doesNotMatch(gone.content[0].text, /elugachev/)
+
+    // A file never seen connected: no wait, the same retryable answer.
+    mcp._setDefaultTarget('agentic-dev')
+    const started = Date.now()
+    const never = await mcp.callTool('allcrew_channel_call', { op: 'document.info', params: {} })
+    assert.equal(never.structuredContent.code, 'default_target_offline')
+    assert.ok(Date.now() - started < 1000, 'no wait for a file that was never there')
+  } finally {
+    globalThis.fetch = original
+    if (wait === undefined) delete process.env.ALLCREW_CHANNEL_DEFAULT_WAIT_MS
+    else process.env.ALLCREW_CHANNEL_DEFAULT_WAIT_MS = wait
+    mcp._setDefaultTarget('')
+  }
+})

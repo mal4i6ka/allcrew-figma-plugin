@@ -65,7 +65,11 @@ export const REACH_OPS: readonly OpDef[] = [
           `{ type, props?, children? } — type one of ${JSX_ELEMENTS.join(', ')}; text inside Text. A prop value ` +
           '{ variable: "<name>" } or "var:<name>" binds that variable.',
       },
-      parentId: { type: 'string', description: 'Where the result goes; omitted, the current page.' },
+      parentId: {
+        type: 'string',
+        description:
+          'The frame or page the result goes into — pass it. Omitted, the layers land on the page the designer has open, whatever that is.',
+      },
     },
     async run(params) {
       const widget = (figma as unknown as { widget?: JsxRuntime }).widget
@@ -102,14 +106,22 @@ export const REACH_OPS: readonly OpDef[] = [
         }
       }
       figma.commitUndo()
+      // Where it landed, always said: a tree with no parentId goes to whatever page the designer
+      // has open, and a model that never reads this builds the right card on the wrong page.
+      let page: BaseNode | null = node.parent
+      while (page && page.type !== 'PAGE') page = page.parent
+      const placed = page ? `placed on page "${page.name}" (${page.id})` : 'placed off any page'
+      const warnings = [
+        ...(parent ? [] : ["no parentId: placed on the designer's current page; pass parentId to place it elsewhere"]),
+        ...(bound && Number(bound.failed) > 0 ? ['some variables did not bind — the layers exist; fix those with node.bind, do not rebuild'] : []),
+      ]
       return {
         created: brief(node),
+        placed,
         parent: node.parent ? brief(node.parent) : null,
         nodes: outline(node),
         ...(bound ? { bindings: bound } : {}),
-        ...(bound && Number(bound.failed) > 0
-          ? { warning: 'some variables did not bind — the layers exist; fix those with node.bind, do not rebuild' }
-          : {}),
+        ...(warnings.length ? { warning: warnings.join('; ') } : {}),
         ...(normalised.fixes.length ? { fixes: normalised.fixes } : {}),
       }
     },

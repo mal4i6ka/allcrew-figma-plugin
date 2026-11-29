@@ -34,6 +34,7 @@
  *   ALLCREW_CHANNEL_AGENT_SECRET       optional — else the file the bridge minted
  *   ALLCREW_CHANNEL_AGENT_SECRET_FILE  default ~/.allcrew-channel/agent-secret
  *   ALLCREW_CHANNEL_AGENT_FILE         optional default target (a handle, part of a name, or "*")
+ *   ALLCREW_CHANNEL_DEFAULT_WAIT_MS    how long a call waits for that file to reconnect (default 8000)
  *   ALLCREW_MCP_TOOLS                  compact (default) | full — or pass --tools=full. Compact lists
  *                                      a few tools plus a one-line-per-group catalogue; full lists one
  *                                      typed tool per op (~77k tokens of schemas on 1.16.1).
@@ -366,6 +367,7 @@ async function currentCatalogue(signal) {
           }))
       : []
   lastFiles = files
+  noteDefaultSeen(files)
   return catalogueFor(files, restOps)
 }
 
@@ -607,15 +609,14 @@ async function callTool(name, args, signal) {
   if (name === 'allcrew_channel_call') {
     const op = typeof params.op === 'string' ? params.op : ''
     if (!op) return structuredResult({ error: 'allcrew_channel_call needs an "op".' }, true)
-    const target = pickTarget(params.target)
-    const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
     const prepared = await prepareParams(op, params.params, 'params', signal)
     if (prepared.error) return paramsError(prepared.error)
+    const target = pickTarget(params.target || prepared.lifted?.target)
+    const fileKey = typeof params.fileKey === 'string' ? params.fileKey : prepared.lifted?.fileKey || ''
     const refused = await guardTarget(target, [prepared.op], signal)
     if (refused) return refused
     return finish(
-      await bridge(
-        'POST',
+      await toFile(
         '/call',
         {
           op: prepared.op,
@@ -654,7 +655,11 @@ async function callTool(name, args, signal) {
         const one = await prepareParams(call.op, call.params, `calls[${index}].params`, signal)
         if (one.error) return paramsError(one.error)
         for (const key of Object.keys(fixes)) fixes[key].push(...one.fixes[key])
-        prepared.push(one.params === call.params && one.op === call.op ? call : { ...call, op: one.op, params: one.params })
+        const own = {
+          ...(one.lifted?.target && !call.target ? { target: one.lifted.target } : {}),
+          ...(one.lifted?.fileKey && !call.fileKey ? { fileKey: one.lifted.fileKey } : {}),
+        }
+        prepared.push(one.params === call.params && one.op === call.op ? call : { ...call, op: one.op, params: one.params, ...own })
       }
       calls = prepared
     }
@@ -670,8 +675,7 @@ async function callTool(name, args, signal) {
       if (refused) return refused
     }
     return finish(
-      await bridge(
-        'POST',
+      await toFile(
         '/calls',
         {
           calls,
@@ -696,11 +700,11 @@ async function callTool(name, args, signal) {
     op = toolToOp.get(name)
   }
   if (!op) return structuredResult({ error: `unknown tool "${name}" — call tools/list again; the connected files may have changed.` }, true)
-  const target = pickTarget(params.target)
+  const explicitTarget = typeof params.target === 'string' ? params.target : ''
   delete params.target
   // `fileKey` travels beside the params, not inside them: it addresses the FILE, the same slot
   // `target` fills for an open plugin, and the bridge reads it there.
-  const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
+  const explicitFileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
   delete params.fileKey
   // `maxBytes` is the MCP layer's own unless the op declares it too (design.ir, variables.get
   // budget themselves, structurally) — then it travels on and both agree on the same number.
@@ -709,10 +713,13 @@ async function callTool(name, args, signal) {
   const typed = coerceParamValues(params, specs)
   if (typed.error) return paramsError(typed.error)
   const named = aliasParams(op, typed.params, specs)
+  // A typed tool's target/fileKey were taken above; ones that came inside a `params` string land here.
+  const target = explicitTarget || pickTarget(named.lifted?.target)
+  const fileKey = explicitFileKey || named.lifted?.fileKey || ''
   const refused = await guardTarget(target, [op], signal)
   if (refused) return refused
   return finish(
-    await bridge('POST', '/call', { op, params: named.params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal),
+    await toFile('/call', { op, params: named.params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal),
     [op],
     maxBytes,
     { coerced: typed.coerced, repaired: typed.repaired, aliased: named.aliased }
@@ -733,6 +740,7 @@ async function prepareParams(opName, raw, label, signal) {
   return {
     op,
     params: named.params,
+    ...(named.lifted ? { lifted: named.lifted } : {}),
     fixes: {
       coerced: [...(top.coerced ? [label] : []), ...inner.coerced],
       repaired: [...(top.repaired || []).map((fix) => `${label}: ${fix}`), ...inner.repaired],
@@ -777,6 +785,70 @@ async function guardTarget(target, opNames, signal) {
   const catalogue = await currentCatalogue(signal)
   const why = otherFileWrite({ defaultTarget, target, opNames, catalogue, files: lastFiles })
   return why ? structuredResult({ error: why, code: 'other_file', defaultTarget }, true) : null
+}
+
+/* The default file, briefly gone. A plugin reconnects in a second or two (a reload, a sleeping
+ * tab), and a call that lands in that gap used to read "no connected file matches — connected:
+ * <another file> (not retryable)": a model then gave up, or worse, wrote to the other file. So a
+ * call to the default file that finds it missing, when it was connected within the last
+ * DEFAULT_RECENT_MS, waits up to ALLCREW_CHANNEL_DEFAULT_WAIT_MS (8 s) for it to come back and runs then; still missing,
+ * the answer says so, retryable, with no other file offered. */
+const defaultWaitMs = () => Number(process.env.ALLCREW_CHANNEL_DEFAULT_WAIT_MS ?? 8000)
+const DEFAULT_RECENT_MS = 5 * 60 * 1000
+let defaultSeenAt = 0
+
+/** Does a roster hold the file `target` names — by the bridge's own loose rule? */
+function rosterHas(files, target) {
+  const needle = String(target).toLowerCase()
+  return files.some((f) => f.session === target || String(f.handle || '').toLowerCase().includes(needle) || String(f.file || '').toLowerCase().includes(needle))
+}
+
+function noteDefaultSeen(files) {
+  if (defaultTarget && defaultTarget !== '*' && rosterHas(files, defaultTarget)) defaultSeenAt = Date.now()
+}
+
+/** The default file answered as not there (as opposed to a real ambiguity or another error). */
+function defaultMissing(answer, target) {
+  if (!defaultTarget || target !== defaultTarget || !answer.ok) return false
+  // A batch counts only when its FIRST call hit it: nothing ran, so running it again repeats nothing.
+  const body = answer.body?.batch ? (answer.body.failedAt === 0 ? answer.body.results?.[0] : null) : answer.body
+  return (
+    body?.ok === false &&
+    (body.code === 'no_plugin' || (body.code === 'ambiguous_target' && /no connected file matches/.test(String(body.error))))
+  )
+}
+
+/** POST a call (or batch) to the bridge, riding out the default file's reconnect. */
+async function toFile(route, body, signal) {
+  let answer = await bridge('POST', route, body, signal)
+  if (!defaultMissing(answer, body.target)) return answer
+  const recent = Date.now() - defaultSeenAt < DEFAULT_RECENT_MS
+  if (recent) {
+    const until = Date.now() + defaultWaitMs()
+    while (Date.now() < until && !signal?.aborted) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(500, defaultWaitMs())))
+      const roster = await bridge('GET', '/ops', undefined, signal)
+      const files = roster.ok && Array.isArray(roster.body?.files) ? roster.body.files : []
+      if (rosterHas(files, defaultTarget)) {
+        noteDefaultSeen(files)
+        answer = await bridge('POST', route, body, signal)
+        if (!defaultMissing(answer, body.target)) return answer
+      }
+    }
+  }
+  const ago = defaultSeenAt ? `${Math.round((Date.now() - defaultSeenAt) / 1000)} s ago` : null
+  return {
+    ...answer,
+    body: {
+      ok: false,
+      code: 'default_target_offline',
+      retryable: true,
+      error:
+        `the default file "${defaultTarget}" is not connected right now` +
+        (recent && ago ? ` (it was ${ago}; waited ${Math.round(defaultWaitMs() / 1000)} s — the plugin is likely reconnecting)` : '') +
+        ` — try the same call again in a few seconds. Do not switch to another file.`,
+    },
+  }
 }
 
 /** An explicit target wins; otherwise the env default, if any. Empty string means "let the
@@ -1090,6 +1162,7 @@ export function _onListChanged(fn) {
 export function _setDefaultTarget(value, allowOther = false) {
   defaultTarget = value || ''
   ALLOW_OTHER_FILES = allowOther
+  defaultSeenAt = 0
 }
 export function _resetEnabled(values = []) {
   enabled.clear()

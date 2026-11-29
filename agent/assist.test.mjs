@@ -57,7 +57,7 @@ test('signatures spell out the params a model got wrong', () => {
 
 test('the catalogue leads with recipes, steers creation to node.fromJsx, and drops write recipes with writes off', () => {
   const on = catalogueText(catalogue)
-  assert.match(on, /create layers, tokens bound in the same call: node\.fromJsx \{parentId\?, tree:\{type:"AutoLayout"/)
+  assert.match(on, /create layers, tokens bound in the same call: node\.fromJsx \{parentId:"<frame or page id>", tree:\{type:"AutoLayout"/)
   assert.match(on, /format:"tokens"/)
   assert.match(on, /node\.build only builds node\.spec's answer/)
   assert.match(on, /variables\.get \{collection:"<name>"\}/)

@@ -252,8 +252,8 @@ test('node.style applies a LIBRARY text style — by its id, by the key inside i
 test('node.fromJsx binds the variables its tree names, in the same call, and lists each change', async (t) => {
   const { REACH_OPS } = await import('./reach-ops.ts')
   const variable = { id: 'VariableID:o', name: 'opacity/muted', resolvedType: 'FLOAT', scopes: ['OPACITY'] } as unknown as Variable
-  const page = { id: '0:1', type: 'PAGE', parent: null, appendChild() {} }
-  const byId = new Map<string, any>()
+  const page = { id: '0:1', name: 'Bench scratch', type: 'PAGE', parent: null, appendChild() {} }
+  const byId = new Map<string, any>([['0:1', page]])
   let next = 10
   const build = (el: any, parent: any): any => {
     const boundVariables: Record<string, VariableAlias> = {}
@@ -299,5 +299,10 @@ test('node.fromJsx binds the variables its tree names, in the same call, and lis
   assert.deepEqual(answer.bindings, { bound: 1, failed: 0, changes: [`Veil (${answer.nodes.children[1].id}) opacity: unbound → opacity/muted`] })
   assert.equal(byId.get(answer.nodes.children[1].id).boundVariables.opacity.id, 'VariableID:o')
   assert.match(answer.fixes.join(' '), /"AUTOLAYOUT" → AutoLayout/)
-  assert.equal(answer.warning, undefined)
+  assert.equal(answer.placed, 'placed on page "Bench scratch" (0:1)')
+  assert.match(answer.warning, /^no parentId: placed on the designer's current page; pass parentId/, 'no parentId is said, not silent')
+
+  const placed = (await op.run({ parentId: '0:1', tree: { type: 'Rectangle', props: { name: 'Dot' } } })) as any
+  assert.equal(placed.placed, 'placed on page "Bench scratch" (0:1)')
+  assert.equal(placed.warning, undefined, 'a parentId given: nothing to warn about')
 })

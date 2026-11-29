@@ -231,18 +231,24 @@ needs to stop guessing:
 - **Broken JSON is repaired, near-miss names are read.** A params string with an extra brace or a
   trailing comma is repaired, and each repair is listed (`repaired`). When it can't be repaired,
   the error gives the position and the text there. `node.delete` is read as `node.remove`, and
-  `nodeId`/`node`/`id` as whichever id param the op declares (`aliased`).
+  `nodeId`/`node`/`id` as whichever id param the op declares (`aliased`). `target` and `fileKey`
+  written inside params are moved beside them, a fromJsx tree given as the params themselves is
+  read as `tree`, and `design.ir` `detail: "full"` is read as `"tree"`.
 - **Create and bind in one call.** In node.fromJsx, `fill: { variable: "bg/surface" }` (or
   `"var:bg/surface"`) binds as the layers are made. The answer gives each binding as before → after
   and the created ids, so nobody re-reads the card and rebuilds it. Types in any case, bare text and
-  node-style `layout: { mode, itemSpacing, padding }` are accepted and listed in `fixes`.
+  node-style `layout: { mode, itemSpacing, padding }` are accepted and listed in `fixes`. The answer
+  names the page the layers were `placed` on, and warns when no `parentId` was given.
 - **Tokens ready to copy.** `variables.get { collection, format: "tokens" }` returns name → value per
   mode with aliases followed, plus `css` custom properties. Its paging says which call reads the rest
   (`params.cursor`, never `allcrew_channel_more`), or that the answer is complete.
 - **A default file stays the default.** With `ALLCREW_CHANNEL_AGENT_FILE` set, the instructions,
   `allcrew_channel_status` (`defaultTarget`) and the doorway's description name it, and a write
   aimed at another open file is refused before it reaches the bridge (`code: "other_file"`).
-  Reads of another file stay allowed. `ALLCREW_MCP_ALLOW_OTHER_FILES=1` lifts the guard.
+  Reads of another file stay allowed. `ALLCREW_MCP_ALLOW_OTHER_FILES=1` lifts the guard. If the
+  default file drops out for a moment (the plugin reconnecting), a call waits up to 8 s for it
+  (`ALLCREW_CHANNEL_DEFAULT_WAIT_MS`); if it stays away, the answer is retryable
+  (`default_target_offline`) and offers no other file.
 - **A playbook in `initialize`.** Five lines ahead of the fidelity contract — status first,
   describe before guessing, read narrow, create with node.fromJsx, the default file — which
   Claude Code and other clients that show server instructions read once per session.

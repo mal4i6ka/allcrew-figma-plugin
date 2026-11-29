@@ -467,7 +467,10 @@ export function resolveOpAlias(name, catalogue) {
  * Node-id params under the name the op declares: `node`/`id` → `nodeId` where the op takes
  * nodeId, `nodeId`/`node`/`id` → `nodes: [..]` where it takes a list, a single id given for a
  * list wrapped, and node.bind rows' `nodeId`/`id` → `node`. Only a spelling the op does NOT
- * declare is renamed. Returns `{ params, aliased: ["nodeId → nodes", …] }`.
+ * declare is renamed. Also: `target`/`fileKey` written inside params are lifted out (returned as
+ * `lifted`), a JSX tree given as the params themselves is wrapped in `tree`, and an enum value
+ * named by another word (design.ir detail "full") is read as the allowed one. Returns
+ * `{ params, aliased: ["nodeId → nodes", …], lifted? }`.
  */
 export function aliasParams(opName, params, specs) {
   if (!specs || !params || typeof params !== 'object' || Array.isArray(params)) return { params, aliased: [] }
@@ -494,6 +497,45 @@ export function aliasParams(opName, params, specs) {
     out.nodes = [out.nodes]
     aliased.push('nodes: one id → [id]')
   }
+  // The file a call goes to, written inside params: it travels beside them (the bridge reads it
+  // there), so lift it out instead of failing validation on "unknown parameter target".
+  const lifted = {}
+  for (const key of ['target', 'fileKey']) {
+    if (spare(key)) {
+      if (typeof out[key] === 'string' && out[key]) lifted[key] = out[key]
+      delete out[key]
+      aliased.push(`params.${key} → ${key}`)
+    }
+  }
+  // A JSX tree written as the params themselves: { type, props, children } with no `tree` around it.
+  if ('tree' in specs && !('tree' in out) && ['type', 'props', 'children'].some(spare)) {
+    const tree = {}
+    for (const key of ['type', 'props', 'children']) {
+      if (spare(key)) {
+        tree[key] = out[key]
+        delete out[key]
+      }
+    }
+    out.tree = tree
+    aliased.push('{type, props, children} → tree')
+  }
+  // design.ir has both: detail tree|summary and format tree|flat — "flat" said to detail means format.
+  if (opName === 'design.ir' && typeof out.detail === 'string' && out.detail.toLowerCase() === 'flat' && specs.format && !('format' in out)) {
+    delete out.detail
+    out.format = 'flat'
+    aliased.push('detail: "flat" → format: "flat"')
+  }
+  // An enum value a model reaches for that names an allowed one under another word.
+  for (const [key, spec] of Object.entries(specs)) {
+    if (!Array.isArray(spec?.enum) || typeof out[key] !== 'string' || spec.enum.includes(out[key])) continue
+    const said = out[key]
+    const lower = said.trim().toLowerCase()
+    const to = spec.enum.find((value) => String(value).toLowerCase() === lower) ?? ENUM_ALIASES[`${opName}.${key}`]?.[lower] ?? ENUM_ALIASES[key]?.[lower]
+    if (to !== undefined && spec.enum.includes(to)) {
+      out[key] = to
+      aliased.push(`${key}: "${said}" → "${to}"`)
+    }
+  }
   if (opName === 'node.bind' && Array.isArray(out.bindings)) {
     out.bindings = out.bindings.map((row, index) => {
       if (!row || typeof row !== 'object' || 'node' in row) return row
@@ -504,7 +546,13 @@ export function aliasParams(opName, params, specs) {
       return { node: id, ...rest }
     })
   }
-  return aliased.length ? { params: out, aliased } : { params, aliased }
+  const extra = Object.keys(lifted).length ? { lifted } : {}
+  return aliased.length ? { params: out, aliased, ...extra } : { params, aliased }
+}
+
+/** Enum words a model uses for an allowed value — by `op.param`, then by param name alone. */
+const ENUM_ALIASES = {
+  'design.ir.detail': { full: 'tree', all: 'tree', complete: 'tree', deep: 'tree', outline: 'summary', brief: 'summary', compact: 'summary', short: 'summary' },
 }
 
 /** The line added to an answer whose op or param names were read as others. */
