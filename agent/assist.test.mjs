@@ -176,3 +176,27 @@ test('aliasParams renames only spellings the op does not declare', () => {
   assert.deepEqual(aliasParams('x.y', { id: 'v' }, declared).params, { id: 'v' }, 'a declared `id` is its own param')
   assert.deepEqual(aliasParams('node.get', { nodeId: '1:2' }, { nodeId: { type: 'string' } }).aliased, [])
 })
+
+test('aliasParams: a parentId the repair left inside the tree goes back to the call; Collection:name becomes Collection/name', () => {
+  const specs = { tree: { type: 'json' }, parentId: { type: 'string' } }
+  // qwen's typed node_fromJsx, measured: the tree string closed early, `, "parentId": "785:5812"` after it.
+  const tree = {
+    type: 'Frame',
+    parentId: '785:5812',
+    props: { fill: { variable: 'theme-dark:bg/surface' } },
+    children: [{ type: 'Text', props: { fill: 'var:theme-dark:text/primary' }, children: ['Hi'] }],
+  }
+  const out = aliasParams('node.fromJsx', { tree }, specs)
+  assert.equal(out.params.parentId, '785:5812')
+  assert.equal('parentId' in out.params.tree, false)
+  assert.deepEqual(out.params.tree.props.fill, { variable: 'theme-dark/bg/surface' })
+  assert.equal(out.params.tree.children[0].props.fill, 'var:theme-dark/text/primary')
+  assert.equal(tree.props.fill.variable, 'theme-dark:bg/surface', 'the caller\'s object is left alone')
+  assert.deepEqual(out.aliased, [
+    'tree.parentId → parentId',
+    'variable "theme-dark:bg/surface" → "theme-dark/bg/surface"',
+    'variable "theme-dark:text/primary" → "theme-dark/text/primary"',
+  ])
+  const bind = aliasParams('node.bind', { bindings: [{ node: '1:2', field: 'fill', variable: 'theme-dark:bg/surface' }, { node: '1:3', field: 'fill', variable: 'VariableID:1:9' }] }, { bindings: { type: 'json' } })
+  assert.deepEqual(bind.params.bindings.map((row) => row.variable), ['theme-dark/bg/surface', 'VariableID:1:9'])
+})

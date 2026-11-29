@@ -63,3 +63,17 @@ test('a valid tree passes through unchanged, with no fixes', () => {
   assert.deepEqual(fixes, [])
   assert.deepEqual(bindings, [])
 })
+
+test('sizes grouped in `sizing`, and size words, read as the widget\'s width and height', () => {
+  const { tree, fixes } = normaliseJsx({
+    type: 'Frame',
+    props: { layout: { mode: 'vertical', padding: 16 }, sizing: { width: 320, height: 'hug' } },
+    children: [{ type: 'Rectangle', props: { width: 'fill', height: '4px' } }],
+  }) as { tree: any; fixes: string[] }
+  assert.equal(tree.type, 'AutoLayout')
+  assert.equal(tree.props.width, 320)
+  assert.equal(tree.props.height, 'hug-contents')
+  assert.equal('sizing' in tree.props, false)
+  assert.deepEqual([tree.children[0].props.width, tree.children[0].props.height], ['fill-parent', 4])
+  assert.ok(fixes.some((fix) => /sizing \{…\} → width\/height/.test(fix)))
+})

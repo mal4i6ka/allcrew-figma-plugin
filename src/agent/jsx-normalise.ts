@@ -135,6 +135,26 @@ function translateProps(type: string, props: Record<string, unknown>): string[] 
     }
     fixes.push('layout {…} → direction/spacing/padding')
   }
+  // `sizing: { width: 320, height: "hug" }` — sizes grouped the way a layout panel shows them.
+  const sizing = props.sizing
+  if (sizing && typeof sizing === 'object' && !Array.isArray(sizing)) {
+    delete props.sizing
+    const s = sizing as Record<string, unknown>
+    for (const axis of ['width', 'height'] as const) {
+      const value = s[axis] ?? s[axis === 'width' ? 'horizontal' : 'vertical']
+      if (value !== undefined && !(axis in props)) props[axis] = sizeOf(value)
+    }
+    fixes.push('sizing {…} → width/height')
+  }
+  for (const axis of ['width', 'height'] as const) {
+    if (axis in props) {
+      const size = sizeOf(props[axis])
+      if (size !== props[axis] && variableOf(props[axis]) === null) {
+        fixes.push(`${axis}: ${JSON.stringify(props[axis])} → ${JSON.stringify(size)}`)
+        props[axis] = size
+      }
+    }
+  }
   if ('layoutMode' in props) move('layoutMode', 'direction', direction(props.layoutMode))
   if ('flexDirection' in props) move('flexDirection', 'direction', direction(props.flexDirection))
   if (typeof props.direction === 'string' && direction(props.direction) && props.direction !== direction(props.direction)) {
@@ -154,6 +174,17 @@ function translateProps(type: string, props: Record<string, unknown>): string[] 
   if ('strokes' in props) move('strokes', 'stroke', paintOf(props.strokes))
   for (const from of ['borderRadius', 'radius']) if (from in props) move(from, 'cornerRadius')
   return fixes
+}
+
+/** A size as the widget takes it: a number, "hug-contents" or "fill-parent" — from the words
+ * Figma's own panel and CSS use for them. */
+function sizeOf(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  const v = value.trim().toLowerCase()
+  if (v === 'hug' || v === 'auto' || v === 'hug contents' || v === 'fit-content' || v === 'fit') return 'hug-contents'
+  if (v === 'fill' || v === 'fill container' || v === '100%' || v === 'stretch') return 'fill-parent'
+  const px = /^(\d+(?:\.\d+)?)\s*(px)?$/.exec(v)
+  return px ? Number(px[1]) : value
 }
 
 function paddingOf(source: Record<string, unknown>): unknown {
