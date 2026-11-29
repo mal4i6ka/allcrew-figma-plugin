@@ -44,6 +44,14 @@ function outline(node: BaseNode, depth = 3): Record<string, unknown> {
   return { ...brief(node), ...(kids.length ? { children: kids.map((child) => outline(child, depth - 1)) } : {}) }
 }
 
+/* What node.fromJsx built this session, by parent and root name. A model that doubts its first
+ * build (a binding refused, an answer it did not trust) sends the same tree again; measured, Haiku
+ * and qwen both did, and the file was left with two or three copies of one card. The second build
+ * of a name under the same parent now REPLACES the first — only a node this op made, never one
+ * the designer drew. */
+const BUILT = new Map<string, string>()
+const builtKey = (parentId: string, name: string) => `${parentId}\u0000${name}`
+
 export const REACH_OPS: readonly OpDef[] = [
   {
     name: 'node.fromJsx',
@@ -85,6 +93,28 @@ export const REACH_OPS: readonly OpDef[] = [
       const node = await figma.createNodeFromJSXAsync(element)
       if (parent) parent.appendChild(node)
 
+      // The same card built again: the new one takes the old one's place, the old one goes.
+      let replaced: string | undefined
+      const home = node.parent
+      if (home) {
+        const key = builtKey(home.id, node.name)
+        const earlier = BUILT.get(key)
+        if (earlier && earlier !== node.id) {
+          const old = await figma.getNodeByIdAsync(earlier)
+          if (old && !old.removed && old.parent?.id === home.id && old.name === node.name && 'children' in home) {
+            const at = (home as ChildrenMixin).children.indexOf(old as SceneNode)
+            if ('x' in old && 'x' in node) {
+              ;(node as SceneNode & LayoutMixin).x = (old as SceneNode & LayoutMixin).x
+              ;(node as SceneNode & LayoutMixin).y = (old as SceneNode & LayoutMixin).y
+            }
+            if (at >= 0) (home as ChildrenMixin).insertChild(at, node as SceneNode)
+            old.remove()
+            replaced = earlier
+          }
+        }
+        BUILT.set(key, node.id)
+      }
+
       // The variables the tree named, bound on the nodes they were named on — through node.bind
       // itself, so the rules (types, scopes, main-component redirects) and the report are the same.
       let bound: Record<string, unknown> | undefined
@@ -112,12 +142,14 @@ export const REACH_OPS: readonly OpDef[] = [
       while (page && page.type !== 'PAGE') page = page.parent
       const placed = page ? `placed on page "${page.name}" (${page.id})` : 'placed off any page'
       const warnings = [
+        ...(replaced ? [`replaced ${replaced}, the "${node.name}" an earlier node.fromJsx call built here — one card, not two; next time fix layers in place (node.bind, node.set)`] : []),
         ...(parent ? [] : ["no parentId: placed on the designer's current page; pass parentId to place it elsewhere"]),
         ...(bound && Number(bound.failed) > 0 ? ['some variables did not bind — the layers exist; fix those with node.bind, do not rebuild'] : []),
       ]
       return {
         created: brief(node),
         placed,
+        ...(replaced ? { replaced } : {}),
         parent: node.parent ? brief(node.parent) : null,
         nodes: outline(node),
         ...(bound ? { bindings: bound } : {}),

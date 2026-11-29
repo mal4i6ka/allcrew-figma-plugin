@@ -306,3 +306,58 @@ test('node.fromJsx binds the variables its tree names, in the same call, and lis
   assert.equal(placed.placed, 'placed on page "Bench scratch" (0:1)')
   assert.equal(placed.warning, undefined, 'a parentId given: nothing to warn about')
 })
+
+test('node.fromJsx built twice under one parent with one name leaves one card: the second replaces the first', async (t) => {
+  const { REACH_OPS } = await import('./reach-ops.ts')
+  const byId = new Map<string, any>()
+  const container = (id: string, type: string, name: string, parent: any) => {
+    const node: any = { id, type, name, parent, children: [] as any[], removed: false, x: 0, y: 0 }
+    node.appendChild = (child: any) => {
+      if (child.parent?.children) child.parent.children.splice(child.parent.children.indexOf(child), 1)
+      child.parent = node
+      node.children.push(child)
+    }
+    node.insertChild = (at: number, child: any) => {
+      node.children.splice(node.children.indexOf(child), 1)
+      node.children.splice(at, 0, child)
+    }
+    node.remove = () => {
+      node.removed = true
+      node.parent.children.splice(node.parent.children.indexOf(node), 1)
+    }
+    byId.set(id, node)
+    return node
+  }
+  const page = container('0:1', 'PAGE', 'Bench scratch', null)
+  const designerCard = container('9:1', 'FRAME', 'Card', page)
+  page.children.push(designerCard)
+  designerCard.x = 500
+  let next = 10
+  const previousFigma = globalThis.figma
+  const writableGlobal = globalThis as unknown as { figma: unknown }
+  writableGlobal.figma = {
+    widget: { h: (type: string, props: any) => ({ type, props }), Frame: 'Frame' },
+    createNodeFromJSXAsync: async (el: any) => {
+      const node = container(`1:${next++}`, 'FRAME', el.props?.name ?? 'Frame', null)
+      page.appendChild(node)
+      return node
+    },
+    commitUndo: () => undefined,
+    getNodeByIdAsync: async (id: string) => byId.get(id) ?? null,
+  }
+  t.after(() => {
+    writableGlobal.figma = previousFigma
+  })
+  const op = REACH_OPS.find((entry) => entry.name === 'node.fromJsx')!
+  const first = (await op.run({ parentId: '0:1', tree: { type: 'Frame', props: { name: 'Card' } } })) as any
+  assert.equal(first.replaced, undefined, 'the designer\'s own "Card" is never replaced')
+  byId.get(first.created.id).x = 40
+  const second = (await op.run({ parentId: '0:1', tree: { type: 'Frame', props: { name: 'Card' } } })) as any
+  assert.equal(second.replaced, first.created.id)
+  assert.match(second.warning, /replaced .* one card, not two/)
+  assert.deepEqual(page.children.map((c: any) => c.id), ['9:1', second.created.id], 'in the old one\'s place; the designer\'s card stays')
+  assert.equal(byId.get(second.created.id).x, 40)
+  const other = (await op.run({ parentId: '0:1', tree: { type: 'Frame', props: { name: 'Other' } } })) as any
+  assert.equal(other.replaced, undefined, 'another name is another card')
+  assert.equal(page.children.length, 3)
+})
