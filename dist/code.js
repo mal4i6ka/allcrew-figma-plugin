@@ -32871,22 +32871,25 @@ ${scripts}`, "");
   }
   var KNOWN_VARIABLE_FIELDS = /* @__PURE__ */ new Set(["id", "key", "name", "collectionId", "scopes", "resolvedType", "valuesByMode", "description", "hiddenFromPublishing", "codeSyntax"]);
   function compactVariable(variable, modes, nameOf, resolved) {
+    var _a, _b, _c;
     const out = { id: variable.id, name: variable.name, type: variable.resolvedType };
     const values = {};
     for (const mode of modes) if (mode.modeId in variable.valuesByMode) values[mode.name] = compactValue(variable.valuesByMode[mode.modeId], nameOf);
     if (modes.length === 1 && Object.keys(values).length === 1) out.value = values[modes[0].name];
     else out.values = values;
     if (resolved) {
-      const shown = {};
-      let differs = false;
+      const target = (_c = out.values) != null ? _c : { [(_b = (_a = modes[0]) == null ? void 0 : _a.name) != null ? _b : ""]: out.value };
       for (const mode of modes) {
-        if (!(mode.modeId in resolved)) continue;
+        if (!(mode.modeId in resolved) || !ALIAS(variable.valuesByMode[mode.modeId])) continue;
         const raw = resolved[mode.modeId];
+        if (isObj(raw) && "error" in raw) {
+          target[mode.name] = __spreadProps(__spreadValues({}, target[mode.name]), { error: raw.error });
+          continue;
+        }
         const value2 = isObj(raw) && "value" in raw ? raw.value : raw;
-        shown[mode.name] = compactValue(value2, nameOf);
-        if (ALIAS(variable.valuesByMode[mode.modeId])) differs = true;
+        target[mode.name] = __spreadProps(__spreadValues({}, target[mode.name]), { value: compactValue(value2, nameOf) });
       }
-      if (differs) out.resolved = modes.length === 1 ? shown[modes[0].name] : shown;
+      if ("value" in out && modes.length === 1) out.value = target[modes[0].name];
     }
     if (variable.description) out.description = variable.description;
     if (Array.isArray(variable.scopes) && !(variable.scopes.length === 1 && variable.scopes[0] === "ALL_SCOPES")) out.scopes = variable.scopes;
@@ -41227,10 +41230,18 @@ ${scripts}`, "");
         dryRun: { type: "boolean", default: false, description: "Check every spec plans, building nothing." }
       },
       async run(params) {
-        return replyOf(
+        const built = replyOf(
           await runCommandRaw("NODE_BUILD", { nodes: params.nodes, images: params.images, parent: params.parent, ignore: params.ignore, dryRun: params.dryRun }),
           "NODE_BUILT"
         );
+        const reports = Array.isArray(built.nodes) ? built.nodes : [];
+        if (params.dryRun !== true && reports.length > 0 && !reports.some((report2) => typeof report2.node === "string")) {
+          const errors = [...new Set(reports.map((report2) => report2.error).filter((error) => typeof error === "string"))];
+          throw new Error(
+            `node.build made nothing${errors.length ? ": " + errors.slice(0, 4).join(" \xB7 ") : ""}. It only builds node.spec's answer (nodes: [{ source, spec, before }]) to copy layers between files \u2014 to create layers from scratch use node.fromJsx, then node.bind.`
+          );
+        }
+        return built;
       }
     }
   ];
@@ -46570,6 +46581,7 @@ ${scripts}`, "");
       return { propertiesError: error instanceof Error ? error.message : String(error) };
     }
   }
+  var compactFormat = (format) => format !== "full";
   var READ_OPS = [
     {
       name: "document.info",
@@ -47020,7 +47032,7 @@ ${scripts}`, "");
     {
       name: "variables.get",
       summary: "Variable collections, modes and values \u2014 the same snapshot the token export reads.",
-      agent: 'Compact by default: variables nested under their collection, values keyed by mode NAME, colours as hex, aliases as `{ ref: "<variable name>" }` rather than resolved \u2014 `format: "full"` gives the raw Figma shape. Ask for less: `collection`, `modes` (["Dark"]) and `name` ("color/") filter before anything is read out, and a long answer stops at `maxBytes` with `nextCursor` \u2014 call again with `cursor` for the rest. resolve: true follows alias chains per mode \u2014 a semantic token differs between Light and Dark; never collapse the modes. `library: true` imports every variable of every enabled library one at a time - minutes on a big file. Name a `collection` and only that one is imported; otherwise page it with `budgetMs` and the `nextOffset` it hands back. Either way the call comes back inside its budget instead of dying at the bridge ceiling with nothing.',
+      agent: 'Compact by default: variables nested under their collection, values keyed by mode NAME, colours as hex, aliases as `{ ref: "<variable name>" }` \u2014 a COLOR alias with its resolved `value: "#RRGGBB"` inside \u2014 and `complete: true` once the filters are exhausted, so there is nothing to re-check. `format: "full"` gives the raw Figma shape. Ask for less: `collection`, `modes` (["Dark"]) and `name` ("color/") filter before anything is read out, and a long answer stops at `maxBytes` with `nextCursor` \u2014 call again with `cursor` for the rest. resolve: true follows alias chains per mode \u2014 a semantic token differs between Light and Dark; never collapse the modes. `library: true` imports every variable of every enabled library one at a time - minutes on a big file. Name a `collection` and only that one is imported; otherwise page it with `budgetMs` and the `nextOffset` it hands back. Either way the call comes back inside its budget instead of dying at the bridge ceiling with nothing.',
       mutates: false,
       params: {
         library: {
@@ -47079,8 +47091,7 @@ ${scripts}`, "");
         },
         resolve: {
           type: "boolean",
-          default: false,
-          description: "Follow alias chains and add `resolved` per mode \u2014 the value the variable actually renders. Semantic collections are mostly aliases onto a primitive ramp, so without this a caller matching a colour to a token has to walk the chains itself."
+          description: 'Follow alias chains to the value each mode actually renders. Compact format, by default: COLOR aliases come resolved inline as `{ ref, value: "#RRGGBB" }` \u2014 a colour is what a caller matching one needs \u2014 and true resolves every type, false none. Full format: true adds `resolved` per mode.'
         }
       },
       async run(params) {
@@ -47115,12 +47126,13 @@ ${scripts}`, "");
         const variables = snapshot.variables.filter(
           (entry) => keep.has(entry.collectionId) && (!needle || entry.name.toLowerCase().includes(needle))
         );
-        const compact = params.format !== "full";
+        const compact = compactFormat(params.format);
         const limit = params.limit;
         const cursor = Math.min(variables.length, Math.max(0, Math.floor(params.cursor || 0)));
         const maxBytes = Math.max(0, Math.floor(params.maxBytes || 0));
         const wantStatus = params.publishStatus === true;
-        const wantResolved = params.resolve === true;
+        const resolveAll = params.resolve === true;
+        const resolveColours = compactFormat(params.format) && params.resolve === void 0;
         const progress2 = __spreadValues(__spreadValues({}, "nextOffset" in snapshot && snapshot.nextOffset !== void 0 ? { nextOffset: snapshot.nextOffset } : {}), "stoppedOn" in snapshot && snapshot.stoppedOn !== void 0 ? { stoppedOn: snapshot.stoppedOn } : {});
         const names = new Map(snapshot.variables.map((entry) => [entry.id, entry.name]));
         const nameOf = (id) => names.get(id);
@@ -47144,10 +47156,11 @@ ${scripts}`, "");
           const modes = (_a = modesOf2.get(entry.collectionId)) != null ? _a : [];
           const extra = {};
           let resolved;
-          if (wantStatus || wantResolved) {
+          const resolveThis = resolveAll || resolveColours && entry.resolvedType === "COLOR" && modes.some((mode) => isAlias4(entry.valuesByMode[mode.modeId]));
+          if (wantStatus || resolveThis) {
             const variable = await figma.variables.getVariableByIdAsync(entry.id);
             if (wantStatus) extra.publishStatus = variable ? await publishStatusOf(variable) : "unknown (variable not found)";
-            if (wantResolved && variable) {
+            if (resolveThis && variable) {
               resolved = {};
               for (const mode of modes) {
                 try {
@@ -47178,6 +47191,9 @@ ${scripts}`, "");
         const paging = __spreadValues(__spreadValues({
           total: variables.length,
           returned: page.length,
+          // Said outright, so a caller does not re-read "to make sure": this page and the ones
+          // before it are everything the filters match.
+          complete: !more,
           truncated: more
         }, cursor > 0 ? { cursor } : {}), more ? { nextCursor: next, next: `call again with cursor: ${next} (same filters) for the rest` } : {});
         if (!compact) {

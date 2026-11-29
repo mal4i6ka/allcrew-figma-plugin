@@ -2,17 +2,10 @@
 
 All notable changes to AllCrew Figma Workspace are documented here.
 
-## Unreleased
+## 1.17.0 — 2026-11-29
 
 ### Added
 
-- **3D transforms (Figma beta).** Agents can tilt, turn and lift layers and set up a 3D scene on frames, components and instances, using the CSS vocabulary Figma uses:
-  - `transform3d` takes `{ translateZ, rotateX, rotateY, rotateZ, backfaceVisible, visible }`, or `"none"` to remove it. A write that names one rotation keeps the others.
-  - `transformOrigin` takes `{ x, y }`, each as `"50%"`, `"12px"` or a number of pixels.
-  - `scene3d` takes `{ perspective, preserve3d, visible }`, or `"none"` to clear it.
-  - Reading a node returns the same three fields when they are not the defaults, so a tilted card can be read and sent back unchanged. `design.ir` appearance reports them too.
-  - Keyframes animate `rotateX`, `rotateY`, `rotateZ`, `translateZ` and `perspective`. A negative perspective on a track is refused before the write.
-  - On a Figma build or a node type without 3D, the plugin says so by name.
 - **Fewer tokens through the MCP server.** `mcp.mjs` now lists five tools instead of one per op: `allcrew_channel_call` carries a one-line-per-group catalogue of the ops, and `allcrew_channel_describe` returns an op's full schema when the agent is about to call it (by name, group or search). On a 138-op roster that is about 2k tokens of tool list instead of about 77k.
   - The catalogue lists only the ops valid in the file's editor (Design, Dev Mode, FigJam, Slides, Buzz). Dev Mode lists no plugin writes. With Allow changes off, the writes are replaced by one line saying so.
   - Ops about things the file does not hold yet (no variables, no styles) are moved to one line at the end, not removed.
@@ -23,7 +16,6 @@ All notable changes to AllCrew Figma Workspace are documented here.
 - **The same budget on the bridge.** `POST /call` and `POST /calls` take `maxBytes` next to `op`. A longer answer is cut the same way and marked `truncated`; `POST /more` reads the rest. It is off unless a call asks for it, or `ALLCREW_CHANNEL_MAX_BYTES` sets a default, so scripts still get whole answers.
 - **`design.ir` reads less.** `detail: "summary"` returns an outline of ids, names, types, sizes and text, so the agent can pick one node and read only that. `depth` and `fields` cut the tree. `format: "flat"` pages it by `offset`. `maxBytes` caps an inline answer.
 - **`variables.get` reads less.** `modes` and `name` filter the variables. `cursor` with `maxBytes` pages them.
-
 - **The MCP catalogue tells a model how, not only what.** It starts with recipes (task → calls, with a minimal example, e.g. creating layers with `node.fromJsx` and binding them with `node.bind`) and the param signatures of the 15 most common ops. A recipe for a write is left out while writes are off.
 - **One retry is enough after a param error.** The error carries the op's schema; an unknown op names the nearest ones.
 - **A default file stays the default.** With `ALLCREW_CHANNEL_AGENT_FILE` set, the MCP server names it in its instructions and in `allcrew_channel_status`, and refuses a write aimed at another open file. Reads of other files still work. `ALLCREW_MCP_ALLOW_OTHER_FILES=1` turns the guard off.
@@ -32,7 +24,6 @@ All notable changes to AllCrew Figma Workspace are documented here.
 
 ### Changed
 
-- The plugin is built against `@figma/plugin-typings` 1.143.0.
 - `design.ir` and `variables.get` answer in a compact form by default. Empty and default values are left out, and bound values give the token name without the literal. Variables are grouped by collection, keyed by mode name, with colours as hex and aliases as `{ ref: name }`. `verbose: true` (design.ir) and `format: "full"` (variables.get) return the old shape.
 - MCP answers are sent as compact JSON, without indentation.
 - `node.build` fails when it made nothing, saying what was wrong and that layers are created with `node.fromJsx`. Through MCP, a batch with a failed or empty call is marked as an error.
