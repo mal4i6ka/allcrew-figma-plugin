@@ -25,6 +25,11 @@ All notable changes to AllCrew Figma Workspace are documented here.
 
 ### Fixed
 
+- **A `parentId` stuck inside a repaired tree is moved back to the call.** qwen's typed `node_fromJsx` closed the tree string early and wrote `, "parentId": "785:5812"` after it; the repair kept it in the tree, and the card went to the designer's current page.
+- **`Collection:name` variable names are rewritten to `Collection/name` in `mcp.mjs`** (node.fromJsx trees and node.bind rows), so plugins built before the plugin-side fix bind them too.
+- **`node.fromJsx` built again replaces its own earlier copy.** A second build of the same root name under the same parent, in the same plugin session, takes the first one's place (position and order) and removes it; the answer says `replaced` with a warning. Only a node this op built is replaced, never one the designer drew. In after5, qwen's local-profile run built the card twice after an ambiguous `bg/surface` binding was refused, and the grader read the first, unbound copy.
+- **`node.fromJsx` reads `sizing: { width, height }` and size words** — `hug`/`auto` → `hug-contents`, `fill`/`100%` → `fill-parent`, `"320px"` → 320.
+
 - **Broken JSON in a params string is repaired when it can be.** This covers a closer that ends the object while keys follow (qwen's `…}}, "fill":"x"}`), a closer of the wrong kind, trailing commas, raw newlines in strings, and brackets left unclosed. The answer lists each repair (`repaired`). When the JSON can't be repaired, the error names the position and quotes the text there, e.g. ``"params" … is not valid JSON: `A` cannot start a value — text needs "quotes" at char 17: {"tree":{"type": AutoLayout}}``.
 - **A call to the default file while its plugin reconnects** no longer fails with "no connected file matches — connected: <another file> (not retryable)". If `ALLCREW_CHANNEL_AGENT_FILE` was connected in the last five minutes, the call waits up to 8 s (`ALLCREW_CHANNEL_DEFAULT_WAIT_MS`) for it to return and then runs. If it stays away, the answer is `default_target_offline`, retryable, and names no other file.
 - **`component.api` on a plain component** no longer lists its child layers as `variants` and the first child as `defaultVariant`. It says `isVariantSet: false`. In the benchmark, qwen read a child layer as if it were the header component.

@@ -525,6 +525,30 @@ export function aliasParams(opName, params, specs) {
     out.format = 'flat'
     aliased.push('detail: "flat" → format: "flat"')
   }
+  // A tree carrying the call's own parentId at its root — a params string closed one brace early
+  // and repaired put it there. It addresses the call, not the element.
+  if ('tree' in specs && 'parentId' in specs && !('parentId' in out) && out.tree && typeof out.tree === 'object' && !Array.isArray(out.tree)) {
+    if (typeof out.tree.parentId === 'string' && out.tree.parentId) {
+      const { parentId, ...tree } = out.tree
+      out.tree = tree
+      out.parentId = parentId
+      aliased.push('tree.parentId → parentId')
+    }
+  }
+  // "Collection:name" → "Collection/name", the qualified form every plugin version resolves.
+  if (opName === 'node.fromJsx' && out.tree && typeof out.tree === 'object') {
+    out.tree = structuredClone(out.tree)
+    const changed = qualifyVariables(out.tree)
+    if (changed.length) aliased.push(...changed.map((ref) => `variable "${ref}" → "${ref.replace(':', '/')}"`))
+  }
+  if (opName === 'node.bind' && Array.isArray(out.bindings)) {
+    out.bindings = out.bindings.map((row) => {
+      const ref = row && typeof row === 'object' ? row.variable : undefined
+      if (!isColonQualified(ref)) return row
+      aliased.push(`variable "${ref}" → "${ref.replace(':', '/')}"`)
+      return { ...row, variable: ref.replace(':', '/') }
+    })
+  }
   // An enum value a model reaches for that names an allowed one under another word.
   for (const [key, spec] of Object.entries(specs)) {
     if (!Array.isArray(spec?.enum) || typeof out[key] !== 'string' || spec.enum.includes(out[key])) continue
@@ -548,6 +572,41 @@ export function aliasParams(opName, params, specs) {
   }
   const extra = Object.keys(lifted).length ? { lifted } : {}
   return aliased.length ? { params: out, aliased, ...extra } : { params, aliased }
+}
+
+/** "theme-dark:bg/surface" — a collection, a colon, a name; never a `VariableID:` or a library key. */
+function isColonQualified(ref) {
+  return typeof ref === 'string' && /^[^:/\s][^:/]*:[^:]+$/.test(ref) && !/^VariableID:/i.test(ref)
+}
+
+/** Rewrite colon-qualified variable names inside a JSX tree, in place; returns the ones changed. */
+function qualifyVariables(node, changed = []) {
+  if (Array.isArray(node)) {
+    node.forEach((child) => qualifyVariables(child, changed))
+    return changed
+  }
+  if (!node || typeof node !== 'object') return changed
+  const props = node.props && typeof node.props === 'object' && !Array.isArray(node.props) ? node.props : null
+  if (props) {
+    for (const [key, value] of Object.entries(props)) {
+      if (typeof value === 'string') {
+        const m = /^(\s*var\s*[:(]\s*)(.+?)(\s*\)?\s*)$/i.exec(value)
+        if (m && isColonQualified(m[2])) {
+          changed.push(m[2])
+          props[key] = m[1] + m[2].replace(':', '/') + m[3]
+        }
+      } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+        for (const field of ['variable', '$variable', 'var', 'token']) {
+          if (isColonQualified(value[field])) {
+            changed.push(value[field])
+            props[key] = { ...value, [field]: value[field].replace(':', '/') }
+          }
+        }
+      }
+    }
+  }
+  if (node.children !== undefined) qualifyVariables(node.children, changed)
+  return changed
 }
 
 /** Enum words a model uses for an allowed value — by `op.param`, then by param name alone. */
