@@ -12,9 +12,9 @@
   <a href="docs/demo/allcrew-figma-workspace-demo.mp4"><img src="docs/demo/allcrew-figma-workspace-demo.gif" alt="AllCrew Figma Workspace demo" width="720"></a>
 </p>
 
-## How it differs from a traditional MCP server
+## AllCrew vs. Traditional MCP
 
-A traditional MCP server lists one tool per operation, with a full schema for each. AllCrew
+A Traditional MCP server lists one tool per operation, with a full schema for each. AllCrew
 has about 140 operations, and listing them that way costs about 70k tokens before the agent
 does anything. A local model with a 32k context can't even load that list.
 
@@ -34,9 +34,9 @@ by a model.
 - **Spec a header component** with its tokens.
 - **Build a card** on a scratch page, with its fill bound to a variable (12 checks).
 
-The table gives the score and the input tokens for all four tasks together, without cache reads. The AllCrew column is the median of 3 runs, the v1.16 column a single run. Method, tasks and how to run it: [bench/README.md](bench/README.md).
+The table gives the score and the input tokens for all four tasks together, without cache reads. The AllCrew column is the median of 3 runs, the Traditional MCP column (AllCrew v1.16, one tool per operation) a single run. Method, tasks and how to run it: [bench/README.md](bench/README.md).
 
-| Model | Traditional: one tool per op (v1.16) | AllCrew now |
+| Model | Traditional MCP | AllCrew now |
 |---|---|---|
 | Claude Sonnet 5.5 | 1.00 · 1,323k | **1.00 · 105k** |
 | Claude Haiku 5.5 | 0.92 · 899k | **1.00 · 144k** |

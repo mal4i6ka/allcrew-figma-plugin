@@ -62,9 +62,9 @@ The timings and failures you would get are meaningless.
 ## Results (November 2026, Apple M1 Max, one live Design file)
 
 Score and total input tokens over the 4 tasks, without cache reads. The "now" column is the median of 3
-runs; the v1.16 column is a single run, scored as the mean over the tasks.
+runs; the Traditional MCP column is a single run, scored as the mean over the tasks.
 
-| | before compact catalogue (v1.16) | now (v1.18.0) |
+| | Traditional MCP (v1.16, one tool per op) | AllCrew now (v1.18.0) |
 |---|---|---|
 | Claude Sonnet 5.5 | 1.00 · 1,323k | 1.00 · 105k |
 | Claude Haiku 5.5 | 0.92 · 899k | 1.00 · 144k |
