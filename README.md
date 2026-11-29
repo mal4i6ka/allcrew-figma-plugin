@@ -25,10 +25,6 @@ AllCrew's MCP server lists **five tools** instead:
 
 The catalogue lists only what the open editor supports, and leaves out writes while **Allow changes** is off.
 
-Figma's own remote MCP takes another route: almost everything it does in a file goes through one tool,
-`use_figma`, which runs Plugin API JavaScript the agent writes. That keeps the tool list small, but the agent
-has to write and debug code for every change.
-
 ### Benchmark
 
 Four tasks on one live Design file. Each answer is checked against data read from the file, not graded
@@ -38,15 +34,13 @@ by a model.
 - **Spec a header component** with its tokens.
 - **Build a card** on a scratch page, with its fill bound to a variable (12 checks).
 
-The table gives the score and the input tokens for all four tasks together, without cache reads. The AllCrew column is the median of 3 runs. Method, tasks and how to run it: [bench/README.md](bench/README.md).
+The table gives the score and the input tokens for all four tasks together, without cache reads. The AllCrew column is the median of 3 runs, the v1.16 column a single run. Method, tasks and how to run it: [bench/README.md](bench/README.md).
 
-| Model | Traditional: one tool per op (v1.16)¹ | Figma MCP, `use_figma`¹ | AllCrew now |
-|---|---|---|---|
-| Claude Sonnet 5.5 | 1.00 · 1,323k | 0.83 · 1,326k | **1.00 · 105k** |
-| Claude Haiku 5.5 | 0.92 · 899k | 0.08 · 1,066k | **1.00 · 144k** |
-| qwen3.5 9B, local, 32k context | doesn't fit in the context | — | **1.00 · 145k** |
-
-¹ A single run.
+| Model | Traditional: one tool per op (v1.16) | AllCrew now |
+|---|---|---|
+| Claude Sonnet 5.5 | 1.00 · 1,323k | **1.00 · 105k** |
+| Claude Haiku 5.5 | 0.92 · 899k | **1.00 · 144k** |
+| qwen3.5 9B, local, 32k context | doesn't fit in the context | **1.00 · 145k** |
 
 Claude uses **6–12× fewer tokens** than before, and a 9B model running on a laptop through Ollama
 completes every task. For small models, `ALLCREW_MCP_PROFILE=local` also lists eleven common operations as

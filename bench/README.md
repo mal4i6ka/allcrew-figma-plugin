@@ -62,7 +62,7 @@ The timings and failures you would get are meaningless.
 ## Results (November 2026, Apple M1 Max, one live Design file)
 
 Score and total input tokens over the 4 tasks, without cache reads. The "now" column is the median of 3
-runs; the other rows and columns are single runs, scored as the mean over the tasks.
+runs; the v1.16 column is a single run, scored as the mean over the tasks.
 
 | | before compact catalogue (v1.16) | now (v1.18.0) |
 |---|---|---|
@@ -70,8 +70,6 @@ runs; the other rows and columns are single runs, scored as the mean over the ta
 | Claude Haiku 5.5 | 0.92 · 899k | 1.00 · 144k |
 | qwen3.5 9B, 32k context, compact | could not fit the ~70k-token tool list | 1.00 · 145k · ~15 min |
 | qwen3.5 9B, 32k context, `ALLCREW_MCP_PROFILE=local` | — | 1.00 · 186k · ~7 min |
-| Figma MCP `use_figma`, Sonnet | 0.83 · 1,326k | — |
-| Figma MCP `use_figma`, Haiku | 0.08 · 1,066k | — |
 
 With cache reads, the Claude runs come to 183k (Sonnet) and 229k (Haiku) now, against 2,510k and 1,702k in
 v1.16. Ollama has no prompt cache.
