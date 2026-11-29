@@ -345,3 +345,57 @@ test('answers are compact JSON text — indentation is bytes nobody reads', () =
   const result = mcp.toResult({ ok: true, status: 200, body: { ok: true, op: 'x', file: 'F', handle: 'f', result: { a: [1, 2] } } })
   assert.doesNotMatch(result.content[0].text, /\n/)
 })
+
+test('with a default file, status and instructions say so, and a write elsewhere never reaches the bridge', async () => {
+  const original = globalThis.fetch
+  try {
+    const two = () => [
+      { handle: 'agentic-dev', file: '-agentic-dev', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS, { name: 'node.bind', summary: 'Bind.', mutates: true, params: {} }] },
+      { handle: 'site', file: 'https://example.site/', editorType: 'figma', gates: { read: true, write: true }, ops: OPS },
+    ]
+    const calls = []
+    globalThis.fetch = async (url, init) => {
+      const route = new URL(url).pathname
+      if (route === '/ops') return new Response(JSON.stringify({ online: true, files: two() }), { status: 200 })
+      if (route === '/status') return new Response(JSON.stringify({ online: true, files: two() }), { status: 200 })
+      calls.push({ route, body: JSON.parse(init.body) })
+      return new Response(JSON.stringify({ ok: true, op: 'x', file: 'F', handle: 'agentic-dev', result: {} }), { status: 200 })
+    }
+    mcp._setDefaultTarget('agentic-dev')
+    assert.match(mcp.initializeResult().instructions, /^AllCrew Figma channel — how to work:[\s\S]*Default file: "agentic-dev"/)
+    const status = await mcp.callTool('allcrew_channel_status', {})
+    assert.equal(status.structuredContent.defaultTarget, 'agentic-dev')
+
+    const refused = await mcp.callTool('allcrew_channel_call', { op: 'node.bind', target: 'site', params: {} })
+    assert.equal(refused.isError, true)
+    assert.equal(refused.structuredContent.code, 'other_file')
+    const batch = await mcp.callTool('allcrew_channel_batch', { calls: [{ op: 'document.info' }, { op: 'node.bind', target: 'site' }] })
+    assert.equal(batch.isError, true)
+    assert.equal(calls.length, 0, 'nothing reached the bridge')
+
+    await mcp.callTool('allcrew_channel_call', { op: 'document.info', target: 'site' })
+    assert.equal(calls.at(-1).body.target, 'site', 'a read of another file is allowed')
+    await mcp.callTool('allcrew_channel_call', { op: 'node.bind', params: {} })
+    assert.equal(calls.at(-1).body.target, 'agentic-dev', 'no target: the default')
+  } finally {
+    mcp._setDefaultTarget('')
+    globalThis.fetch = original
+  }
+})
+
+test('a param error from the bridge comes back with the schema of the op that failed', async () => {
+  const original = globalThis.fetch
+  try {
+    fakeBridge(
+      () => roster('figma'),
+      () => ({ ok: false, error: 'unknown param "nodeID" — accepted: nodeId', code: 'param_invalid', retryable: false })
+    )
+    await mcp.listTools()
+    const failed = await mcp.callTool('allcrew_channel_call', { op: 'design.ir', params: { nodeID: '1:2' } })
+    assert.equal(failed.isError, true)
+    assert.match(failed.content[0].text, /The params "design\.ir" takes/)
+    assert.deepEqual(failed.structuredContent.schema.params.required, ['nodeId'])
+  } finally {
+    globalThis.fetch = original
+  }
+})

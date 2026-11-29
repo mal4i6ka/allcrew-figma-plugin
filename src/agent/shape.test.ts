@@ -175,9 +175,12 @@ test('the mode filter picks by name or id, and resolved values appear only where
     m1: { value: { r: 1, g: 1, b: 1, a: 1 }, resolvedType: 'COLOR' },
     m2: { value: { r: 0, g: 0, b: 0, a: 0.5 }, resolvedType: 'COLOR' },
   })
-  assert.deepEqual(shaped.resolved, { Light: '#FFFFFF', Dark: '#00000080' })
+  assert.deepEqual(shaped.values, { Light: { ref: 'gray/0', value: '#FFFFFF' }, Dark: '#00000080' }, 'the value sits inside the reference')
+  assert.equal('resolved' in shaped, false, 'no second map beside the values')
   const plain = compactVariable(white, primitive.modes, (id) => names.get(id), { p1: { value: { r: 1, g: 1, b: 1, a: 1 } } })
-  assert.equal('resolved' in plain, false, 'no alias, nothing new to say')
+  assert.equal(plain.value, '#FFFFFF', 'no alias, nothing new to say')
+  const broken = compactVariable(surface, collection.modes, (id) => names.get(id), { m1: { error: 'Broken alias: V:1' } })
+  assert.deepEqual(broken.values.Light, { ref: 'gray/0', error: 'Broken alias: V:1' })
 })
 
 test('variables are grouped under their collection, which is named once', () => {

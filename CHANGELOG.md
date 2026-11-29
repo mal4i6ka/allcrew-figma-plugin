@@ -24,11 +24,19 @@ All notable changes to AllCrew Figma Workspace are documented here.
 - **`design.ir` reads less.** `detail: "summary"` returns an outline of ids, names, types, sizes and text, so the agent can pick one node and read only that. `depth` and `fields` cut the tree. `format: "flat"` pages it by `offset`. `maxBytes` caps an inline answer.
 - **`variables.get` reads less.** `modes` and `name` filter the variables. `cursor` with `maxBytes` pages them.
 
+- **The MCP catalogue tells a model how, not only what.** It starts with recipes (task → calls, with a minimal example, e.g. creating layers with `node.fromJsx` and binding them with `node.bind`) and the param signatures of the 15 most common ops. A recipe for a write is left out while writes are off.
+- **One retry is enough after a param error.** The error carries the op's schema; an unknown op names the nearest ones.
+- **A default file stays the default.** With `ALLCREW_CHANNEL_AGENT_FILE` set, the MCP server names it in its instructions and in `allcrew_channel_status`, and refuses a write aimed at another open file. Reads of other files still work. `ALLCREW_MCP_ALLOW_OTHER_FILES=1` turns the guard off.
+- **`ALLCREW_MCP_PROFILE=local`** lists eleven common ops as typed tools, for local and small models.
+- The MCP `initialize` instructions start with a five-line playbook.
+
 ### Changed
 
 - The plugin is built against `@figma/plugin-typings` 1.143.0.
 - `design.ir` and `variables.get` answer in a compact form by default. Empty and default values are left out, and bound values give the token name without the literal. Variables are grouped by collection, keyed by mode name, with colours as hex and aliases as `{ ref: name }`. `verbose: true` (design.ir) and `format: "full"` (variables.get) return the old shape.
 - MCP answers are sent as compact JSON, without indentation.
+- `node.build` fails when it made nothing, saying what was wrong and that layers are created with `node.fromJsx`. Through MCP, a batch with a failed or empty call is marked as an error.
+- Compact `variables.get` resolves colour aliases by default (`{ ref, value: "#RRGGBB" }`) and says `complete: true` when nothing is left.
 - The plugin handshake reports the editor type and how many variables and styles the file has. The bridge shows both in `/status`.
 
 ## 1.16.1 — 2026-11-28

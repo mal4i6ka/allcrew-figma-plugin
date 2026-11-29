@@ -68,10 +68,22 @@ export const TRANSFER_OPS: readonly OpDef[] = [
       dryRun: { type: 'boolean', default: false, description: 'Check every spec plans, building nothing.' },
     },
     async run(params) {
-      return replyOf(
+      const built = replyOf(
         await runCommandRaw('NODE_BUILD', { nodes: params.nodes, images: params.images, parent: params.parent, ignore: params.ignore, dryRun: params.dryRun }),
         'NODE_BUILT'
       )
+      /* A build that made nothing is a failure, not an answer with a list of `ok: false` rows in
+       * it: measured, a model that tried to CREATE layers with this op guessed the spec eight
+       * times, and every attempt read as a success. Say what went wrong and what to use instead. */
+      const reports = Array.isArray(built.nodes) ? (built.nodes as Array<{ node?: unknown; error?: unknown }>) : []
+      if (params.dryRun !== true && reports.length > 0 && !reports.some((report) => typeof report.node === 'string')) {
+        const errors = [...new Set(reports.map((report) => report.error).filter((error): error is string => typeof error === 'string'))]
+        throw new Error(
+          `node.build made nothing${errors.length ? ': ' + errors.slice(0, 4).join(' · ') : ''}. It only builds node.spec's answer ` +
+            '(nodes: [{ source, spec, before }]) to copy layers between files — to create layers from scratch use node.fromJsx, then node.bind.'
+        )
+      }
+      return built
     },
   },
 ]
