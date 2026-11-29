@@ -141,6 +141,16 @@ export async function resolveVariable(ref: unknown): Promise<Variable> {
   }
 
   // Collection-qualified: "One/accent/primary" → collection "One", variable "accent/primary".
+  // "One:accent/primary" too — a model that has just read collection "One" writes it that way.
+  const colon = ref.indexOf(':')
+  if (colon > 0) {
+    const collectionName = ref.slice(0, colon).trim().toLowerCase()
+    const variableName = ref.slice(colon + 1).trim()
+    const collections = await figma.variables.getLocalVariableCollectionsAsync()
+    const collection = collections.find((entry) => entry.name.toLowerCase() === collectionName)
+    const match = collection && variables.find((variable) => variable.variableCollectionId === collection.id && variable.name === variableName)
+    if (match) return match
+  }
   const slash = ref.indexOf('/')
   if (slash > 0) {
     const collectionName = ref.slice(0, slash).toLowerCase()

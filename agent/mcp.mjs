@@ -627,7 +627,7 @@ async function callTool(name, args, signal) {
         signal
       ),
       [prepared.op],
-      maxBytes,
+      params.maxBytes === undefined && prepared.lifted?.maxBytes !== undefined ? budgetOf(prepared.lifted.maxBytes) : maxBytes,
       prepared.fixes
     )
   }

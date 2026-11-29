@@ -497,12 +497,12 @@ export function aliasParams(opName, params, specs) {
     out.nodes = [out.nodes]
     aliased.push('nodes: one id → [id]')
   }
-  // The file a call goes to, written inside params: it travels beside them (the bridge reads it
-  // there), so lift it out instead of failing validation on "unknown parameter target".
+  // The call's own arguments written inside params — the file it goes to, the answer budget: they
+  // travel beside params, so lift them out instead of failing on "unknown parameter target".
   const lifted = {}
-  for (const key of ['target', 'fileKey']) {
+  for (const key of ['target', 'fileKey', 'maxBytes']) {
     if (spare(key)) {
-      if (typeof out[key] === 'string' && out[key]) lifted[key] = out[key]
+      if ((typeof out[key] === 'string' && out[key]) || typeof out[key] === 'number') lifted[key] = out[key]
       delete out[key]
       aliased.push(`params.${key} → ${key}`)
     }

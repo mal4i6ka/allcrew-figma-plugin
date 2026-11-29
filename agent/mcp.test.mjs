@@ -538,12 +538,12 @@ test('target and fileKey written inside params go beside them; a bare tree is re
     // qwen's card call, measured: the whole params as a string, the file named inside it, no `tree` around the tree.
     const built = await mcp.callTool('allcrew_channel_call', {
       op: 'node.fromJsx',
-      params: '{"target":"agentic-dev","parentId":"0:1","type":"AutoLayout","props":{"name":"Card"},"children":["Hi"]}',
+      params: '{"target":"agentic-dev","parentId":"0:1","type":"AutoLayout","props":{"name":"Card"},"children":["Hi"],"maxBytes":48000}',
     })
     assert.equal(built.isError, undefined)
     assert.equal(calls.at(-1).body.target, 'agentic-dev')
     assert.deepEqual(calls.at(-1).body.params, { parentId: '0:1', tree: { type: 'AutoLayout', props: { name: 'Card' }, children: ['Hi'] } })
-    assert.deepEqual(built.structuredContent.aliased, ['params.target → target', '{type, props, children} → tree'])
+    assert.deepEqual(built.structuredContent.aliased, ['params.target → target', 'params.maxBytes → maxBytes', '{type, props, children} → tree'])
 
     await mcp.callTool('allcrew_channel_batch', { calls: [{ op: 'design.ir', params: { nodeId: '1:1', fileKey: 'KEY', detail: 'full' } }] })
     assert.equal(calls.at(-1).body.calls[0].fileKey, 'KEY', 'a batch call keeps its own file')
