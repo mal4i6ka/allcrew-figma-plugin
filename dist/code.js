@@ -43371,7 +43371,7 @@ ${lines.join("\n")}
     return first;
   }
   function translateProps(type, props) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     const fixes = [];
     const move = (from, to, value2 = props[from]) => {
       delete props[from];
@@ -43397,6 +43397,25 @@ ${lines.join("\n")}
       }
       fixes.push("layout {\u2026} \u2192 direction/spacing/padding");
     }
+    const sizing = props.sizing;
+    if (sizing && typeof sizing === "object" && !Array.isArray(sizing)) {
+      delete props.sizing;
+      const s = sizing;
+      for (const axis of ["width", "height"]) {
+        const value2 = (_f = s[axis]) != null ? _f : s[axis === "width" ? "horizontal" : "vertical"];
+        if (value2 !== void 0 && !(axis in props)) props[axis] = sizeOf(value2);
+      }
+      fixes.push("sizing {\u2026} \u2192 width/height");
+    }
+    for (const axis of ["width", "height"]) {
+      if (axis in props) {
+        const size = sizeOf(props[axis]);
+        if (size !== props[axis] && variableOf(props[axis]) === null) {
+          fixes.push(`${axis}: ${JSON.stringify(props[axis])} \u2192 ${JSON.stringify(size)}`);
+          props[axis] = size;
+        }
+      }
+    }
     if ("layoutMode" in props) move("layoutMode", "direction", direction(props.layoutMode));
     if ("flexDirection" in props) move("flexDirection", "direction", direction(props.flexDirection));
     if (typeof props.direction === "string" && direction(props.direction) && props.direction !== direction(props.direction)) {
@@ -43415,6 +43434,14 @@ ${lines.join("\n")}
     if ("strokes" in props) move("strokes", "stroke", paintOf(props.strokes));
     for (const from of ["borderRadius", "radius"]) if (from in props) move(from, "cornerRadius");
     return fixes;
+  }
+  function sizeOf(value2) {
+    if (typeof value2 !== "string") return value2;
+    const v = value2.trim().toLowerCase();
+    if (v === "hug" || v === "auto" || v === "hug contents" || v === "fit-content" || v === "fit") return "hug-contents";
+    if (v === "fill" || v === "fill container" || v === "100%" || v === "stretch") return "fill-parent";
+    const px2 = /^(\d+(?:\.\d+)?)\s*(px)?$/.exec(v);
+    return px2 ? Number(px2[1]) : value2;
   }
   function paddingOf(source) {
     const sides = ["Top", "Right", "Bottom", "Left"].map((side) => source[`padding${side}`]);
