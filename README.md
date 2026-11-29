@@ -47,6 +47,24 @@ completes every task. For small models, `ALLCREW_MCP_PROFILE=local` also lists e
 typed tools, and it scores 1.00 too. The MCP server also accepts the usual slips: params sent as a JSON
 string, broken JSON, near-miss names, layout written in node terms.
 
+### AllCrew vs. Figma MCP
+
+The same four tasks against Figma's own MCP server, on a copy of the file in a paid organization. Three runs
+each, medians, input tokens without cache reads.
+
+| Model | Figma MCP, remote (`use_figma`) | Figma MCP, local (Dev Mode, desktop app) | AllCrew |
+|---|---|---|---|
+| Claude Sonnet 5.5 | 0.83 · 919k | 0.24 · 231k | **1.00 · 108k** |
+| Claude Haiku 5.5 | 0.77 · 1,469k | 0.17 · 291k | **1.00 · 185k** |
+
+- **Remote Figma MCP** works on its own copy of the document, so it can't see which page the designer has
+  open (0.33 on the pages task). Everything else goes through JavaScript the agent writes for `use_figma`,
+  which costs 8× the tokens.
+- **Local Figma MCP** only reads single nodes. It has no list of variable collections, gives layout as
+  generated code rather than properties, and can't write.
+- **Both need a paid plan.** On a Starter team the remote server stops at its call limit, and the local one
+  needs a seat with Dev Mode. AllCrew works on any plan, with no call limits.
+
 ### What else it does
 
 - **Every Figma editor:** typed operations in Design, FigJam, Slides and Buzz, and measurements and code in Dev Mode's code panel.

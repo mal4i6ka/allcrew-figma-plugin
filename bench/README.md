@@ -41,6 +41,7 @@ node bench/model-bench.mjs --target agentic-dev --models claude:sonnet@figma   #
 |---|---|
 | `claude:<model>` | the given Claude model through `claude -p`, with only the AllCrew MCP server and built-in tools off |
 | `ollama:<model>` | the given local model through Ollama's `/api/chat`. The MCP tool list is translated to function tools, and the server's `instructions` go into the system prompt. |
+| `…@figma-desktop` | Figma's local Dev Mode MCP server in the desktop app ([`figma-desktop-mcp.json`](figma-desktop-mcp.json)). The file must be open in Figma Desktop. |
 | `…@figma` | Figma's remote MCP ([`figma-mcp.json`](figma-mcp.json)) instead of AllCrew, with the `figma-use` skill in the system prompt. Its tool description requires that skill. Sign in once with `claude --mcp-config bench/figma-mcp.json --strict-mcp-config`, then `/mcp`. |
 
 | flag | meaning |
@@ -52,6 +53,7 @@ node bench/model-bench.mjs --target agentic-dev --models claude:sonnet@figma   #
 | `--steps` | step limit, default 16 |
 | `--mcp` | another `mcp.mjs` to test, for example a worktree |
 | `--out` | results directory |
+| `--file-key` | the file key for the Figma MCP modes, when the bridge can't resolve it |
 
 Results are written to `bench/results/`. That directory is ignored by git: the raw rows hold model output
 and tool answers from the live file.
@@ -73,6 +75,26 @@ runs; the Traditional MCP column is a single run, scored as the mean over the ta
 
 With cache reads, the Claude runs come to 183k (Sonnet) and 229k (Haiku) now, against 2,510k and 1,702k in
 v1.16. Ollama has no prompt cache.
+
+### Against Figma MCP (same tasks, a copy of the file in a paid organization)
+
+Median of 3 runs per task, score averaged over the 4 tasks, input tokens without cache reads, time summed
+over the tasks.
+
+| | Figma MCP, remote (`@figma`) | Figma MCP, local (`@figma-desktop`) | AllCrew |
+|---|---|---|---|
+| Claude Sonnet 5.5 | 0.83 · 919k · 141 s | 0.24 · 231k · 75 s | 1.00 · 108k · 39 s |
+| Claude Haiku 5.5 | 0.77 · 1,469k · 183 s | 0.17 · 291k · 327 s | 1.00 · 185k · 122 s |
+
+Per task (pages / theme / header / card):
+- remote: Sonnet 0.33 / 1.00 / 1.00 / 1.00, Haiku 0.33 / 1.00 / 0.81 / 0.92. The remote server can't
+  see the designer's current page.
+- local: Sonnet 0.67 / 0.21 / 0.09 / 0, Haiku 0.67 / 0.01 / 0 / 0. Its six tools only read single nodes.
+  In one Haiku run the Figma tab ran out of memory; that run was discarded and repeated.
+
+On a Starter team neither works: the remote server stops at its MCP call limit, and the local one needs a
+seat with Dev Mode. Run them on a file in a paid team, with `--file-key` when the bridge can't tell the
+file's key from its name, and keep the file open in the desktop app for `@figma-desktop`.
 
 What moved the numbers:
 - **Compact catalogue (#5).** 141 tool schemas (243k characters) became 5 tools and a one-line-per-group

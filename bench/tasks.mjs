@@ -96,11 +96,11 @@ export const TASKS = [
       'Export the variable collection named "theme-dark" as design tokens: every variable in it with the colour it actually renders (follow aliases to the final value) as #RRGGBB.\n' +
       'Answer shape: {"tokens": {"<variable name>": "#RRGGBB", …}}',
     async truth(target) {
-      const v = await op(target, 'variables.get', { collection: 'theme-dark', resolve: true })
+      const v = await op(target, 'variables.get', { collection: 'theme-dark', format: 'tokens' })
+      const modes = v.collections?.[0]?.modes || {}
       const tokens = {}
-      for (const x of v.variables) {
-        const r = Object.values(x.resolved || {})[0]?.value
-        if (r && typeof r === 'object' && 'r' in r) tokens[x.name] = hex(r)
+      for (const [name, value] of Object.entries(Object.values(modes)[0] || {})) {
+        if (typeof value === 'string' && /^#[0-9a-f]{6}/i.test(value)) tokens[name] = value.slice(0, 7).toUpperCase()
       }
       return { tokens }
     },

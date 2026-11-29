@@ -38,6 +38,8 @@ const NUM_PREDICT = Number(args.predict || 4096)
 if (args.mcp) MCP = path.resolve(args.mcp)
 const OUT_DIR = args.out || path.join(ROOT, 'bench', 'results')
 const FIGMA_MCP = path.join(ROOT, 'bench', 'figma-mcp.json')
+const FIGMA_DESKTOP_MCP = path.join(ROOT, 'bench', 'figma-desktop-mcp.json')
+const isFigma = (server) => server === 'figma' || server === 'figma-desktop'
 const FIGMA_SKILL =
   args.skill ||
   path.join(os.homedir(), '.claude/plugins/cache/claude-plugins-official/figma/2.2.157/skills/figma-use/SKILL.md')
@@ -159,7 +161,10 @@ async function runOllama(model, prompt, tools, mcp) {
 function runClaude(model, server, prompt, ctx) {
   let cfg = FIGMA_MCP
   let system = SYSTEM_PROMPT
-  if (server === 'figma') {
+  if (server === 'figma-desktop') {
+    cfg = FIGMA_DESKTOP_MCP
+    system = SYSTEM_PROMPT.replace('The file is already selected as the default target, so you do not need to pass "target".', `The Figma file key is ${ctx.fileKey}; the file is open in the Figma desktop app.`)
+  } else if (server === 'figma') {
     system = SYSTEM_PROMPT.replace('The file is already selected as the default target, so you do not need to pass "target".', `The Figma file key is ${ctx.fileKey}.`) +
       '\n\n<skill name="figma-use">\n' + fs.readFileSync(FIGMA_SKILL, 'utf8') + '\n</skill>'
   } else {
@@ -173,7 +178,7 @@ function runClaude(model, server, prompt, ctx) {
     '--tools', '',
     '--mcp-config', cfg,
     '--strict-mcp-config',
-    '--allowedTools', server === 'figma' ? 'mcp__figma' : 'mcp__allcrew',
+    '--allowedTools', isFigma(server) ? 'mcp__figma' : 'mcp__allcrew',
     '--setting-sources', '',
     '--max-turns', String(MAX_STEPS),
     '--output-format', 'stream-json',
@@ -252,7 +257,7 @@ console.error(`${path.relative(ROOT, MCP)}: ${tools.length} MCP tools, ${schemaC
 const tasks = TASKS.filter((t) => TASK_IDS.includes(t.id))
 const info = await op(TARGET, 'document.info')
 const scratch = info.pages.find((p) => p.name === SCRATCH_PAGE)
-const fileKey = status.files.find((f) => f.handle === TARGET)?.fileKey
+const fileKey = args['file-key'] || status.files.find((f) => f.handle === TARGET)?.fileKey
 const truthFile = path.join(OUT_DIR, `truths-${TARGET}.json`)
 fs.mkdirSync(OUT_DIR, { recursive: true })
 const truths = fs.existsSync(truthFile) ? JSON.parse(fs.readFileSync(truthFile, 'utf8')) : {}
@@ -268,7 +273,7 @@ for (const spec of MODELS) {
   for (const task of tasks) {
     for (let run = 0; run < RUNS; run++) {
       const ctx = { fileKey, scratchId: scratch?.id, cardName: `Bench Card ${spec} #${run + 1}` }
-      const prompt = typeof task.prompt === 'function' ? task.prompt(server === 'figma' ? ctx : { ...ctx, fileKey: '' }) : task.prompt
+      const prompt = typeof task.prompt === 'function' ? task.prompt(isFigma(server) ? ctx : { ...ctx, fileKey: '' }) : task.prompt
       if (task.write) await task.cleanup(TARGET, ctx)
       const t0 = Date.now()
       let r
