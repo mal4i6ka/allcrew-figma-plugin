@@ -399,3 +399,71 @@ test('a param error from the bridge comes back with the schema of the op that fa
     globalThis.fetch = original
   }
 })
+
+test('params sent as a JSON string are parsed — in call, in batch, and in a typed tool', async () => {
+  const original = globalThis.fetch
+  try {
+    const fromJsx = {
+      name: 'node.fromJsx',
+      summary: 'Create layers from a tree.',
+      mutates: true,
+      params: { parentId: { type: 'string' }, tree: { type: 'json', required: true } },
+    }
+    const calls = fakeBridge(() => [{ handle: 'f', file: 'F', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS, fromJsx] }])
+    mcp._resetEnabled()
+    mcp._setMode('compact')
+    await mcp.listTools()
+    const tree = { type: 'AutoLayout', props: { name: 'Card' }, children: [] }
+
+    // The qwen3.5:9b shape: right op, right arguments, quoted once too many.
+    const viaCall = await mcp.callTool('allcrew_channel_call', { op: 'node.fromJsx', params: JSON.stringify({ parentId: '785:5812', tree }) })
+    assert.equal(viaCall.isError, undefined)
+    assert.deepEqual(calls.at(-1).body.params, { parentId: '785:5812', tree })
+    assert.deepEqual(viaCall.structuredContent.coerced, ['params'])
+    assert.match(viaCall.content[0].text, /arrived as a JSON string and was parsed/)
+
+    // A json param that is itself a string, inside an object.
+    await mcp.callTool('allcrew_channel_call', { op: 'node.fromJsx', params: { tree: JSON.stringify(tree) } })
+    assert.deepEqual(calls.at(-1).body.params.tree, tree)
+
+    const viaBatch = await mcp.callTool('allcrew_channel_batch', {
+      calls: [{ op: 'document.info' }, { op: 'node.fromJsx', params: JSON.stringify({ tree }) }],
+    })
+    assert.deepEqual(calls.at(-1).body.calls[1].params, { tree })
+    assert.deepEqual(viaBatch.structuredContent.coerced, ['calls[1].params'])
+    await mcp.callTool('allcrew_channel_batch', { calls: JSON.stringify([{ op: 'node.fromJsx', params: { tree } }]) })
+    assert.deepEqual(calls.at(-1).body.calls, [{ op: 'node.fromJsx', params: { tree } }], 'the whole list as a string, too')
+
+    const typed = await mcp.callTool('node_fromJsx', { parentId: '1:2', tree: JSON.stringify(tree) })
+    assert.deepEqual(calls.at(-1).body.params, { parentId: '1:2', tree })
+    assert.deepEqual(typed.structuredContent.coerced, ['tree'])
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('params that are a string but not JSON fail as a type problem and never reach the bridge', async () => {
+  const original = globalThis.fetch
+  try {
+    const fromJsx = { name: 'node.fromJsx', summary: 'Create.', mutates: true, params: { tree: { type: 'json', required: true } } }
+    const calls = fakeBridge(() => [{ handle: 'f', file: 'F', editorType: 'figma', gates: { read: true, write: true }, ops: [...OPS, fromJsx] }])
+    await mcp.listTools()
+    const broken = '{"tree":{"type":"AutoLayout",'
+
+    const viaCall = await mcp.callTool('allcrew_channel_call', { op: 'node.fromJsx', params: broken })
+    assert.equal(viaCall.isError, true)
+    assert.equal(viaCall.structuredContent.code, 'param_type')
+    assert.match(viaCall.structuredContent.error, /"params" arrived as a string; pass a JSON object, not a JSON-encoded string/)
+
+    const viaBatch = await mcp.callTool('allcrew_channel_batch', { calls: [{ op: 'node.fromJsx', params: broken }] })
+    assert.equal(viaBatch.isError, true)
+    assert.match(viaBatch.structuredContent.error, /"calls\[0\]\.params" arrived as a string/)
+
+    const typed = await mcp.callTool('node_fromJsx', { tree: '{"type":"AutoLayout",' })
+    assert.equal(typed.isError, true)
+    assert.match(typed.structuredContent.error, /"tree" arrived as a string; pass a JSON object/)
+    assert.equal(calls.length, 0, 'nothing reached the bridge')
+  } finally {
+    globalThis.fetch = original
+  }
+})

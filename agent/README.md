@@ -224,6 +224,10 @@ needs to stop guessing:
 - **A node.build that made nothing is an error**, saying what was wrong with the spec and that
   layers are created with node.fromJsx. Inside a batch too: a batch with a failed or empty call
   is `isError`, with a hint per call.
+- **Params quoted as a string are read anyway.** A small local model often sends
+  `params: "{\"tree\":{…}}"`: the right call, quoted once too many. The string is parsed, and the
+  answer says so (`coerced`). This holds in call, in each batch call, and for a typed tool's `json` value.
+  A string that is not valid JSON fails as `param_type`, naming the type as the problem.
 - **A default file stays the default.** With `ALLCREW_CHANNEL_AGENT_FILE` set, the instructions,
   `allcrew_channel_status` (`defaultTarget`) and the doorway's description name it, and a write
   aimed at another open file is refused before it reaches the bridge (`code: "other_file"`).
