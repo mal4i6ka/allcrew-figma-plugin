@@ -13,10 +13,22 @@ All notable changes to AllCrew Figma Workspace are documented here.
   - Reading a node returns the same three fields when they are not the defaults, so a tilted card can be read and sent back unchanged. `design.ir` appearance reports them too.
   - Keyframes animate `rotateX`, `rotateY`, `rotateZ`, `translateZ` and `perspective`. A negative perspective on a track is refused before the write.
   - On a Figma build or a node type without 3D, the plugin says so by name.
+- **Fewer tokens through the MCP server.** `mcp.mjs` now lists five tools instead of one per op: `allcrew_channel_call` carries a one-line-per-group catalogue of the ops, and `allcrew_channel_describe` returns an op's full schema when the agent is about to call it (by name, group or search). On a 138-op roster that is about 2k tokens of tool list instead of about 77k.
+  - The catalogue lists only the ops valid in the file's editor (Design, Dev Mode, FigJam, Slides, Buzz). Dev Mode lists no plugin writes. With Allow changes off, the writes are replaced by one line saying so.
+  - Ops about things the file does not hold yet (no variables, no styles) are moved to one line at the end, not removed.
+  - Everything left out is still found by `allcrew_channel_describe` and still runs through `allcrew_channel_call`.
+  - The list changes only when a file, its editor or a switch changes.
+  - `--tools=full` (or `ALLCREW_MCP_TOOLS=full`) brings back one typed tool per op. `ALLCREW_MCP_GROUPS=design,variables` lists chosen groups as typed tools.
+- **A size budget on every MCP answer.** Every tool takes `maxBytes` (default 48000). A longer answer is cut where it is biggest and marked `truncated`, with a cursor and the offset to resume from. `allcrew_channel_more` reads the rest.
+- **`design.ir` reads less.** `detail: "summary"` returns an outline of ids, names, types, sizes and text, so the agent can pick one node and read only that. `depth` and `fields` cut the tree. `format: "flat"` pages it by `offset`. `maxBytes` caps an inline answer.
+- **`variables.get` reads less.** `modes` and `name` filter the variables. `cursor` with `maxBytes` pages them.
 
 ### Changed
 
 - The plugin is built against `@figma/plugin-typings` 1.143.0.
+- `design.ir` and `variables.get` answer in a compact form by default. Empty and default values are left out, and bound values give the token name without the literal. Variables are grouped by collection, keyed by mode name, with colours as hex and aliases as `{ ref: name }`. `verbose: true` (design.ir) and `format: "full"` (variables.get) return the old shape.
+- MCP answers are sent as compact JSON, without indentation.
+- The plugin handshake reports the editor type and how many variables and styles the file has. The bridge shows both in `/status`.
 
 ## 1.16.1 — 2026-11-28
 

@@ -15638,14 +15638,14 @@ ${mediaCss}`;
   function startsNewTemplateFile(node) {
     return node.type === "INSTANCE" || node.type === "COMPONENT";
   }
-  function checkNodeShallow(node, depth, findings, maxDepth) {
+  function checkNodeShallow(node, depth, findings, maxDepth2) {
     var _a, _b;
-    if (depth > maxDepth) {
+    if (depth > maxDepth2) {
       findings.push({
         nodeId: node.id,
         nodeName: node.name,
         rule: "excessive-nesting",
-        message: `Nesting depth ${depth} exceeds ${maxDepth} in one template \u2014 flatten wrapper layers`
+        message: `Nesting depth ${depth} exceeds ${maxDepth2} in one template \u2014 flatten wrapper layers`
       });
     }
     if (node.type === "FRAME" && node.layoutMode === "NONE") {
@@ -15777,22 +15777,22 @@ ${mediaCss}`;
     cache.set(main.id, flagged);
     return flagged;
   }
-  async function lintNodeAsync(node, depth, findings, exportedMainCache, maxDepth = DEFAULT_MAX_NESTING_DEPTH) {
+  async function lintNodeAsync(node, depth, findings, exportedMainCache, maxDepth2 = DEFAULT_MAX_NESTING_DEPTH) {
     if (isExportedGraphic(node)) return false;
     if (node.type === "INSTANCE" && await instanceOfExportedComponent(node, exportedMainCache)) return false;
-    checkNodeShallow(node, depth, findings, maxDepth);
+    checkNodeShallow(node, depth, findings, maxDepth2);
     return true;
   }
   async function lintScopeAsync(roots, options = {}) {
     var _a;
-    const maxDepth = (_a = options.maxNestingDepth) != null ? _a : DEFAULT_MAX_NESTING_DEPTH;
+    const maxDepth2 = (_a = options.maxNestingDepth) != null ? _a : DEFAULT_MAX_NESTING_DEPTH;
     const findings = [];
     const exportedMainCache = /* @__PURE__ */ new Map();
     const stack2 = [];
     for (let i = roots.length - 1; i >= 0; i--) stack2.push({ node: roots[i], depth: 0 });
     while (stack2.length > 0) {
       const { node, depth } = stack2.pop();
-      if (await lintNodeAsync(node, depth, findings, exportedMainCache, maxDepth) && hasChildren3(node)) {
+      if (await lintNodeAsync(node, depth, findings, exportedMainCache, maxDepth2) && hasChildren3(node)) {
         const childDepth = startsNewTemplateFile(node) ? 0 : depth + 1;
         for (let i = node.children.length - 1; i >= 0; i--) {
           stack2.push({ node: node.children[i], depth: childDepth });
@@ -21906,15 +21906,15 @@ ${scrollGuards}` : project.css;
   async function revertRemap(progress2) {
     var _a, _b, _c;
     const warnings = [];
-    const empty = { values: 0, names: 0, styles: 0, paints: 0 };
+    const empty2 = { values: 0, names: 0, styles: 0, paints: 0 };
     const raw = readChunked();
-    if (raw === "") return __spreadProps(__spreadValues({}, empty), { warnings: ["there is nothing to revert"] });
+    if (raw === "") return __spreadProps(__spreadValues({}, empty2), { warnings: ["there is nothing to revert"] });
     let snapshot;
     try {
       snapshot = unpackSnapshot(JSON.parse(raw));
     } catch (e) {
       clearSnapshot();
-      return __spreadProps(__spreadValues({}, empty), { warnings: ["the stored snapshot is unreadable and has been discarded"] });
+      return __spreadProps(__spreadValues({}, empty2), { warnings: ["the stored snapshot is unreadable and has been discarded"] });
     }
     const loader = makeLoader();
     let names = 0;
@@ -24444,16 +24444,48 @@ ${renderSections(sections)}
     return { error, code, retryable: isRetryable(code) };
   }
 
+  // src/agent/op-editors.ts
+  var FIGJAM = ["figjam"];
+  var BUZZ = ["buzz"];
+  var CANVAS = ["slides", "buzz"];
+  var DESIGN = ["figma"];
+  var ANYWHERE_UI = ["figma", "figjam", "dev", "slides", "buzz"];
+  var OP_EDITORS = {
+    "figjam.board": FIGJAM,
+    "figjam.timer": FIGJAM,
+    "figjam.colors": FIGJAM,
+    "canvas.grid": CANVAS,
+    "canvas.arrange": CANVAS,
+    "buzz.content": BUZZ,
+    "buzz.content.set": BUZZ,
+    "buzz.resize": BUZZ,
+    "component.restore": DESIGN,
+    "component.describe": DESIGN,
+    "style.bind": DESIGN,
+    "style.remove": DESIGN,
+    "plugin.notify": ANYWHERE_UI,
+    "plugin.openUrl": ANYWHERE_UI,
+    "plugin.close": ANYWHERE_UI,
+    // A doorway: it decides read or write per call, so Dev Mode keeps it for the panel's reads.
+    "plugin.call": ANYWHERE_UI
+  };
+  function editorsOf(name) {
+    return OP_EDITORS[name];
+  }
+
   // src/agent/protocol.ts
   function toManifest(ops) {
-    return ops.map((op) => __spreadProps(__spreadValues(__spreadProps(__spreadValues({
-      name: op.name,
-      summary: op.summary
-    }, op.agent ? { agent: op.agent } : {}), {
-      mutates: op.mutates
-    }), op.destructive ? { destructive: true } : {}), {
-      params: __spreadValues({}, op.params)
-    }));
+    return ops.map((op) => {
+      const editors = editorsOf(op.name);
+      return __spreadProps(__spreadValues(__spreadValues(__spreadProps(__spreadValues({
+        name: op.name,
+        summary: op.summary
+      }, op.agent ? { agent: op.agent } : {}), {
+        mutates: op.mutates
+      }), op.destructive ? { destructive: true } : {}), editors ? { editors: [...editors] } : {}), {
+        params: __spreadValues({}, op.params)
+      });
+    });
   }
   function authorize(op, gates2, raw) {
     if (!op) return __spreadValues({ ok: false }, failure("unknown_op", "unknown op"));
@@ -31947,12 +31979,12 @@ ${scripts}`, "");
     if (node.type === "DOCUMENT" || node.type === "PAGE") throw new Error(`${String(id)} is a ${node.type}, not a layer`);
     return node;
   }
-  function* descend(root2, maxDepth) {
+  function* descend(root2, maxDepth2) {
     const stack2 = [{ node: root2, depth: 0, path: root2.name }];
     while (stack2.length > 0) {
       const current2 = stack2.pop();
       yield current2;
-      if (current2.depth >= maxDepth || !("children" in current2.node)) continue;
+      if (current2.depth >= maxDepth2 || !("children" in current2.node)) continue;
       const children = current2.node.children;
       for (let i = children.length - 1; i >= 0; i--) {
         stack2.push({ node: children[i], depth: current2.depth + 1, path: `${current2.path}/${children[i].name}` });
@@ -32681,6 +32713,209 @@ ${scripts}`, "");
     });
   }
 
+  // src/agent/shape.ts
+  var isObj = (value2) => value2 !== null && typeof value2 === "object" && !Array.isArray(value2);
+  function jsonBytes(value2) {
+    var _a;
+    const text6 = (_a = JSON.stringify(value2)) != null ? _a : "";
+    let bytes = 0;
+    for (let i = 0; i < text6.length; i++) {
+      const code = text6.charCodeAt(i);
+      if (code < 128) bytes += 1;
+      else if (code < 2048) bytes += 2;
+      else if (code >= 55296 && code <= 56319) {
+        bytes += 4;
+        i++;
+      } else bytes += 3;
+    }
+    return bytes;
+  }
+  var LAYOUT_DEFAULTS = {
+    wrap: false,
+    gap: 0,
+    columnGap: 0,
+    rowGap: 0,
+    justifyContent: "flex-start",
+    alignItems: "flex-start"
+  };
+  function zeroPadding(value2) {
+    return isObj(value2) && ["top", "right", "bottom", "left"].every((side) => value2[side] === 0);
+  }
+  function empty(value2) {
+    return value2 === null || value2 === void 0 || Array.isArray(value2) && value2.length === 0 || isObj(value2) && Object.keys(value2).length === 0;
+  }
+  function compactJson(value2, key = "") {
+    if (Array.isArray(value2)) return value2.map((item) => compactJson(item));
+    if (!isObj(value2)) return value2;
+    if (typeof value2.token === "string" && "value" in value2 && Object.keys(value2).length === 2) return { token: value2.token };
+    const out = {};
+    for (const [field, child] of Object.entries(value2)) {
+      if (key === "layout") {
+        if (field in LAYOUT_DEFAULTS && child === LAYOUT_DEFAULTS[field]) continue;
+        if (field === "padding" && zeroPadding(child)) continue;
+      }
+      const next = compactJson(child, field);
+      if (field !== "children" && empty(next)) continue;
+      out[field] = next;
+    }
+    return out;
+  }
+  var childrenOf2 = (node) => Array.isArray(node.children) ? node.children : [];
+  function countNodes(node) {
+    let total = 1;
+    for (const child of childrenOf2(node)) total += countNodes(child);
+    return total;
+  }
+  var ALWAYS = ["id", "name", "type"];
+  function shapeTree(node, { depth, fields: fields2 } = {}, level = 0) {
+    const keep = fields2 && fields2.length > 0 ? /* @__PURE__ */ new Set([...ALWAYS, ...fields2]) : null;
+    const out = {};
+    for (const [field, value2] of Object.entries(node)) {
+      if (field === "children") continue;
+      if (keep && !keep.has(field)) continue;
+      out[field] = value2;
+    }
+    const kids = childrenOf2(node);
+    if (!Array.isArray(node.children)) return out;
+    if (depth !== void 0 && level >= depth) {
+      if (kids.length > 0) out.more = { children: kids.length, nodes: countNodes(node) - 1 };
+      return out;
+    }
+    out.children = kids.map((child) => shapeTree(child, { depth, fields: fields2 }, level + 1));
+    return out;
+  }
+  function fitTreeDepth(node, maxBytes, { depth, fields: fields2 } = {}) {
+    const full = shapeTree(node, { depth, fields: fields2 });
+    if (!(maxBytes > 0) || jsonBytes(full) <= maxBytes) return { tree: full, depth, cut: false };
+    let lo = 0;
+    let hi = depth != null ? depth : maxDepth(node);
+    let best = shapeTree(node, { depth: 0, fields: fields2 });
+    let bestDepth = 0;
+    while (lo <= hi) {
+      const mid = lo + hi >> 1;
+      const tree = shapeTree(node, { depth: mid, fields: fields2 });
+      if (jsonBytes(tree) <= maxBytes) {
+        best = tree;
+        bestDepth = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    return { tree: best, depth: bestDepth, cut: true };
+  }
+  function maxDepth(node) {
+    let deepest = 0;
+    for (const child of childrenOf2(node)) deepest = Math.max(deepest, 1 + maxDepth(child));
+    return deepest;
+  }
+  function outlineTree(node, depth = 3, level = 0) {
+    var _a, _b;
+    const out = { id: node.id, name: node.name, type: node.type };
+    const sizing = node.sizing;
+    const size = (axis) => (axis == null ? void 0 : axis.mode) === "fixed" ? axis.value : axis == null ? void 0 : axis.mode;
+    if (sizing && (sizing.width || sizing.height)) out.size = `${(_a = size(sizing.width)) != null ? _a : "?"}\xD7${(_b = size(sizing.height)) != null ? _b : "?"}`;
+    if (typeof node.characters === "string") {
+      out.text = node.characters.length > 80 ? node.characters.slice(0, 77) + "\u2026" : node.characters;
+    }
+    if (typeof node.componentSetName === "string" && node.componentSetName) out.component = node.componentSetName;
+    const kids = childrenOf2(node);
+    if (kids.length === 0) return out;
+    if (level >= depth) {
+      out.more = { children: kids.length, nodes: countNodes(node) - 1 };
+      return out;
+    }
+    out.children = kids.map((child) => outlineTree(child, depth, level + 1));
+    return out;
+  }
+  function flattenTree(root2) {
+    const out = [];
+    const visit = (node, parent, depth) => {
+      const _a = node, { children } = _a, rest = __objRest(_a, ["children"]);
+      out.push(__spreadValues(__spreadProps(__spreadValues(__spreadValues({}, rest), parent ? { parent } : {}), { depth }), Array.isArray(children) && children.length ? { childCount: children.length } : {}));
+      for (const child of childrenOf2(node)) visit(child, typeof node.id === "string" ? node.id : null, depth + 1);
+    };
+    visit(root2, null, 0);
+    return out;
+  }
+  function pageByBudget(items, { offset = 0, limit = Infinity, maxBytes = 0 }) {
+    const start = Math.max(0, Math.min(items.length, Math.floor(offset)));
+    const page = [];
+    let used = 2;
+    for (let i = start; i < items.length && page.length < limit; i++) {
+      const cost = jsonBytes(items[i]) + 1;
+      if (maxBytes > 0 && page.length > 0 && used + cost > maxBytes) break;
+      page.push(items[i]);
+      used += cost;
+    }
+    const end = start + page.length;
+    return __spreadValues({ items: page, offset: start, total: items.length }, end < items.length ? { nextOffset: end } : {});
+  }
+  var ALIAS = (value2) => isObj(value2) && value2.type === "VARIABLE_ALIAS" && typeof value2.id === "string";
+  var RGBA = (value2) => isObj(value2) && typeof value2.r === "number" && typeof value2.g === "number" && typeof value2.b === "number";
+  function hexOf2(color) {
+    var _a;
+    const hex5 = formatHex(color);
+    const a = (_a = color.a) != null ? _a : 1;
+    if (a >= 0.999) return hex5;
+    return hex5 + Math.round(a * 255).toString(16).toUpperCase().padStart(2, "0");
+  }
+  function compactValue(value2, nameOf) {
+    var _a;
+    if (ALIAS(value2)) return { ref: (_a = nameOf(value2.id)) != null ? _a : value2.id };
+    if (RGBA(value2)) return hexOf2(value2);
+    return value2;
+  }
+  function pickModes(collection, wanted) {
+    if (!wanted || wanted.length === 0) return [...collection.modes];
+    const want = wanted.map((w) => w.toLowerCase());
+    return collection.modes.filter((mode) => want.includes(mode.name.toLowerCase()) || wanted.includes(mode.modeId));
+  }
+  var KNOWN_VARIABLE_FIELDS = /* @__PURE__ */ new Set(["id", "key", "name", "collectionId", "scopes", "resolvedType", "valuesByMode", "description", "hiddenFromPublishing", "codeSyntax"]);
+  function compactVariable(variable, modes, nameOf, resolved) {
+    const out = { id: variable.id, name: variable.name, type: variable.resolvedType };
+    const values = {};
+    for (const mode of modes) if (mode.modeId in variable.valuesByMode) values[mode.name] = compactValue(variable.valuesByMode[mode.modeId], nameOf);
+    if (modes.length === 1 && Object.keys(values).length === 1) out.value = values[modes[0].name];
+    else out.values = values;
+    if (resolved) {
+      const shown = {};
+      let differs = false;
+      for (const mode of modes) {
+        if (!(mode.modeId in resolved)) continue;
+        const raw = resolved[mode.modeId];
+        const value2 = isObj(raw) && "value" in raw ? raw.value : raw;
+        shown[mode.name] = compactValue(value2, nameOf);
+        if (ALIAS(variable.valuesByMode[mode.modeId])) differs = true;
+      }
+      if (differs) out.resolved = modes.length === 1 ? shown[modes[0].name] : shown;
+    }
+    if (variable.description) out.description = variable.description;
+    if (Array.isArray(variable.scopes) && !(variable.scopes.length === 1 && variable.scopes[0] === "ALL_SCOPES")) out.scopes = variable.scopes;
+    if (variable.codeSyntax && Object.keys(variable.codeSyntax).length > 0) out.codeSyntax = variable.codeSyntax;
+    if (variable.hiddenFromPublishing) out.hiddenFromPublishing = true;
+    for (const [field, value2] of Object.entries(variable)) {
+      if (!KNOWN_VARIABLE_FIELDS.has(field) && !empty(value2) && !(field in out)) out[field] = value2;
+    }
+    return out;
+  }
+  function groupByCollection(collections, page, modesOf2, shape) {
+    var _b;
+    const out = [];
+    for (const collection of collections) {
+      const modes = modesOf2(collection);
+      const variables = page.filter((variable) => variable.collectionId === collection.id).map((variable) => shape(variable, modes));
+      const _a = collection, { id, name, modes: _all, defaultModeId } = _a, extra = __objRest(_a, ["id", "name", "modes", "defaultModeId"]);
+      const defaultMode = (_b = collection.modes.find((mode) => mode.modeId === defaultModeId)) == null ? void 0 : _b.name;
+      out.push(__spreadProps(__spreadValues(__spreadValues({
+        id,
+        name,
+        modes: modes.map((mode) => mode.name)
+      }, defaultMode && collection.modes.length > 1 ? { defaultMode } : {}), Object.fromEntries(Object.entries(extra).filter(([, value2]) => !empty(value2)))), {
+        variables
+      }));
+    }
+    return out;
+  }
+
   // src/agent/ir-ops.ts
   function countIrNodes(node, into = {}) {
     var _a;
@@ -32825,7 +33060,7 @@ ${scripts}`, "");
     {
       name: "design.ir",
       summary: "A screen as a framework-neutral tree: stacks, sizing, type, text, interactions \u2014 and paint by token on request.",
-      agent: "Reach for this when the target is not a web page \u2014 a mobile screen, a desktop view, any stack with its own component model. It is the same tree the plugin's own exporters compile, handed over before any of them turns it into a language: no HTML, no JSX, no assumption about a framework. Layout is flexbox vocabulary (row/column, gap, padding, justify/align, fixed/hug/fill), which maps one-to-one onto React Native, SwiftUI stacks and Compose rows. The tree arrives as a JSON file (they are big); `stats`, `tokens`, `components` and `assets` come back inline so you can decide what to open. Pictures are only POINTED at here \u2014 call assets.export for the files. `type` is the table of distinct text styles with the token behind each value: the tree carries what the text SAYS, this says how it is set, and a mobile build needs both. `screen` is the phone-shaped half \u2014 what sits in the system bands top and bottom, what the designer pinned while the rest scrolls, how many children are placed by coordinates rather than by a stack. Figma has no safe-area concept, so those bands are reported as the layers that are actually there, never as an inset. The tree carries NO COLOUR unless you ask: `appearance: true` puts fills, strokes, radii, effects, opacity and rotation on every node, each value as `{ token, value }` so you build from the token and fall back to the literal. It is off by default because the web emitter reads paint off the live node instead, and carrying it doubles the tree \u2014 but a build that runs after this window has closed cannot read the node, so a SwiftUI or Compose target wants it on. `platform` adds `units`: what one Figma pixel is in that platform's unit, the reference density DERIVED from the frame width (a 750px artboard is 2\xD7 an iPhone, and every length in the tree is twice what you should emit), and the unit text is sized in \u2014 `sp` on Android, which is not the same as `dp` and is the difference between a screen that respects the system font size and one that ignores it. `painted` reports how many nodes got an appearance and how many this pass could not reach, so a node without one is never ambiguous. Motion is not in the tree: motion.context and transition.context answer that, and flow.map has the navigation graph.",
+      agent: 'Reach for this when the target is not a web page \u2014 a mobile screen, a desktop view, any stack with its own component model. It is the same tree the plugin\'s own exporters compile, handed over before any of them turns it into a language: no HTML, no JSX, no assumption about a framework. Layout is flexbox vocabulary (row/column, gap, padding, justify/align, fixed/hug/fill), which maps one-to-one onto React Native, SwiftUI stacks and Compose rows. The tree arrives as a JSON file (they are big); `stats`, `tokens`, `components` and `assets` come back inline so you can decide what to open. Pictures are only POINTED at here \u2014 call assets.export for the files. `type` is the table of distinct text styles with the token behind each value: the tree carries what the text SAYS, this says how it is set, and a mobile build needs both. `screen` is the phone-shaped half \u2014 what sits in the system bands top and bottom, what the designer pinned while the rest scrolls, how many children are placed by coordinates rather than by a stack. Figma has no safe-area concept, so those bands are reported as the layers that are actually there, never as an inset. The tree carries NO COLOUR unless you ask: `appearance: true` puts fills, strokes, radii, effects, opacity and rotation on every node, each value as `{ token, value }` so you build from the token and fall back to the literal. It is off by default because the web emitter reads paint off the live node instead, and carrying it doubles the tree \u2014 but a build that runs after this window has closed cannot read the node, so a SwiftUI or Compose target wants it on. `platform` adds `units`: what one Figma pixel is in that platform\'s unit, the reference density DERIVED from the frame width (a 750px artboard is 2\xD7 an iPhone, and every length in the tree is twice what you should emit), and the unit text is sized in \u2014 `sp` on Android, which is not the same as `dp` and is the difference between a screen that respects the system font size and one that ignores it. `painted` reports how many nodes got an appearance and how many this pass could not reach, so a node without one is never ambiguous. Motion is not in the tree: motion.context and transition.context answer that, and flow.map has the navigation graph. Ask for less: `detail: "summary"` answers inline with an outline (ids, names, types, sizes, text) to pick a node from, then call again with that node as `nodeId`; `depth` cuts the tree (a cut node says how much is under it in `more`), `fields` keeps only the node fields named; `format: "flat"` pages the tree as a preorder list by `offset`/`nextOffset` under `maxBytes`. The tree is compact \u2014 no empty slots, no default layout values, tokens without their literal \u2014 unless `verbose: true`.',
       mutates: false,
       params: {
         nodeId: { type: "string", required: true, description: "Frame, component or any layer to describe." },
@@ -32864,6 +33099,40 @@ ${scripts}`, "");
           default: false,
           description: "Also carry how each layer is PAINTED \u2014 fills, strokes, radii, effects, opacity, rotation \u2014 with the token behind each value. Off by default: a web target reads this from CSS, and it roughly doubles the tree."
         },
+        detail: {
+          type: "string",
+          enum: ["tree", "summary"],
+          default: "tree",
+          description: "summary: an inline outline \u2014 ids, names, types, sizes and text, `depth` levels deep (default 3) \u2014 to choose a node to drill into with nodeId. tree: the full tree."
+        },
+        depth: {
+          type: "number",
+          min: 0,
+          max: 64,
+          description: "Cut the tree this many levels below nodeId (0 = the node alone). A cut node carries `more: { children, nodes }`."
+        },
+        fields: {
+          type: "string[]",
+          description: 'Keep only these node fields (id, name and type always stay) \u2014 e.g. ["layout", "sizing", "characters"].'
+        },
+        format: {
+          type: "string",
+          enum: ["tree", "flat"],
+          default: "tree",
+          description: "flat: the tree as a preorder list with parent ids, inline, paged by offset/nextOffset under maxBytes."
+        },
+        offset: { type: "number", default: 0, min: 0, description: "flat only: start at this node \u2014 the nextOffset of the previous page." },
+        maxBytes: {
+          type: "number",
+          default: 4e4,
+          min: 0,
+          description: "Budget for an INLINE answer (summary, inline, flat). An inline tree over it is cut to the deepest depth that fits and marked truncated; a flat page stops and hands back nextOffset. 0 = none. The file is not budgeted."
+        },
+        verbose: {
+          type: "boolean",
+          default: false,
+          description: "The uncompacted tree: empty slots, default layout values and the literal beside each token kept."
+        },
         platform: {
           type: "string",
           enum: ["web", "ios", "android"],
@@ -32891,7 +33160,39 @@ ${scripts}`, "");
         const platform = isPlatform(params.platform) ? params.platform : null;
         const assets = params.assets === false ? [] : await collectContextAssets(irNodes, sceneNodesById);
         const slug3 = slugify2(root2.name);
-        const tree = JSON.stringify(ir, null, 2);
+        const shaped = params.verbose === true ? ir : compactJson(ir);
+        const depth = typeof params.depth === "number" ? Math.floor(params.depth) : void 0;
+        const fields2 = Array.isArray(params.fields) ? params.fields : void 0;
+        const maxBytes = Math.max(0, Math.floor(params.maxBytes || 0));
+        const summary = params.detail === "summary";
+        const flat = params.format === "flat" || typeof params.offset === "number" && params.offset > 0;
+        const fileTree = shapeTree(shaped, { depth, fields: fields2 });
+        const tree = JSON.stringify(fileTree, null, 2);
+        let inlineAnswer = null;
+        if (summary) {
+          const outline = outlineTree(shaped, depth != null ? depth : 3);
+          inlineAnswer = { outline, next: 'call design.ir again with nodeId set to a node from this outline (or detail: "tree")' };
+          if (maxBytes > 0 && jsonBytes(outline) > maxBytes) {
+            const fitted = fitTreeDepth(outlineTree(shaped, maxDepth(shaped)), maxBytes, { depth: depth != null ? depth : 3 });
+            inlineAnswer = { outline: fitted.tree, truncated: { depth: fitted.depth, reason: "maxBytes" }, next: inlineAnswer.next };
+          }
+        } else if (flat) {
+          const list2 = flattenTree(shapeTree(shaped, { depth, fields: fields2 }));
+          const page = pageByBudget(list2, { offset: params.offset || 0, maxBytes });
+          inlineAnswer = __spreadValues({
+            nodes: page.items,
+            offset: page.offset,
+            total: page.total
+          }, page.nextOffset !== void 0 ? { truncated: true, nextOffset: page.nextOffset, next: `call again with offset: ${page.nextOffset} (same params)` } : {});
+        } else if (params.inline === true) {
+          const fitted = fitTreeDepth(shaped, maxBytes, { depth, fields: fields2 });
+          inlineAnswer = __spreadValues({
+            ir: fitted.tree
+          }, fitted.cut ? {
+            truncated: { depth: fitted.depth, reason: "maxBytes", maxBytes },
+            next: 'nodes carrying `more` were cut: call design.ir with one of them as nodeId, or format: "flat" to page the whole tree'
+          } : {});
+        }
         const componentUses = params.components === false ? [] : collectComponentUses(ir);
         if (componentUses.length > 0) await annotateComponentUses(componentUses);
         const preview2 = params.screenshot === true ? await screenshot(root2, 2) : null;
@@ -32902,7 +33203,7 @@ ${scripts}`, "");
           tokens: tokens.usage
         }, params.components === false ? {} : { components: componentUses }), params.assets === false ? {} : { assets }), params.type === false ? {} : { type: await typographyOf(sceneNodesById.values(), tokens.names) }), params.screen === false ? {} : { screen: screenSummary(ir, { width: root2.width, height: root2.height }) }), platform ? { units: unitProfile(platform, root2.width) } : {}), painted ? { painted } : {}), {
           bytes: tree.length
-        }), params.inline === true ? { ir } : { ir: textFile(`${slug3}.ir.json`, "application/json", tree) }), preview2 ? __spreadValues({
+        }), inlineAnswer != null ? inlineAnswer : { ir: textFile(`${slug3}.ir.json`, "application/json", tree) }), preview2 ? __spreadValues({
           preview: binaryFile(`${slug3}.png`, "image/png", preview2.bytes),
           previewScale: preview2.scale
         }, preview2.downscaled ? { requestedPreviewScale: 2, previewDownscaled: true } : {}) : {});
@@ -37294,7 +37595,7 @@ ${scripts}`, "");
             colours.push(`var:${(_h = named == null ? void 0 : named.name) != null ? _h : bound2}`);
             continue;
           }
-          colours.push(hexOf2(stop.color));
+          colours.push(hexOf3(stop.color));
         }
         parts.push(`${entry.type.replace("GRADIENT_", "gradient:").toLowerCase()} ${colours.join(" \u2192 ")}`);
         continue;
@@ -37309,7 +37610,7 @@ ${scripts}`, "");
     }
     return parts.join(" + ");
   }
-  function hexOf2(color) {
+  function hexOf3(color) {
     const hex5 = `#${[color.r, color.g, color.b].map((channel2) => Math.round(channel2 * 255).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
     return color.a !== void 0 && color.a < 1 ? `${hex5} @${round18(color.a)}` : hex5;
   }
@@ -46719,7 +47020,7 @@ ${scripts}`, "");
     {
       name: "variables.get",
       summary: "Variable collections, modes and values \u2014 the same snapshot the token export reads.",
-      agent: "resolve: true follows alias chains per mode \u2014 a semantic token differs between Light and Dark; never collapse the modes. `library: true` imports every variable of every enabled library one at a time - minutes on a big file. Name a `collection` and only that one is imported; otherwise page it with `budgetMs` and the `nextOffset` it hands back. Either way the call comes back inside its budget instead of dying at the bridge ceiling with nothing.",
+      agent: 'Compact by default: variables nested under their collection, values keyed by mode NAME, colours as hex, aliases as `{ ref: "<variable name>" }` rather than resolved \u2014 `format: "full"` gives the raw Figma shape. Ask for less: `collection`, `modes` (["Dark"]) and `name` ("color/") filter before anything is read out, and a long answer stops at `maxBytes` with `nextCursor` \u2014 call again with `cursor` for the rest. resolve: true follows alias chains per mode \u2014 a semantic token differs between Light and Dark; never collapse the modes. `library: true` imports every variable of every enabled library one at a time - minutes on a big file. Name a `collection` and only that one is imported; otherwise page it with `budgetMs` and the `nextOffset` it hands back. Either way the call comes back inside its budget instead of dying at the bridge ceiling with nothing.',
       mutates: false,
       params: {
         library: {
@@ -46730,6 +47031,32 @@ ${scripts}`, "");
         collection: {
           type: "string",
           description: "Only this collection, by name or id. With `library: true` the filter runs BEFORE the import sweep, so asking for one palette costs one palette rather than every library."
+        },
+        modes: {
+          type: "string[]",
+          description: 'Only these modes, by name or id (e.g. ["Dark"]). Collections without any of them keep all their modes.'
+        },
+        name: {
+          type: "string",
+          description: 'Only variables whose name contains this, case-insensitive (e.g. "color/brand").'
+        },
+        format: {
+          type: "string",
+          enum: ["compact", "full"],
+          default: "compact",
+          description: "compact: grouped by collection, mode names, hex, aliases by name. full: the raw entries (ids, keys, valuesByMode)."
+        },
+        cursor: {
+          type: "number",
+          default: 0,
+          min: 0,
+          description: "Start at this variable of the filtered list \u2014 the `nextCursor` of the previous answer."
+        },
+        maxBytes: {
+          type: "number",
+          default: 4e4,
+          min: 0,
+          description: "Stop adding variables once the answer would pass this many bytes (0 = no budget) and hand back `nextCursor`."
         },
         budgetMs: {
           type: "number",
@@ -46744,7 +47071,7 @@ ${scripts}`, "");
           min: 0,
           description: "Library sweeps only: resume where a previous call stopped, from its `nextOffset`."
         },
-        limit: { type: "number", default: 2e3, min: 1, max: 2e4, description: "Cap on variables returned." },
+        limit: { type: "number", default: 2e3, min: 1, max: 2e4, description: "Cap on variables returned per page." },
         publishStatus: {
           type: "boolean",
           default: false,
@@ -46771,38 +47098,102 @@ ${scripts}`, "");
             `no collection "${params.collection}" \u2014 this file has: ${snapshot.collections.map((c) => c.name).join(", ")}`
           );
         }
+        const modeFilter = Array.isArray(params.modes) ? params.modes.filter((m) => typeof m === "string" && m) : [];
+        if (modeFilter.length > 0 && !collections.some((c) => pickModes(c, modeFilter).length > 0)) {
+          throw new Error(
+            `no mode ${modeFilter.map((m) => `"${m}"`).join(", ")} \u2014 these collections have: ` + collections.map((c) => `${c.name} (${c.modes.map((m) => m.name).join(", ")})`).join("; ")
+          );
+        }
+        const modesOf2 = new Map(
+          collections.map((entry) => {
+            const picked = pickModes(entry, modeFilter);
+            return [entry.id, picked.length > 0 ? picked : [...entry.modes]];
+          })
+        );
         const keep = new Set(collections.map((entry) => entry.id));
-        const variables = snapshot.variables.filter((entry) => keep.has(entry.collectionId));
+        const needle = typeof params.name === "string" && params.name ? params.name.toLowerCase() : null;
+        const variables = snapshot.variables.filter(
+          (entry) => keep.has(entry.collectionId) && (!needle || entry.name.toLowerCase().includes(needle))
+        );
+        const compact = params.format !== "full";
         const limit = params.limit;
-        const page = variables.slice(0, limit);
+        const cursor = Math.min(variables.length, Math.max(0, Math.floor(params.cursor || 0)));
+        const maxBytes = Math.max(0, Math.floor(params.maxBytes || 0));
         const wantStatus = params.publishStatus === true;
         const wantResolved = params.resolve === true;
         const progress2 = __spreadValues(__spreadValues({}, "nextOffset" in snapshot && snapshot.nextOffset !== void 0 ? { nextOffset: snapshot.nextOffset } : {}), "stoppedOn" in snapshot && snapshot.stoppedOn !== void 0 ? { stoppedOn: snapshot.stoppedOn } : {});
-        if (!wantStatus && !wantResolved) {
-          return __spreadProps(__spreadValues({ collections, total: variables.length, truncated: variables.length > limit }, progress2), { variables: page });
-        }
-        const modesOf2 = new Map(collections.map((entry) => [entry.id, entry.modes]));
-        const enriched = [];
-        for (const entry of page) {
-          const variable = await figma.variables.getVariableByIdAsync(entry.id);
-          const extra = {};
-          if (wantStatus) {
-            extra.publishStatus = variable ? await publishStatusOf(variable) : "unknown (variable not found)";
+        const names = new Map(snapshot.variables.map((entry) => [entry.id, entry.name]));
+        const nameOf = (id) => names.get(id);
+        const learnAliasNames = async (values) => {
+          for (const value2 of Object.values(values)) {
+            const id = isAlias4(value2) ? value2.id : null;
+            if (!id || names.has(id)) continue;
+            try {
+              const target = await figma.variables.getVariableByIdAsync(id);
+              names.set(id, target ? target.name : id);
+            } catch (e) {
+              names.set(id, id);
+            }
           }
-          if (wantResolved && variable) {
-            const resolved = {};
-            for (const mode of (_a = modesOf2.get(entry.collectionId)) != null ? _a : []) {
-              try {
-                resolved[mode.modeId] = await resolveVariableValue(variable, mode.modeId);
-              } catch (err) {
-                resolved[mode.modeId] = { error: String((err == null ? void 0 : err.message) || err) };
+        };
+        const page = [];
+        let used = 512;
+        let next = cursor;
+        for (let i = cursor; i < variables.length && page.length < limit; i++) {
+          const entry = variables[i];
+          const modes = (_a = modesOf2.get(entry.collectionId)) != null ? _a : [];
+          const extra = {};
+          let resolved;
+          if (wantStatus || wantResolved) {
+            const variable = await figma.variables.getVariableByIdAsync(entry.id);
+            if (wantStatus) extra.publishStatus = variable ? await publishStatusOf(variable) : "unknown (variable not found)";
+            if (wantResolved && variable) {
+              resolved = {};
+              for (const mode of modes) {
+                try {
+                  resolved[mode.modeId] = await resolveVariableValue(variable, mode.modeId);
+                } catch (err) {
+                  resolved[mode.modeId] = { error: String((err == null ? void 0 : err.message) || err) };
+                }
               }
             }
-            extra.resolved = resolved;
           }
-          enriched.push(__spreadValues(__spreadValues({}, entry), extra));
+          let item;
+          if (compact) {
+            await learnAliasNames(entry.valuesByMode);
+            item = __spreadValues(__spreadValues({}, compactVariable(entry, modes, nameOf, resolved)), extra);
+          } else {
+            const valuesByMode = Object.fromEntries(
+              Object.entries(entry.valuesByMode).filter(([modeId]) => modes.some((mode) => mode.modeId === modeId))
+            );
+            item = __spreadValues(__spreadValues(__spreadProps(__spreadValues({}, entry), { valuesByMode }), extra), resolved ? { resolved } : {});
+          }
+          const cost = jsonBytes(item) + 1;
+          if (maxBytes > 0 && page.length > 0 && used + cost > maxBytes) break;
+          used += cost;
+          page.push({ entry, item });
+          next = i + 1;
         }
-        return __spreadProps(__spreadValues({ collections, total: variables.length, truncated: variables.length > limit }, progress2), { variables: enriched });
+        const more = next < variables.length;
+        const paging = __spreadValues(__spreadValues({
+          total: variables.length,
+          returned: page.length,
+          truncated: more
+        }, cursor > 0 ? { cursor } : {}), more ? { nextCursor: next, next: `call again with cursor: ${next} (same filters) for the rest` } : {});
+        if (!compact) {
+          return __spreadProps(__spreadValues(__spreadValues({ collections }, paging), progress2), { variables: page.map((row) => row.item) });
+        }
+        return __spreadProps(__spreadValues(__spreadValues({}, paging), progress2), {
+          collections: groupByCollection(
+            collections,
+            page.map((row) => row.entry),
+            (collection) => {
+              var _a2;
+              return (_a2 = modesOf2.get(collection.id)) != null ? _a2 : [];
+            },
+            (variable) => page.find((row) => row.entry === variable).item
+          )
+        });
       }
     },
     {
@@ -48398,7 +48789,7 @@ ${pad2}</${tag}>`;
     };
     const claimAll = (node, key) => {
       belongs(node.id, key);
-      for (const child of childrenOf2(node)) claimAll(child, key);
+      for (const child of childrenOf3(node)) claimAll(child, key);
     };
     claimAll(union, first.key);
     maps.set(first.key, /* @__PURE__ */ new Map());
@@ -48407,9 +48798,9 @@ ${pad2}</${tag}>`;
       const merge = (into, from) => {
         map.set(from.id, into.id);
         belongs(into.id, variant2.key);
-        const existing = childrenOf2(into);
+        const existing = childrenOf3(into);
         const taken = /* @__PURE__ */ new Set();
-        for (const incoming of childrenOf2(from)) {
+        for (const incoming of childrenOf3(from)) {
           let at = existing.findIndex((one, index2) => !taken.has(index2) && one.name === incoming.name && one.type === incoming.type);
           if (at === -1) {
             const added = clone(incoming);
@@ -48422,14 +48813,14 @@ ${pad2}</${tag}>`;
         }
       };
       const claimNothing = (node) => {
-        for (const child of childrenOf2(node)) claimNothing(child);
+        for (const child of childrenOf3(node)) claimNothing(child);
       };
       merge(union, variant2.node);
       maps.set(variant2.key, map);
     }
     return { union, membership, maps, unmatched };
   }
-  var childrenOf2 = (node) => {
+  var childrenOf3 = (node) => {
     var _a;
     return (_a = node.children) != null ? _a : node.children = [];
   };
@@ -51292,6 +51683,20 @@ figma make deploy --build-dir dist
     }
     return { read: false, write: false };
   }
+  async function agentFileContents() {
+    const out = {};
+    const count2 = async (key, read) => {
+      try {
+        out[key] = (await read()).length;
+      } catch (e) {
+      }
+    };
+    await count2("variables", () => figma.variables.getLocalVariablesAsync());
+    await count2("collections", () => figma.variables.getLocalVariableCollectionsAsync());
+    await count2("paintStyles", () => figma.getLocalPaintStylesAsync());
+    await count2("textStyles", () => figma.getLocalTextStylesAsync());
+    return out;
+  }
   async function rememberGates(gates2) {
     const id = fileIdentity(gates2.read || gates2.write);
     if (!id) return;
@@ -53403,7 +53808,11 @@ figma make deploy --build-dir dist
           commands: UI_COMMANDS,
           file: figma.root.name,
           pages: figma.root.children.map((page) => ({ id: page.id, name: page.name })),
-          fileKey: (_r = figma.fileKey) != null ? _r : null
+          fileKey: (_r = figma.fileKey) != null ? _r : null,
+          // What kind of file this is and, roughly, what it holds — the MCP front filters its
+          // compact tool list by the first and only reorders by the second.
+          editorType: figma.editorType,
+          contents: await agentFileContents()
         }));
         break;
       }

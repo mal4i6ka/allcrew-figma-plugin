@@ -264,6 +264,17 @@ function mintHandle(fileName) {
   for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`
 }
 
+/** The handshake's content counts, kept only as small non-negative integers: a soft hint for
+ * the MCP front's tool ordering, and nothing a plugin should be able to stuff the roster with. */
+function contentsOf(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const out = {}
+  for (const [key, value] of Object.entries(raw).slice(0, 16)) {
+    if (/^[A-Za-z]{1,32}$/.test(key) && Number.isInteger(value) && value >= 0) out[key] = value
+  }
+  return Object.keys(out).length ? out : null
+}
+
 function describe(plugin) {
   return {
     session: plugin.session,
@@ -272,6 +283,8 @@ function describe(plugin) {
     online: isOnline(plugin),
     stale: isStale(plugin),
     gates: plugin.gates,
+    editorType: plugin.editorType || null,
+    ...(plugin.contents ? { contents: plugin.contents } : {}),
     transport: plugin.ws && !plugin.ws.closed ? 'websocket' : 'poll',
     fileKey: plugin.fileKey || null,
     fileKeyVia: plugin.fileKeyVia || null,
@@ -3444,6 +3457,8 @@ const ROUTES = {
       known.ops = Array.isArray(body.ops) ? body.ops : []
       known.skill = typeof body.skill === 'string' ? body.skill : known.skill ?? null
       known.gates = { read: body.gates?.read === true, write: body.gates?.write === true }
+      known.editorType = typeof body.editorType === 'string' ? body.editorType : null
+      known.contents = contentsOf(body.contents)
       known.expects = typeof body.bridgeFingerprint === 'string' ? body.bridgeFingerprint : null
       known.lastSeen = Date.now()
       console.log(
@@ -3470,6 +3485,8 @@ const ROUTES = {
       ops: Array.isArray(body.ops) ? body.ops : [],
       skill: typeof body.skill === 'string' ? body.skill : null,
       gates: { read: body.gates?.read === true, write: body.gates?.write === true },
+      editorType: typeof body.editorType === 'string' ? body.editorType : null,
+      contents: contentsOf(body.contents),
       expects: typeof body.bridgeFingerprint === 'string' ? body.bridgeFingerprint : null,
       lastSeen: Date.now(),
       poller: null,

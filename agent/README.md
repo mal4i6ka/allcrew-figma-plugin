@@ -168,17 +168,65 @@ No secret to configure — it resolves `~/.allcrew-channel/agent-secret` the sam
 same environment variables apply (`ALLCREW_CHANNEL_AGENT_URL`, `ALLCREW_CHANNEL_AGENT_SECRET`,
 `ALLCREW_CHANNEL_AGENT_FILE`).
 
-**The tool surface.** Two tools are always present, so a client that lists tools before the
-plugin is open still has a usable surface:
+**The tool surface: compact by default.** One typed tool per op is ~270 KB of `tools/list` on
+1.16.1 — about 77k tokens in every session's context before the agent has asked anything, and
+most sessions call five ops. So by default the server lists five tools:
 
 - `allcrew_channel_status` — which files are connected and what each allows.
-- `allcrew_channel_call` — run any op by name; the universal doorway, including `plugin.call`.
+- `allcrew_channel_call` — run any op by name. Its description **is the catalogue**: one line per
+  op group (`variables: get, usage, match, set*, …`, `*` marking a write), ~2k tokens in all.
+- `allcrew_channel_batch` — several ops in one round trip.
+- `allcrew_channel_describe` — full JSON schemas and usage notes on demand: `{ ops: ["design.ir"] }`,
+  `{ groups: ["variables"] }` or a search, `{ query: "export png" }`. It covers every op the files
+  publish, including the ones the catalogue left out (each says why: `offeredHere: false`).
+  `enable: true` also lists the picked ops as typed tools, with one `list_changed`.
+- `allcrew_channel_more` — the rest of an answer the size budget cut (below).
 
-On top of those, **every op the connected files publish becomes its own typed tool**
-(`document_info`, `node_get`, `variables_set`, …) with a JSON Schema built from the op's own
-params, plus an optional `target` for choosing between several open files. The server watches
-the roster and emits `notifications/tools/list_changed` when a file is opened, closed or
-re-gated, so the tool list follows the panel.
+The catalogue is filtered by the file it is talking to, from what the plugin's handshake says:
+
+- **Editor type is a hard filter.** Design, Dev Mode, FigJam, Slides and Buzz each list only the
+  ops valid there (`editors` on the manifest, from `src/agent/op-editors.ts` — only where the
+  Plugin API itself refuses the op elsewhere). Dev Mode is read-only, so it lists no writes.
+- **Allow changes off** leaves the writes out and says so in one line: "writes are off — turn on
+  Allow changes". `plugin.call` stays: it runs the panel's reads too.
+- **File contents are only a hint.** A file with no local variables (or no styles) gets those ops
+  folded into one "Later — …" line at the end of the catalogue, never removed: the agent may be
+  about to create exactly that.
+
+The list is built once per roster and rebuilt only when a file, its editor type or a gate
+changes (that is when `notifications/tools/list_changed` goes out). It never reorders by the
+selection, the last call or a content count drifting — every list change resets the client's
+prompt cache, which costs more than any reordering saves. Anything filtered out stays reachable
+through `allcrew_channel_describe` and runs through `allcrew_channel_call`, so an agent never
+concludes a capability is missing.
+
+Measured on the live "-agentic-dev" roster (138 ops, bridge ops included), tokens estimated as
+bytes ÷ 3.5:
+
+| tools/list | Figma Design | Dev Mode | FigJam | Slides | Buzz |
+|---|---|---|---|---|---|
+| full (`--tools=full`) | ~77k tokens | ~77k | ~77k | ~77k | ~77k |
+| compact, Allow changes on | ~2.0k | ~1.9k | ~2.0k | ~2.0k | ~2.0k |
+| compact, Allow changes off | ~1.9k | ~1.9k | ~1.9k | ~1.9k | ~1.9k |
+
+**Back to one typed tool per op.** For a client that wants every op typed up front, start the
+server with `--tools=full` (or `ALLCREW_MCP_TOOLS=full`) — the pre-1.17 surface, unfiltered.
+Clients that cannot defer tools (Codex, Cursor) work in compact mode as they are: everything
+goes through `allcrew_channel_call` after a describe. To have a few groups typed from the start
+without the full set, `ALLCREW_MCP_GROUPS=design,variables`.
+
+```json
+{ "mcpServers": { "allcrew-channel": { "command": "node", "args": ["~/Downloads/mcp.mjs", "--tools=full"] } } }
+```
+
+**A budget on every answer.** Each tool takes `maxBytes` (default 48000, `ALLCREW_MCP_MAX_BYTES`
+to change it, 0 for none). An answer over it is cut *structurally* — the biggest array keeps a
+prefix of its items, the biggest string a prefix of its text, shared between them — and comes
+back with a `truncated` block: the `cursor`, and per cut its `path` plus `nextOffset` (items) or
+`nextByteOffset` (text), the same continuation NODE_EXPORT uses for parted renders. Read the rest
+with `allcrew_channel_more { cursor, path, offset }`; each page carries its own next offset until
+`last: true`. Narrower params on the op itself are usually cheaper than paging — see
+[Heavy reads](#heavy-reads-ask-for-less).
 
 Everything else carries over unchanged: the read/write gates still decide (a mutating op is
 marked `[writes to the document]` in its tool description), the 409 ambiguity refusal comes back
@@ -196,7 +244,8 @@ per-request `_meta` that revision requires (`io.modelcontextprotocol/protocolVer
   (`node.remove`, `variables.remove`, `style.remove`, `instance.detach`, `collections.update`,
   `pages.update`, `modules.remove`, `comments.remove`, `codeconnect.publish`,
   `codeconnect.unpublish`), `openWorldHint` for one that reaches Figma's servers;
-- results come as `structuredContent` as well as the JSON text older clients read;
+- results come as `structuredContent` as well as the JSON text older clients read (compact JSON,
+  no indentation);
 - `notifications/cancelled` aborts the in-flight bridge request. A write the plugin already
   accepted may still complete — cancelling is not a rollback. No progress is invented: none is
   sent until the bridge reports real progress.
@@ -878,6 +927,60 @@ The rule is the module contract's: **nothing is named that the build does not ha
 step names a registered op and every example param is one that op declares — a test enforces
 both, so a renamed op breaks CI rather than sending an agent at a command that no longer
 exists.
+
+### Heavy reads: ask for less
+
+Two reads are where a session's tokens go: `design.ir` on a large frame and `variables.get` on a
+file with themes. Both answer **compact by default** — no empty slots, no default values, no
+second copy of anything — and both take the params that make an answer the size of the question.
+
+`design.ir`:
+
+| param | what it does |
+|---|---|
+| `detail: "summary"` | inline **outline** — ids, names, types, sizes, text — `depth` levels deep (default 3). Pick a node, call again with it as `nodeId`. |
+| `nodeId` | the node to describe — the drill-down: a child from the outline instead of the whole page |
+| `depth` | cut the tree this many levels down; a cut node carries `more: { children, nodes }` |
+| `fields` | keep only these node fields (`id`, `name`, `type` always stay), e.g. `["layout", "sizing"]` |
+| `format: "flat"` + `offset` | the tree as a preorder list with `parent` ids, inline, paged: `nextOffset` until the last page |
+| `maxBytes` (40000) | budget for inline answers: an inline tree over it is cut to the deepest depth that fits and marked `truncated` |
+| `verbose: true` | the uncompacted tree |
+
+Compact means: `gridPlacement: null`, `warnings: []`, `componentPropertyReferences: {}` and
+`component: null` are left out, layout fields at their default (`gap: 0`, `wrap: false`,
+`flex-start`, zero padding) are left out, and with `appearance: true` a bound value is
+`{ token }` alone — the variable is the answer, its value is one `variables.get` away.
+
+`variables.get`:
+
+| param | what it does |
+|---|---|
+| `collection` | one collection, by name or id |
+| `modes` | only these modes, e.g. `["Dark"]` — a collection without any of them keeps its own |
+| `name` | only variables whose name contains this, case-insensitive (`"color/brand"`) |
+| `cursor` + `maxBytes` (40000) | pages: an answer that would pass `maxBytes` stops and hands back `nextCursor` |
+| `format: "full"` | the raw Figma shape (ids, keys, `valuesByMode` by mode id, `collectionId` per row) |
+
+Compact means: variables nested under their collection (named once), values keyed by mode
+*name*, colours as `#RRGGBB[AA]`, aliases as `{ ref: "<variable name>" }` rather than resolved
+(`resolve: true` adds `resolved`, and only where an alias was followed), `scopes` only when
+narrower than `ALL_SCOPES`, no `key`, and a one-mode collection's value as `value`.
+
+Measured on the "-agentic-dev" file: a typical "read a frame, then its tokens and code" task on
+"Drawer / live logs" (45 layers). Tokens are estimated as bytes ÷ 3.5.
+
+| step | before (1.16.1, full tools) | after |
+|---|---|---|
+| tools/list | ~77.3k | ~2.0k |
+| `allcrew_channel_describe` for the 3 ops used | — | ~3.1k |
+| `design.ir` `detail: "summary"` | — | ~1.4k |
+| `design.ir` tree, inline | ~20.0k | ~5.0k |
+| `variables.get`, all 338 variables | ~54.5k | ~12.2k |
+| `design.context` answer + its HTML/CSS files | ~4.9k | ~4.6k |
+| **total** | **~156.7k** | **~28.4k** |
+
+Asking for only the frame's 20 tokens (`name` filter) instead of all 338 brings `variables.get`
+to ~0.9k. With `appearance: true` the inline tree goes from ~26.2k to ~6.6k.
 
 ### A screen without a framework: `design.ir` and `assets.export`
 

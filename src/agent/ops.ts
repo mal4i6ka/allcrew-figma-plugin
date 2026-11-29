@@ -17,7 +17,7 @@
 import { lintNodeAsync, type LintFinding } from '../targets/django/lint/index.ts'
 import { walkSceneNodes } from '../utils/tree.ts'
 import { readAllVariables, readLocalVariables, resolveVariableValue } from '../variables.ts'
-import { describeColor, type Rgba } from './values.ts'
+import { describeColor, isAlias, type Rgba } from './values.ts'
 import { formatHex, parseHex, type Rgb } from '../tokens/color.ts'
 import type { OpDef } from './protocol.ts'
 import { styledRuns } from '../canvas/text-runs.ts'
@@ -63,6 +63,7 @@ import { regionFills, summarizeRegions, type RegionSummary } from '../utils/vect
 import { pageOf, resolvePage } from './scope.ts'
 import { openSweep, resolveSweepRoots, SWEEP_PARAMS } from './sweep.ts'
 import { checkpoint, stopReason } from '../utils/budget.ts'
+import { compactVariable, groupByCollection, jsonBytes, pickModes } from './shape.ts'
 
 /* ------------------------------------------------------------- serializers */
 
@@ -1459,6 +1460,10 @@ export const READ_OPS: readonly OpDef[] = [
     name: 'variables.get',
     summary: 'Variable collections, modes and values — the same snapshot the token export reads.',
     agent:
+      'Compact by default: variables nested under their collection, values keyed by mode NAME, colours as hex, aliases as ' +
+      '`{ ref: "<variable name>" }` rather than resolved — `format: "full"` gives the raw Figma shape. Ask for less: ' +
+      '`collection`, `modes` (["Dark"]) and `name` ("color/") filter before anything is read out, and a long answer ' +
+      'stops at `maxBytes` with `nextCursor` — call again with `cursor` for the rest. ' +
       'resolve: true follows alias chains per mode — a semantic token differs between Light and Dark; never collapse the modes. ' +
       '`library: true` imports every variable of every enabled library one at a time - minutes on a big file. Name a ' +
       '`collection` and only that one is imported; otherwise page it with `budgetMs` and the `nextOffset` it hands back. ' +
@@ -1479,6 +1484,32 @@ export const READ_OPS: readonly OpDef[] = [
           'Only this collection, by name or id. With `library: true` the filter runs BEFORE the ' +
           'import sweep, so asking for one palette costs one palette rather than every library.',
       },
+      modes: {
+        type: 'string[]',
+        description: 'Only these modes, by name or id (e.g. ["Dark"]). Collections without any of them keep all their modes.',
+      },
+      name: {
+        type: 'string',
+        description: 'Only variables whose name contains this, case-insensitive (e.g. "color/brand").',
+      },
+      format: {
+        type: 'string',
+        enum: ['compact', 'full'],
+        default: 'compact',
+        description: 'compact: grouped by collection, mode names, hex, aliases by name. full: the raw entries (ids, keys, valuesByMode).',
+      },
+      cursor: {
+        type: 'number',
+        default: 0,
+        min: 0,
+        description: 'Start at this variable of the filtered list — the `nextCursor` of the previous answer.',
+      },
+      maxBytes: {
+        type: 'number',
+        default: 40_000,
+        min: 0,
+        description: 'Stop adding variables once the answer would pass this many bytes (0 = no budget) and hand back `nextCursor`.',
+      },
       budgetMs: {
         type: 'number',
         default: 60_000,
@@ -1495,7 +1526,7 @@ export const READ_OPS: readonly OpDef[] = [
         min: 0,
         description: 'Library sweeps only: resume where a previous call stopped, from its `nextOffset`.',
       },
-      limit: { type: 'number', default: 2000, min: 1, max: 20000, description: 'Cap on variables returned.' },
+      limit: { type: 'number', default: 2000, min: 1, max: 20000, description: 'Cap on variables returned per page.' },
       publishStatus: {
         type: 'boolean',
         default: false,
@@ -1535,10 +1566,30 @@ export const READ_OPS: readonly OpDef[] = [
           `no collection "${params.collection}" — this file has: ${snapshot.collections.map((c) => c.name).join(', ')}`
         )
       }
+      const modeFilter = Array.isArray(params.modes) ? (params.modes as string[]).filter((m) => typeof m === 'string' && m) : []
+      if (modeFilter.length > 0 && !collections.some((c) => pickModes(c, modeFilter).length > 0)) {
+        throw new Error(
+          `no mode ${modeFilter.map((m) => `"${m}"`).join(', ')} — these collections have: ` +
+            collections.map((c) => `${c.name} (${c.modes.map((m) => m.name).join(', ')})`).join('; ')
+        )
+      }
+      /* A collection without any of the asked modes keeps all of them: "Dark" filters a theme
+       * collection, and a one-mode primitive ramp beside it still has to say what its values are. */
+      const modesOf = new Map(
+        collections.map((entry) => {
+          const picked = pickModes(entry, modeFilter)
+          return [entry.id, picked.length > 0 ? picked : [...entry.modes]]
+        })
+      )
       const keep = new Set(collections.map((entry) => entry.id))
-      const variables = snapshot.variables.filter((entry) => keep.has(entry.collectionId))
+      const needle = typeof params.name === 'string' && params.name ? params.name.toLowerCase() : null
+      const variables = snapshot.variables.filter(
+        (entry) => keep.has(entry.collectionId) && (!needle || entry.name.toLowerCase().includes(needle))
+      )
+      const compact = params.format !== 'full'
       const limit = params.limit as number
-      const page = variables.slice(0, limit)
+      const cursor = Math.min(variables.length, Math.max(0, Math.floor((params.cursor as number) || 0)))
+      const maxBytes = Math.max(0, Math.floor((params.maxBytes as number) || 0))
       const wantStatus = params.publishStatus === true
       const wantResolved = params.resolve === true
       // What the sweep itself could not finish, alongside what the page cut off: two different
@@ -1547,35 +1598,88 @@ export const READ_OPS: readonly OpDef[] = [
         ...('nextOffset' in snapshot && snapshot.nextOffset !== undefined ? { nextOffset: snapshot.nextOffset } : {}),
         ...('stoppedOn' in snapshot && snapshot.stoppedOn !== undefined ? { stoppedOn: snapshot.stoppedOn } : {}),
       }
-      if (!wantStatus && !wantResolved) {
-        return { collections, total: variables.length, truncated: variables.length > limit, ...progress, variables: page }
-      }
-      const modesOf = new Map(collections.map((entry) => [entry.id, entry.modes]))
-      const enriched = []
-      for (const entry of page) {
-        const variable = await figma.variables.getVariableByIdAsync(entry.id)
-        const extra: Record<string, unknown> = {}
-        if (wantStatus) {
-          extra.publishStatus = variable ? await publishStatusOf(variable) : 'unknown (variable not found)'
+
+      /* Aliases by name: the local snapshot names most targets; one pointing into a library is
+       * looked up once and remembered for the page. */
+      const names = new Map(snapshot.variables.map((entry) => [entry.id, entry.name]))
+      const nameOf = (id: string) => names.get(id)
+      const learnAliasNames = async (values: Readonly<Record<string, unknown>>) => {
+        for (const value of Object.values(values)) {
+          const id = isAlias(value) ? value.id : null
+          if (!id || names.has(id)) continue
+          try {
+            const target = await figma.variables.getVariableByIdAsync(id)
+            names.set(id, target ? target.name : id)
+          } catch {
+            names.set(id, id)
+          }
         }
-        if (wantResolved && variable) {
-          /* Per mode, because that is the unit a value has: a semantic token is one alias with a
-           * different destination in Light and Dark, and collapsing that to one number would be
-           * the wrong answer in exactly the case the caller is asking about. A broken or
-           * circular chain is reported on the mode it belongs to rather than failing the batch. */
-          const resolved: Record<string, unknown> = {}
-          for (const mode of modesOf.get(entry.collectionId) ?? []) {
-            try {
-              resolved[mode.modeId] = await resolveVariableValue(variable, mode.modeId)
-            } catch (err) {
-              resolved[mode.modeId] = { error: String((err as Error)?.message || err) }
+      }
+
+      const page: Array<{ entry: (typeof variables)[number]; item: Record<string, unknown> }> = []
+      let used = 512
+      let next = cursor
+      for (let i = cursor; i < variables.length && page.length < limit; i++) {
+        const entry = variables[i]
+        const modes = modesOf.get(entry.collectionId) ?? []
+        const extra: Record<string, unknown> = {}
+        let resolved: Record<string, unknown> | undefined
+        if (wantStatus || wantResolved) {
+          const variable = await figma.variables.getVariableByIdAsync(entry.id)
+          if (wantStatus) extra.publishStatus = variable ? await publishStatusOf(variable) : 'unknown (variable not found)'
+          if (wantResolved && variable) {
+            /* Per mode, because that is the unit a value has: a semantic token is one alias with a
+             * different destination in Light and Dark, and collapsing that to one number would be
+             * the wrong answer in exactly the case the caller is asking about. A broken or
+             * circular chain is reported on the mode it belongs to rather than failing the batch. */
+            resolved = {}
+            for (const mode of modes) {
+              try {
+                resolved[mode.modeId] = await resolveVariableValue(variable, mode.modeId)
+              } catch (err) {
+                resolved[mode.modeId] = { error: String((err as Error)?.message || err) }
+              }
             }
           }
-          extra.resolved = resolved
         }
-        enriched.push({ ...entry, ...extra })
+        let item: Record<string, unknown>
+        if (compact) {
+          await learnAliasNames(entry.valuesByMode)
+          item = { ...compactVariable(entry, modes, nameOf, resolved), ...extra }
+        } else {
+          const valuesByMode = Object.fromEntries(
+            Object.entries(entry.valuesByMode).filter(([modeId]) => modes.some((mode) => mode.modeId === modeId))
+          )
+          item = { ...entry, valuesByMode, ...extra, ...(resolved ? { resolved } : {}) }
+        }
+        const cost = jsonBytes(item) + 1
+        // At least one per page, so a single oversized variable still moves the cursor.
+        if (maxBytes > 0 && page.length > 0 && used + cost > maxBytes) break
+        used += cost
+        page.push({ entry, item })
+        next = i + 1
       }
-      return { collections, total: variables.length, truncated: variables.length > limit, ...progress, variables: enriched }
+      const more = next < variables.length
+      const paging = {
+        total: variables.length,
+        returned: page.length,
+        truncated: more,
+        ...(cursor > 0 ? { cursor } : {}),
+        ...(more ? { nextCursor: next, next: `call again with cursor: ${next} (same filters) for the rest` } : {}),
+      }
+      if (!compact) {
+        return { collections, ...paging, ...progress, variables: page.map((row) => row.item) }
+      }
+      return {
+        ...paging,
+        ...progress,
+        collections: groupByCollection(
+          collections,
+          page.map((row) => row.entry),
+          (collection) => modesOf.get(collection.id) ?? [],
+          (variable) => page.find((row) => row.entry === variable)!.item
+        ),
+      }
     },
   },
 

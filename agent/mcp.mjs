@@ -34,6 +34,13 @@
  *   ALLCREW_CHANNEL_AGENT_SECRET       optional — else the file the bridge minted
  *   ALLCREW_CHANNEL_AGENT_SECRET_FILE  default ~/.allcrew-channel/agent-secret
  *   ALLCREW_CHANNEL_AGENT_FILE         optional default target (a handle, part of a name, or "*")
+ *   ALLCREW_MCP_TOOLS                  compact (default) | full — or pass --tools=full. Compact lists
+ *                                      a few tools plus a one-line-per-group catalogue; full lists one
+ *                                      typed tool per op (~77k tokens of schemas on 1.16.1).
+ *   ALLCREW_MCP_GROUPS                 compact mode: op groups (or op names) to list as typed tools
+ *                                      from the start, comma-separated — e.g. "design,variables".
+ *   ALLCREW_MCP_MAX_BYTES              per-answer budget, default 48000; 0 turns it off. Bigger
+ *                                      answers are cut structurally and paged by allcrew_channel_more.
  */
 
 import fs from 'node:fs'
@@ -41,11 +48,39 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { fidelityInstructions } from './design-policy.mjs'
+import { createStore, continuation, fitToBudget, jsonBytes } from './budget.mjs'
+import { buildCatalogue, catalogueText, groupOf, rosterSignature, selectOps } from './catalogue.mjs'
 
 const BASE = (process.env.ALLCREW_CHANNEL_AGENT_URL || 'http://127.0.0.1:8788').replace(/\/+$/, '')
 const SECRET_FILE =
   process.env.ALLCREW_CHANNEL_AGENT_SECRET_FILE || path.join(os.homedir(), '.allcrew-channel', 'agent-secret')
 const DEFAULT_TARGET = process.env.ALLCREW_CHANNEL_AGENT_FILE || ''
+
+/** `compact` unless asked otherwise. A client that cannot defer tools (Codex, Cursor) is exactly
+ * the one that pays most for 115 schemas, so compact is everyone's default and `full` is the
+ * switch back for a client that wants every op typed up front. */
+export function toolsMode(argv = process.argv, env = process.env) {
+  const flag = argv.find((arg) => arg.startsWith('--tools='))
+  const value = (flag ? flag.slice('--tools='.length) : argv.includes('--full-tools') ? 'full' : env.ALLCREW_MCP_TOOLS || '').toLowerCase()
+  return value === 'full' ? 'full' : 'compact'
+}
+let TOOLS_MODE = toolsMode()
+const DEFAULT_MAX_BYTES = (() => {
+  const raw = process.env.ALLCREW_MCP_MAX_BYTES
+  if (raw === undefined || raw === '') return 48_000
+  const value = Number(raw)
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : 48_000
+})()
+/** Op names and groups listed as typed tools in compact mode — seeded from the environment, grown
+ * by `allcrew_channel_describe { enable: true }`. */
+const enabled = new Set(
+  (process.env.ALLCREW_MCP_GROUPS || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
+)
+/** Full answers kept for `allcrew_channel_more`. */
+const answers = createStore()
 
 /** Initialization-based clients negotiate the newest legacy revision they understand. Modern
  * clients use 2026-07-28 metadata independently on every request. */
@@ -139,6 +174,15 @@ const FILE_KEY_PROP = {
     'Answers are marked source: "rest" and cover fewer ops — the bridge says which.',
 }
 
+/** The answer budget every tool takes. Over it, an answer is cut where it is biggest and the
+ * cut is reported with how to read the rest (allcrew_channel_more). */
+const MAX_BYTES_PROP = {
+  type: 'number',
+  description: 'Answer budget in bytes (default 48000, 0 = none). Bigger answers come back cut, marked truncated, with a cursor for the rest.',
+}
+/** Which params each op declares — so `maxBytes` is forwarded only to ops that budget themselves. */
+const opDeclares = new Map()
+
 /** ParamSpec (src/agent/protocol.ts) → JSON Schema. Faithful to what the bridge will actually
  * enforce, so a client that respects the schema never sends the bridge something it will reject. */
 function paramToSchema(spec) {
@@ -174,8 +218,10 @@ function opToTool(op) {
     properties[key] = paramToSchema(spec)
     if (spec.required) required.push(key)
   }
+  opDeclares.set(op.name, new Set(Object.keys(op.params || {})))
   properties.target = TARGET_PROP
   properties.fileKey = FILE_KEY_PROP
+  if (!properties.maxBytes) properties.maxBytes = MAX_BYTES_PROP
   const description = [op.mutates ? '[writes to the document] ' : '', op.summary || '', op.agent ? '\n\n' + op.agent : '']
     .join('')
     .trim()
@@ -229,6 +275,7 @@ const META_TOOLS = [
         params: { type: 'object', description: "The op's parameters, as an object.", additionalProperties: true },
         target: TARGET_PROP,
         fileKey: FILE_KEY_PROP,
+        maxBytes: MAX_BYTES_PROP,
       },
       required: ['op'],
     },
@@ -261,48 +308,137 @@ const META_TOOLS = [
         },
         target: TARGET_PROP,
         fileKey: FILE_KEY_PROP,
+        maxBytes: MAX_BYTES_PROP,
       },
       required: ['calls'],
     },
   },
 ]
 
-/** Build the whole tool list: the two meta tools, then one typed tool per op the connected
- * files publish. Ops are unioned by name across files — two files may run different builds, and
- * the `target` argument decides which one a call lands on, so a single tool per name is right. */
-async function listTools(signal) {
+/** The catalogue is rebuilt only when the roster signature moves — files, editor types, gates,
+ * op names. Content counts drift (a designer adds a variable) and must not reshuffle a list the
+ * client has cached: every tools/list change costs the client its prompt cache. */
+let catalogueCache = { signature: null, catalogue: buildCatalogue([]) }
+function catalogueFor(files, restOps) {
+  const signature = rosterSignature(files) + '#' + (restOps || []).map((op) => op.name).join(',')
+  if (catalogueCache.signature !== signature) catalogueCache = { signature, catalogue: buildCatalogue(files, restOps) }
+  return catalogueCache.catalogue
+}
+
+/** Fetch the roster and its catalogue. Nothing open: the bridge publishes what Figma's REST API
+ * can still answer — a client that listed zero tools would look broken, and an agent would never
+ * learn that half the reads work with no plugin at all, given a `fileKey`. */
+async function currentCatalogue(signal) {
   const result = await bridge('GET', '/ops', undefined, signal)
-  // Collect the ops first, then swap the name map in one synchronous step *after* the await —
-  // so a tools/call that runs concurrently with a re-list still sees the previous map rather
-  // than an empty one cleared at the top.
-  const ops = []
-  const claimed = new Set()
-  if (result.ok && result.body && Array.isArray(result.body.files)) {
-    for (const file of result.body.files) {
-      for (const op of file.ops || []) {
-        if (!op || typeof op.name !== 'string' || claimed.has(op.name)) continue
-        claimed.add(op.name)
-        ops.push(op)
-      }
-    }
-  }
-  // Nothing open: the bridge publishes what Figma's REST API can still answer. A client that
-  // listed zero tools would look broken, and an agent would never learn that half the reads
-  // are available with no plugin at all — it just has to name a `fileKey`.
-  if (ops.length === 0 && result.ok && Array.isArray(result.body?.ops)) {
-    for (const op of result.body.ops) {
-      if (!op || typeof op.name !== 'string' || claimed.has(op.name)) continue
-      claimed.add(op.name)
-      ops.push({
-        ...op,
-        summary: `${op.name} — answered from Figma's REST API (no plugin open); pass fileKey.`,
-        params: { fileKey: { type: 'string', description: 'Figma file key or URL — REST needs it named.' } },
-      })
-    }
-  }
+  const files = result.ok && Array.isArray(result.body?.files) ? result.body.files : []
+  const restOps =
+    files.length === 0 && result.ok && Array.isArray(result.body?.ops)
+      ? result.body.ops
+          .filter((op) => op && typeof op.name === 'string')
+          .map((op) => ({
+            ...op,
+            summary: `${op.name} — answered from Figma's REST API (no plugin open); pass fileKey.`,
+            params: { fileKey: { type: 'string', description: 'Figma file key or URL — REST needs it named.' } },
+          }))
+      : []
+  return catalogueFor(files, restOps)
+}
+
+/** Build the tool list. Full mode: the meta tools, then one typed tool per op the connected files
+ * publish (unioned by name — the `target` argument decides which file a call lands on). Compact
+ * mode: the meta tools, with the catalogue in `allcrew_channel_call`'s description, plus typed
+ * tools only for what was enabled. Either way every op stays resolvable by its tool name, so a
+ * client holding a tool from an older list still reaches it. */
+async function listTools(signal) {
+  const catalogue = await currentCatalogue(signal)
+  // Swap the name map in one synchronous step after the await, so a tools/call racing a re-list
+  // still sees the previous map rather than an empty one.
   toolToOp.clear()
-  const tools = ops.map(opToTool) // opToTool → toolName repopulates toolToOp
-  return [...META_TOOLS, ...tools]
+  const all = catalogue.ops.map(opToTool) // opToTool → toolName repopulates toolToOp
+  if (TOOLS_MODE === 'full') return [...META_TOOLS, ...DISCOVERY_TOOLS, ...all]
+  const wanted = all.filter((tool, i) => {
+    const op = catalogue.ops[i]
+    return enabled.has(op.name) || enabled.has(groupOf(op.name))
+  })
+  return [...compactMetaTools(catalogue), ...DISCOVERY_TOOLS, ...wanted]
+}
+
+/** The meta tools with the catalogue folded into the doorway's description. */
+function compactMetaTools(catalogue) {
+  return META_TOOLS.map((tool) =>
+    tool.name === 'allcrew_channel_call'
+      ? {
+          ...tool,
+          description:
+            'Run any AllCrew Figma Workspace op by name against a connected Figma file. Before the first call to an op, ' +
+            'read its params with allcrew_channel_describe { ops: ["<op>"] } — or search with { query }.\n\n' +
+            catalogueText(catalogue),
+        }
+      : tool
+  )
+}
+
+/** Present in both modes: how a compact session learns a schema, and how any session reads the
+ * rest of an answer the budget cut. */
+const DISCOVERY_TOOLS = [
+  {
+    name: 'allcrew_channel_describe',
+    title: 'Describe AllCrew Operations',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description:
+      'Full parameter schemas and usage notes for AllCrew ops — by name, by group, or by search words. Covers every op ' +
+      'the files publish, including ones the catalogue left out for this editor or with writes off (they say why). ' +
+      'enable: true also lists the picked ops as typed tools (the tool list changes once).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ops: { type: 'array', items: { type: 'string' }, description: 'Op names, e.g. ["design.ir", "variables.get"].' },
+        groups: { type: 'array', items: { type: 'string' }, description: 'Whole groups, e.g. ["variables"].' },
+        query: { type: 'string', description: 'Search words matched against names, summaries and notes — e.g. "export png".' },
+        enable: { type: 'boolean', description: 'Also add the picked ops to tools/list as typed tools.' },
+      },
+    },
+  },
+  {
+    name: 'allcrew_channel_more',
+    title: 'Read More Of An AllCrew Answer',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description:
+      'Read the part of an answer the size budget cut. A cut answer carries truncated.cursor and truncated.cuts — each cut ' +
+      'names a path and a nextOffset (array items) or nextByteOffset (text). Pass them back here; the page carries its own ' +
+      'next offset until last: true.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cursor: { type: 'string', description: 'truncated.cursor from the cut answer.' },
+        path: { type: 'string', description: 'The cut path, e.g. result.variables.' },
+        offset: { type: 'number', description: 'Array item to resume from (nextOffset).' },
+        byteOffset: { type: 'number', description: 'Character to resume a cut text from (nextByteOffset).' },
+        maxBytes: { type: 'number', description: 'Budget for this page; defaults to the server budget.' },
+      },
+      required: ['cursor', 'path'],
+    },
+  },
+]
+
+/** One op as `allcrew_channel_describe` returns it: the schema WITHOUT the target/fileKey pair
+ * every op shares (said once, at the top of the answer), so twelve ops cost twelve schemas. */
+function describeOp(op, catalogue) {
+  const tool = opToTool(op)
+  const { target, fileKey, ...properties } = tool.inputSchema.properties
+  if (properties.maxBytes === MAX_BYTES_PROP) delete properties.maxBytes
+  const hidden = catalogue.hidden.find((entry) => entry.name === op.name)
+  return {
+    name: op.name,
+    tool: tool.name,
+    summary: op.summary || '',
+    ...(op.mutates ? { writes: true } : {}),
+    ...(op.destructive ? { destructive: true } : {}),
+    ...(Array.isArray(op.editors) ? { editors: op.editors } : {}),
+    ...(hidden ? { offeredHere: false, why: hidden.reason } : {}),
+    ...(op.agent ? { notes: op.agent } : {}),
+    params: { ...tool.inputSchema, properties },
+  }
 }
 
 /* --------------------------------------------------------------- dispatch */
@@ -313,7 +449,8 @@ async function listTools(signal) {
  * reason and picks a target instead of seeing the call vanish. */
 function structuredResult(payload, isError = false) {
   return {
-    content: [{ type: 'text', text: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2) }],
+    // Compact JSON: indentation is a quarter of a big answer's bytes and no model needs it.
+    content: [{ type: 'text', text: typeof payload === 'string' ? payload : JSON.stringify(payload) }],
     structuredContent: payload,
     ...(isError ? { isError: true } : {}),
   }
@@ -357,8 +494,84 @@ function toResult(answer) {
   return structuredResult(payload)
 }
 
+/** The budget a call asked for, else the server's. 0 means no budget. */
+function budgetOf(value) {
+  const n = Number(value)
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_MAX_BYTES
+}
+
+/**
+ * Hold an answer to its budget. Over it, the full answer is kept for `allcrew_channel_more` and
+ * the client gets the cut one plus a `truncated` block saying exactly what was cut and how to read
+ * the rest — never a silent prefix that looks complete.
+ */
+export function applyBudget(result, maxBytes, store = answers) {
+  if (!maxBytes || result.isError || !result.structuredContent || typeof result.structuredContent !== 'object') return result
+  const payload = result.structuredContent
+  const totalBytes = jsonBytes(payload)
+  if (totalBytes <= maxBytes) return result
+  const fitted = fitToBudget(payload, maxBytes)
+  if (fitted.cuts.length === 0) return result
+  const cursor = store.put(payload)
+  return structuredResult({
+    ...fitted.value,
+    truncated: {
+      cursor,
+      totalBytes,
+      maxBytes,
+      cuts: fitted.cuts,
+      next: 'allcrew_channel_more { cursor, path, offset: nextOffset } (or byteOffset: nextByteOffset for text). ' +
+        'Narrower params on the op itself (nodeId, depth, fields, collection, modes) are usually cheaper than paging.',
+    },
+  })
+}
+
+let notifyListChanged = () => send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
+
 async function callTool(name, args, signal) {
   const params = args && typeof args === 'object' ? { ...args } : {}
+  const maxBytes = budgetOf(params.maxBytes)
+
+  if (name === 'allcrew_channel_describe') {
+    const catalogue = await currentCatalogue(signal)
+    const { picked, missing } = selectOps(catalogue, params)
+    if (picked.length === 0 && !params.query && !params.ops && !params.groups) {
+      return structuredResult({ catalogue: catalogueText(catalogue) })
+    }
+    let enabledNow = []
+    if (params.enable === true && TOOLS_MODE === 'compact') {
+      enabledNow = picked.map((op) => op.name).filter((op) => !enabled.has(op) && !enabled.has(groupOf(op)))
+      enabledNow.forEach((op) => enabled.add(op))
+      if (enabledNow.length) notifyListChanged()
+    }
+    const searched = typeof params.query === 'string' && params.query.trim() && !params.ops && !params.groups
+    return applyBudget(
+      structuredResult({
+        every: 'Every op also takes target (which open file), fileKey (REST, no plugin) and maxBytes (answer budget) — not repeated below.',
+        ops: searched && picked.length > 4
+          ? picked.map((op) => ({ name: op.name, summary: op.summary || '', ...(op.mutates ? { writes: true } : {}) }))
+          : picked.map((op) => describeOp(op, catalogue)),
+        ...(searched && picked.length > 4 ? { next: 'describe the one you want by name for its params' } : {}),
+        ...(missing.length ? { notFound: missing } : {}),
+        ...(enabledNow.length ? { enabled: enabledNow.map((op) => toolName(op)) } : {}),
+      }),
+      maxBytes
+    )
+  }
+
+  if (name === 'allcrew_channel_more') {
+    const full = typeof params.cursor === 'string' ? answers.get(params.cursor) : undefined
+    if (full === undefined) {
+      return structuredResult({ error: 'that cursor has expired or was never issued — run the op again (narrower, if you can).' }, true)
+    }
+    const page = continuation(full, String(params.path || ''), {
+      offset: params.offset,
+      byteOffset: params.byteOffset,
+      maxBytes: maxBytes || DEFAULT_MAX_BYTES || 48_000,
+    })
+    if (page.error) return structuredResult(page, true)
+    return structuredResult({ cursor: params.cursor, ...page })
+  }
 
   if (name === 'allcrew_channel_status') {
     const answer = await bridge('GET', '/status', undefined, signal)
@@ -371,7 +584,7 @@ async function callTool(name, args, signal) {
     if (!op) return structuredResult({ error: 'allcrew_channel_call needs an "op".' }, true)
     const target = pickTarget(params.target)
     const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
-    return toResult(
+    return applyBudget(toResult(
       await bridge(
         'POST',
         '/call',
@@ -383,7 +596,7 @@ async function callTool(name, args, signal) {
         },
         signal
       )
-    )
+    ), maxBytes)
   }
 
   if (name === 'allcrew_channel_batch') {
@@ -393,7 +606,7 @@ async function callTool(name, args, signal) {
     }
     const target = pickTarget(params.target)
     const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
-    return toResult(
+    return applyBudget(toResult(
       await bridge(
         'POST',
         '/calls',
@@ -405,7 +618,7 @@ async function callTool(name, args, signal) {
         },
         signal
       )
-    )
+    ), maxBytes)
   }
 
   // Resolve the tool to its op. If the map does not know it yet — a call that raced the first
@@ -423,9 +636,12 @@ async function callTool(name, args, signal) {
   // `target` fills for an open plugin, and the bridge reads it there.
   const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
   delete params.fileKey
-  return toResult(
+  // `maxBytes` is the MCP layer's own unless the op declares it too (design.ir, variables.get
+  // budget themselves, structurally) — then it travels on and both agree on the same number.
+  if (!opDeclares.get(op)?.has('maxBytes')) delete params.maxBytes
+  return applyBudget(toResult(
     await bridge('POST', '/call', { op, params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal)
-  )
+  ), maxBytes)
 }
 
 /** An explicit target wins; otherwise the env default, if any. Empty string means "let the
@@ -583,24 +799,18 @@ export async function handle(message, emit = send) {
  * closes a file. Poll for that and tell the client to re-list when the surface actually moved,
  * so a tools/list cached while nothing was open does not strand the session. Signature over
  * handles + gates + op names: the three things a change to any of would change the tool list. */
-let rosterSignature = null
+let lastRosterSignature = null
 let watching = false
 function startRosterWatch() {
   if (watching) return
   watching = true
   const tick = async () => {
     const result = await bridge('GET', '/ops')
-    let signature = ''
-    if (result.ok && Array.isArray(result.body?.files)) {
-      signature = result.body.files
-        .map((f) => `${f.handle}:${f.gates?.read ? 'r' : ''}${f.gates?.write ? 'w' : ''}:${(f.ops || []).map((o) => o.name).join(',')}`)
-        .sort()
-        .join('|')
-    }
-    if (rosterSignature !== null && signature !== rosterSignature) {
+    const signature = result.ok && Array.isArray(result.body?.files) ? rosterSignature(result.body.files) : ''
+    if (lastRosterSignature !== null && signature !== lastRosterSignature) {
       send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
     }
-    rosterSignature = signature
+    lastRosterSignature = signature
   }
   tick()
   setInterval(tick, 3000).unref()
@@ -730,4 +940,16 @@ if (RUNNING_AS_CLI) {
   else main()
 }
 
-export { paramToSchema, opToTool, toResult, toolName, toolToOp, META_TOOLS }
+/** Test hooks: switch the mode and capture list_changed without a stdio session. */
+export function _setMode(mode) {
+  TOOLS_MODE = mode === 'full' ? 'full' : 'compact'
+}
+export function _onListChanged(fn) {
+  notifyListChanged = fn
+}
+export function _resetEnabled(values = []) {
+  enabled.clear()
+  values.forEach((value) => enabled.add(value))
+}
+
+export { paramToSchema, opToTool, toResult, toolName, toolToOp, META_TOOLS, DISCOVERY_TOOLS, listTools, callTool }
