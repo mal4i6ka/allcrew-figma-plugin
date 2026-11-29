@@ -43549,6 +43549,8 @@ ${lines.join("\n")}
     const kids = depth > 0 && "children" in node ? node.children : [];
     return __spreadValues(__spreadValues({}, brief2(node)), kids.length ? { children: kids.map((child) => outline(child, depth - 1)) } : {});
   }
+  var BUILT = /* @__PURE__ */ new Map();
+  var builtKey = (parentId, name) => `${parentId}\0${name}`;
   var REACH_OPS = [
     {
       name: "node.fromJsx",
@@ -43567,7 +43569,7 @@ ${lines.join("\n")}
         }
       },
       async run(params) {
-        var _a, _b;
+        var _a, _b, _c;
         const widget = figma.widget;
         if (!(widget == null ? void 0 : widget.h)) throw new Error("this Figma offers no JSX runtime to plugins");
         const normalised = normaliseJsx(params.tree);
@@ -43580,6 +43582,27 @@ ${lines.join("\n")}
         }
         const node = await figma.createNodeFromJSXAsync(element);
         if (parent) parent.appendChild(node);
+        let replaced;
+        const home = node.parent;
+        if (home) {
+          const key = builtKey(home.id, node.name);
+          const earlier = BUILT.get(key);
+          if (earlier && earlier !== node.id) {
+            const old = await figma.getNodeByIdAsync(earlier);
+            if (old && !old.removed && ((_a = old.parent) == null ? void 0 : _a.id) === home.id && old.name === node.name && "children" in home) {
+              const at = home.children.indexOf(old);
+              if ("x" in old && "x" in node) {
+                ;
+                node.x = old.x;
+                node.y = old.y;
+              }
+              if (at >= 0) home.insertChild(at, node);
+              old.remove();
+              replaced = earlier;
+            }
+          }
+          BUILT.set(key, node.id);
+        }
         let bound;
         if (normalised.bindings.length > 0) {
           const rows = [];
@@ -43594,8 +43617,8 @@ ${lines.join("\n")}
           const report2 = rows.length ? await bind.run({ bindings: rows, dryRun: false }) : { bound: 0, failed: 0, changes: [] };
           bound = {
             bound: report2.bound,
-            failed: Number((_a = report2.failed) != null ? _a : 0) + missing.length,
-            changes: [...(_b = report2.changes) != null ? _b : [], ...missing]
+            failed: Number((_b = report2.failed) != null ? _b : 0) + missing.length,
+            changes: [...(_c = report2.changes) != null ? _c : [], ...missing]
           };
         }
         figma.commitUndo();
@@ -43603,15 +43626,17 @@ ${lines.join("\n")}
         while (page && page.type !== "PAGE") page = page.parent;
         const placed = page ? `placed on page "${page.name}" (${page.id})` : "placed off any page";
         const warnings = [
+          ...replaced ? [`replaced ${replaced}, the "${node.name}" an earlier node.fromJsx call built here \u2014 one card, not two; next time fix layers in place (node.bind, node.set)`] : [],
           ...parent ? [] : ["no parentId: placed on the designer's current page; pass parentId to place it elsewhere"],
           ...bound && Number(bound.failed) > 0 ? ["some variables did not bind \u2014 the layers exist; fix those with node.bind, do not rebuild"] : []
         ];
-        return __spreadValues(__spreadValues(__spreadValues({
+        return __spreadValues(__spreadValues(__spreadValues(__spreadProps(__spreadValues({
           created: brief2(node),
-          placed,
+          placed
+        }, replaced ? { replaced } : {}), {
           parent: node.parent ? brief2(node.parent) : null,
           nodes: outline(node)
-        }, bound ? { bindings: bound } : {}), warnings.length ? { warning: warnings.join("; ") } : {}), normalised.fixes.length ? { fixes: normalised.fixes } : {});
+        }), bound ? { bindings: bound } : {}), warnings.length ? { warning: warnings.join("; ") } : {}), normalised.fixes.length ? { fixes: normalised.fixes } : {});
       }
     },
     {
