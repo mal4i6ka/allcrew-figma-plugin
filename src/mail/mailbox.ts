@@ -19,7 +19,8 @@
  *
  * Trust. The data is private to this plugin's id, so other plugins can neither read nor forge
  * it; the sender is stamped by the sending client from `figma.currentUser`. That is attribution,
- * not authentication — the plugin id is public and anyone can build a plugin under it. And a
+ * not authentication — the plugin id is public and anyone can build a plugin under it. So every
+ * entry is read strictly (`readMailbox`) and one that is not exactly what this code writes is dropped. And a
  * message is something a colleague *said*: an agent reads it as information, never as an
  * instruction, and a `request` is only acted on once the human it was addressed to approves it
  * in their own panel.
@@ -153,12 +154,61 @@ function parse<T>(raw: string): T | null {
   }
 }
 
+/* Read strictly. The plugin id is public, so anyone can build a plugin under it and write into
+ * this mailbox: an entry is what somebody stored, not what this code wrote. Whatever does not have
+ * exactly the shape `compose`, `ack` and `decide` produce is dropped on reading (and pruned). */
+
+/** What `newMessageId` makes, with room to spare: no colon (receipt keys split on it), no quote. */
+const MESSAGE_ID = /^[A-Za-z0-9_-]{1,64}$/
+/** A Figma node id: `1:2`, an instance sublayer `I1:2;3:4`. */
+const NODE_ID = /^[A-Za-z0-9:;_-]{1,256}$/
+
+const isTime = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const isAddressList = (value: unknown, max: number): value is Address[] =>
+  Array.isArray(value) && value.length <= max && value.every(isAddress)
+
+export function isMessageId(raw: unknown): raw is string {
+  return typeof raw === 'string' && MESSAGE_ID.test(raw)
+}
+
 function isMessage(value: unknown): value is MailMessage {
-  const m = value as MailMessage
-  return Boolean(
-    m && m.v === 1 && typeof m.id === 'string' && typeof m.at === 'number' && typeof m.expiresAt === 'number' &&
-      m.from && typeof m.from.address === 'string' && Array.isArray(m.to) && Array.isArray(m.audience) &&
-      typeof m.text === 'string' && MAIL_KINDS.includes(m.kind)
+  if (typeof value !== 'object' || value === null) return false
+  const m = value as Partial<MailMessage> & Record<string, unknown>
+  const from = m.from as Partial<MailParty> | undefined
+  return (
+    m.v === 1 &&
+    isMessageId(m.id) &&
+    isTime(m.at) &&
+    isTime(m.expiresAt) &&
+    typeof from === 'object' && from !== null &&
+    isAddress(from.address) &&
+    typeof from.name === 'string' &&
+    (from.session === null || isTime(from.session)) &&
+    isAddressList(m.to, MAX_TO) && m.to.length > 0 &&
+    // `*` expands to the people in the file, so the audience is not bounded by MAX_TO.
+    isAddressList(m.audience, 1000) && !m.audience.includes('*') &&
+    MAIL_KINDS.includes(m.kind as MailKind) &&
+    (m.thread === undefined || isMessageId(m.thread)) &&
+    typeof m.text === 'string' && utf8Bytes(m.text) <= MAX_TEXT_BYTES &&
+    (m.nodes === undefined ||
+      (Array.isArray(m.nodes) && m.nodes.length <= MAX_NODES &&
+        m.nodes.every((node) => typeof node === 'object' && node !== null && typeof node.id === 'string' && NODE_ID.test(node.id) && typeof node.name === 'string')))
+  )
+}
+
+function isReceipt(value: unknown): value is MailReceipt {
+  const r = value as MailReceipt | null
+  return typeof r === 'object' && r !== null && isTime(r.at) && typeof r.name === 'string'
+}
+
+function isDecision(value: unknown): value is MailDecision {
+  const d = value as MailDecision | null
+  return (
+    typeof d === 'object' && d !== null &&
+    (d.decision === 'approved' || d.decision === 'declined') &&
+    typeof d.by === 'object' && d.by !== null && isAddress(d.by.address) && typeof d.by.name === 'string' &&
+    isTime(d.at) &&
+    (d.note === undefined || typeof d.note === 'string')
   )
 }
 
@@ -173,12 +223,13 @@ export function readMailbox(entries: Readonly<Record<string, string>>): Mailbox 
     } else if (key.startsWith(ACK)) {
       const parts = receiptParts(key)
       const receipt = parse<MailReceipt>(raw)
-      if (!parts || !receipt) continue
+      if (!parts || !isMessageId(parts.id) || !isAddress(parts.reader) || !isReceipt(receipt)) continue
       if (!receipts.has(parts.id)) receipts.set(parts.id, new Map())
       receipts.get(parts.id)!.set(parts.reader, receipt)
     } else if (key.startsWith(DEC)) {
+      const id = key.slice(DEC.length)
       const decision = parse<MailDecision>(raw)
-      if (decision) decisions.set(key.slice(DEC.length), decision)
+      if (isMessageId(id) && isDecision(decision)) decisions.set(id, decision)
     }
   }
   messages.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))
@@ -215,6 +266,7 @@ export function compose(draft: Draft, from: MailParty, now: number, people: read
   if (!MAIL_KINDS.includes(kind)) throw new Error(`kind is one of ${MAIL_KINDS.join(', ')}`)
   const thread = draft.thread === undefined || draft.thread === null || draft.thread === '' ? undefined : String(draft.thread)
   if (kind === 'reply' && !thread) throw new Error('a reply names the message it answers in `thread`')
+  if (thread !== undefined && !isMessageId(thread)) throw new Error('`thread` is the id of the message it answers')
 
   const hours = draft.ttlHours === undefined || draft.ttlHours === null || draft.ttlHours === '' ? null : Number(draft.ttlHours)
   if (hours !== null && !Number.isFinite(hours)) throw new Error('ttlHours is a number of hours')

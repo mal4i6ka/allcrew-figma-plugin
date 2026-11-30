@@ -8,6 +8,7 @@ All notable changes to AllCrew Figma Workspace are documented here.
 
 - **Agents no longer get the saved secrets back from `SCAN_TOKENS`.** Its reply carried the panel's saved options, the bridge's shared key (`agent.secret`) and `delivery.secret` included, so any agent going through `plugin.call` read both. The reply now blanks them, and `plugin.call` redacts every field named `secret` in the replies it returns: `(hidden)` when set, empty when not. The panel's own copy is unchanged.
 - **`data.set` can no longer forge mail or overwrite the file's docs settings.** A raw write of a `mail:` key into this plugin's private store could forge a message, a receipt or an approval, and the shared docs namespace that `docs.write`, `docs.configure` and `tokens.configure` own was writable raw. Both are refused, naming the ops to use instead; other keys write as before.
+- **Mailbox entries are no longer trusted as stored.** The plugin id is public, so anyone can write into the mailbox's plugin data. Messages, receipts and decisions are now read strictly (message and node ids, `user:` / `agent:` / `*` addresses, `approved` / `declined`, times and names), and a malformed entry is dropped and pruned. The Messages screen also escapes attribute values, `"` included, so a quote in a stored name or id can't add an attribute.
 
 ## 1.18.2 — 2026-11-30
 

@@ -99,3 +99,40 @@ test('each reader sees their own mail, and only people decide requests', () => {
   assert.equal(mayDecide(ask, { ...bob, session: 7 }), true, 'any of bob’s windows')
   assert.equal(mayDecide(toBob, bob), false, 'a note is not a request')
 })
+
+test('a malformed entry is dropped when read, not trusted as stored', () => {
+  const good = compose({ to: bob.user, text: 'ok', kind: 'request' }, from(ann), T0, [], () => 0.1)
+  const bad = (patch: Record<string, unknown>, random: number) => {
+    const message = { ...compose({ to: bob.user, text: 'bad' }, from(ann), T0, [], () => random), ...patch }
+    return [messageKey(message.id as string), JSON.stringify(message)] as const
+  }
+  const quote = 'x" onclick="y'
+  const entries: Record<string, string> = Object.fromEntries([
+    [messageKey(good.id), JSON.stringify(good)],
+    bad({ to: ['bob'] }, 0.2),
+    bad({ audience: [quote] }, 0.3),
+    bad({ from: { address: 'root', name: 'Eve', session: null } }, 0.4),
+    bad({ from: { address: ann.user, name: 7, session: null } }, 0.5),
+    bad({ nodes: [{ id: `1:2${quote}`, name: 'n' }] }, 0.6),
+    bad({ thread: quote }, 0.7),
+    bad({ at: 'soon' }, 0.8),
+    [messageKey(quote), JSON.stringify({ ...good, id: quote })],
+    // Receipts: a reader that is no address, a time that is no number.
+    [receiptKey(good.id, bob.user), JSON.stringify({ at: T0, name: 'Bob' })],
+    [receiptKey(good.id, quote), JSON.stringify({ at: T0, name: 'Eve' })],
+    [receiptKey(good.id, bob.agent), JSON.stringify({ at: 'now', name: 'Bob' })],
+    // Decisions: only approved or declined, by an address, at a time.
+    [decisionKey(good.id), JSON.stringify({ decision: 'approved', by: { address: 'root', name: 'Eve' }, at: T0 })],
+  ])
+  const box = readMailbox(entries)
+  assert.deepEqual(box.messages.map((message) => message.id), [good.id])
+  assert.deepEqual([...(box.receipts.get(good.id)?.keys() ?? [])], [bob.user])
+  assert.equal(box.decisions.has(good.id), false)
+
+  entries[decisionKey(good.id)] = JSON.stringify({ decision: 'yes please', by: { address: bob.user, name: 'Bob' }, at: T0 })
+  assert.equal(readMailbox(entries).decisions.has(good.id), false)
+  entries[decisionKey(good.id)] = JSON.stringify({ decision: 'approved', by: { address: bob.user, name: 'Bob' }, at: T0 })
+  assert.equal(readMailbox(entries).decisions.get(good.id)?.decision, 'approved')
+  // What is dropped on reading is pruned as well.
+  assert.ok(planPrune(entries, T0 + 1000).remove.includes(messageKey(quote)))
+})
