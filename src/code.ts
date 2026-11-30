@@ -3775,7 +3775,19 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
       // @agent param tokens: overrides for this one build — { includeLibraries: read the enabled libraries' variables too (slow, and the only way to export a theme this file consumes rather than owns), emitNative: also write the iOS asset catalogue, res/values-night, Tokens.swift and Tokens.kt }. Omitted, the saved settings decide
       try {
         const { artifacts, options } = await buildTokenPackage(msg)
-        postToUi({ type: 'TOKENS_RESULT', summary: artifacts.summary, files: artifacts.files, options })
+        // The saved settings carry the bridge's shared key and the delivery endpoint's; an agent
+        // building the package through plugin.call must not get them back, and the panel never
+        // reads them from this reply.
+        postToUi({
+          type: 'TOKENS_RESULT',
+          summary: artifacts.summary,
+          files: artifacts.files,
+          options: {
+            ...options,
+            agent: { ...options.agent, secret: '' },
+            delivery: { ...options.delivery, secret: '' },
+          },
+        })
       } catch (err) {
         postToUi({ type: 'TOKENS_ERROR', message: String((err as Error)?.message || err) })
       }

@@ -168,6 +168,25 @@ export async function runCommandRaw(command: string, params: Record<string, unkn
   return capture.replies
 }
 
+/**
+ * Every field named `secret` in what a command said, replaced: `(hidden)` when it holds a value,
+ * empty when it does not. The panel's replies carry the designer's settings — the bridge's shared
+ * key, the delivery endpoint's — and an agent driving the panel must not read them back. Copies
+ * plain objects and arrays only, so the panel's own message is left as it was and bytes pass
+ * through untouched.
+ */
+export function redactSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSecrets)
+  if (typeof value !== 'object' || value === null) return value
+  const proto = Object.getPrototypeOf(value)
+  if (proto !== Object.prototype && proto !== null) return value
+  const out: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = key === 'secret' ? (entry === undefined || entry === null || entry === '' ? '' : '(hidden)') : redactSecrets(entry)
+  }
+  return out
+}
+
 /* --------------------------------------------------------------------------- ops */
 
 /**
@@ -403,7 +422,7 @@ export function pluginOps(commands: readonly UiCommandDef[] = UI_COMMANDS): read
           throw new Error(`"${command}" declined: ${String(refusal.reason ?? 'no reason given')}`)
         }
 
-        const digest = digestReplies(capture.replies, { ...DEFAULT_DIGEST_BUDGET, keep: params.keep as number })
+        const digest = digestReplies(capture.replies.map(redactSecrets), { ...DEFAULT_DIGEST_BUDGET, keep: params.keep as number })
 
         return {
           command,

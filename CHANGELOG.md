@@ -2,6 +2,12 @@
 
 All notable changes to AllCrew Figma Workspace are documented here.
 
+## Unreleased
+
+### Fixed
+
+- **Agents no longer get the saved secrets back from `SCAN_TOKENS`.** Its reply carried the panel's saved options, the bridge's shared key (`agent.secret`) and `delivery.secret` included, so any agent going through `plugin.call` read both. The reply now blanks them, and `plugin.call` redacts every field named `secret` in the replies it returns: `(hidden)` when set, empty when not. The panel's own copy is unchanged.
+
 ## 1.18.2 — 2026-11-30
 
 ### Fixed

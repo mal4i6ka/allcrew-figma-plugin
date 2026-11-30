@@ -466,3 +466,24 @@ test('an abandoned command that later throws does not crash the plugin', async (
   fail!(new Error('too late to matter'))
   await new Promise((resolve) => setTimeout(resolve, 10))
 })
+
+test('a field named secret comes back redacted, at any depth, and the panel keeps its own copy', async () => {
+  const reply = {
+    type: 'PURE_ANSWER',
+    options: { agent: { url: 'http://127.0.0.1:8788', secret: 'bridge-key' }, delivery: { endpoint: 'x', secret: '' } },
+    list: [{ secret: 'nested-key', keep: 1 }],
+  }
+  setUiMessageRunner(runner([], [reply]))
+  const result = (await call.run({ command: 'PURE_READ', keep: 400 })) as { replies: Array<Record<string, any>> }
+
+  const [answer] = result.replies
+  assert.equal(answer.options.agent.secret, '(hidden)')
+  assert.equal(answer.options.agent.url, 'http://127.0.0.1:8788')
+  assert.equal(answer.options.delivery.secret, '', 'an unset secret stays empty')
+  assert.equal(answer.list[0].secret, '(hidden)')
+  assert.equal(answer.list[0].keep, 1)
+  assert.equal(JSON.stringify(result).includes('bridge-key'), false)
+  assert.equal(JSON.stringify(result).includes('nested-key'), false)
+  // The designer's panel needs the real value to show and save its settings.
+  assert.equal((panel[0] as typeof reply).options.agent.secret, 'bridge-key')
+})
