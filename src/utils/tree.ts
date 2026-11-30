@@ -212,6 +212,22 @@ export function topLevelAncestorOrNull(node: SceneNode): SceneNode | null {
   }
 }
 
+/**
+ * True when nothing but sections stands between this node and its page — the frames a video
+ * export (MP4/WEBM/GIF) renders whole. A section is not a frame: a frame inside one is still
+ * top-level, which is also what `getTopLevelFrame()` answers for it. Fails closed on a stale
+ * proxy whose `.parent` throws, like `topLevelAncestorOrNull`.
+ */
+export function isTopLevelThroughSections(node: SceneNode): boolean {
+  try {
+    let parent = node.parent
+    while (parent && parent.type === 'SECTION') parent = parent.parent
+    return !parent || parent.type === 'PAGE'
+  } catch {
+    return false
+  }
+}
+
 function hasChildren(node: BaseNode): node is BaseNode & ChildrenMixin {
   return 'children' in node
 }

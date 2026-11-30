@@ -34,7 +34,7 @@ import { collectReactionDestinationIds } from './targets/django/interactions'
 import { matchBootstrapComponent } from './targets/django/bootstrap/components'
 import { imageFillUrls, scaleBorderRadius } from './targets/django/css-emitter'
 import type { ThemableSetData, ThemableVariantData } from './targets/django/bootstrap/theme'
-import { findAllByTypes, findAllWithCriteria, topLevelAncestorOrNull, walkSceneNodes } from './utils/tree'
+import { findAllByTypes, findAllWithCriteria, isTopLevelThroughSections, topLevelAncestorOrNull, walkSceneNodes } from './utils/tree'
 import { asPanelCommand, checkpoint, setHostHidden, timeLeft } from './utils/budget'
 import { applyFileDocsConfig, filePins, guidelinesSummary, readFileDocsConfig, readGuidelines, type SharedDataHost } from './docs/file-docs.ts'
 import { exportPlate } from './canvas/plate'
@@ -6069,7 +6069,7 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
             cursor += 1
             continue
           }
-          if (video && scene.parent?.type !== 'PAGE') {
+          if (video && !isTopLevelThroughSections(scene)) {
             const top = scene.getTopLevelFrame()
             reports.push({
               node: id,

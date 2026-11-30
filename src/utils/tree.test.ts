@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { loadAllPagesAsync, findAllWithCriteria, findAllByTypes, topLevelAncestorOrNull, walkSceneNodes } from './tree.ts'
+import { loadAllPagesAsync, findAllWithCriteria, findAllByTypes, isTopLevelThroughSections, topLevelAncestorOrNull, walkSceneNodes } from './tree.ts'
 
 function setFigma(mock: any) {
   ;(globalThis as any).figma = mock
@@ -340,4 +340,29 @@ test('topLevelAncestorOrNull ignores a stale instance sublayer whose parent gett
   }
 
   assert.equal(topLevelAncestorOrNull(stale as unknown as SceneNode), null)
+})
+
+test('isTopLevelThroughSections: a frame on the page or inside sections is top-level, one inside a frame is not', () => {
+  const page = { type: 'PAGE' }
+  const onPage = { type: 'FRAME', parent: page }
+  const section = { type: 'SECTION', parent: page }
+  const inSection = { type: 'FRAME', parent: section }
+  const inNested = { type: 'FRAME', parent: { type: 'SECTION', parent: section } }
+  const inFrame = { type: 'FRAME', parent: onPage }
+  const orphan = { type: 'FRAME', parent: null }
+  assert.equal(isTopLevelThroughSections(onPage as unknown as SceneNode), true)
+  assert.equal(isTopLevelThroughSections(inSection as unknown as SceneNode), true)
+  assert.equal(isTopLevelThroughSections(inNested as unknown as SceneNode), true)
+  assert.equal(isTopLevelThroughSections(orphan as unknown as SceneNode), true)
+  assert.equal(isTopLevelThroughSections(inFrame as unknown as SceneNode), false)
+})
+
+test('isTopLevelThroughSections fails closed when reading .parent throws', () => {
+  const stale = {
+    type: 'FRAME',
+    get parent(): never {
+      throw new Error('get_parent')
+    },
+  }
+  assert.equal(isTopLevelThroughSections(stale as unknown as SceneNode), false)
 })
