@@ -11,6 +11,8 @@
  */
 
 import type { OpDef } from './protocol.ts'
+import { MAIL_PREFIX } from '../mail/mailbox.ts'
+import { FILE_DOCS_NAMESPACE } from '../docs/file-docs.ts'
 
 type Carrier = BaseNode & PluginDataMixin
 
@@ -27,6 +29,22 @@ function namespaceOf(raw: unknown): string | null {
   const namespace = String(raw)
   if (!/^[A-Za-z0-9_.-]{3,}$/.test(namespace)) throw new Error('namespace must be at least 3 letters, digits, dots, dashes or underscores')
   return namespace
+}
+
+/**
+ * Why `data.set` will not write this entry, or null when it may. Two stores belong to ops that
+ * check what goes in: this plugin's `mail:` keys are the mailbox (a raw write forges a message,
+ * a receipt or an approval), and the shared docs namespace holds what docs.write, docs.configure
+ * and tokens.configure pin for everyone who opens the file.
+ */
+export function refusedDataWrite(namespace: string | null, key: string): string | null {
+  if (namespace === null && key.startsWith(MAIL_PREFIX)) {
+    return `"${MAIL_PREFIX}" keys are the file's mailbox — send, acknowledge and decide with inbox.send / inbox.ack, not raw plugin data`
+  }
+  if (namespace === FILE_DOCS_NAMESPACE) {
+    return `the "${FILE_DOCS_NAMESPACE}" namespace holds the file's docs and token settings — write it with docs.write, docs.configure or tokens.configure`
+  }
+  return null
 }
 
 function entriesOf(node: Carrier, namespace: string | null): Record<string, string> {
@@ -128,7 +146,8 @@ export const DATA_OPS: readonly OpDef[] = [
     agent:
       'Plugin data travels with the file: every collaborator’s client receives it, it enters version history and undo, ' +
       'and anyone who can edit the file can read it back — never store a secret. One entry is at most 100 kB. ' +
-      'Without `namespace` only this plugin can read the entry; with one, any plugin can.',
+      'Without `namespace` only this plugin can read the entry; with one, any plugin can. Refused: `mail:` keys in the ' +
+      'private store (use inbox.*) and the shared docs namespace (use docs.write / docs.configure / tokens.configure).',
     mutates: true,
     params: {
       nodeId: { type: 'string', description: 'The node to write on; omitted or `root` writes on the document itself.' },
@@ -141,6 +160,8 @@ export const DATA_OPS: readonly OpDef[] = [
       const namespace = namespaceOf(params.namespace)
       const key = String(params.key)
       const value = String(params.value)
+      const refused = refusedDataWrite(namespace, key)
+      if (refused) throw new Error(refused)
       if (namespace) node.setSharedPluginData(namespace, key, value)
       else node.setPluginData(key, value)
       return { nodeId: node.id, key, ...(namespace ? { namespace } : {}), bytes: value.length, removed: value === '' }
