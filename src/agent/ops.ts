@@ -270,6 +270,12 @@ export function summarizeComponentProperties(raw: unknown): Record<string, unkno
 
 const MAX_TEXT = 160
 
+/** How long `variables.get` waits on a lookup the caller did not ask for (an alias name, the
+ * compact default's colour) before leaving that alias as a ref. A by-id lookup normally answers from
+ * the file in milliseconds. */
+const IMPLICIT_LOOKUP_MS = 2_500
+const UNANSWERED: unique symbol = Symbol('unanswered')
+
 /** Node → summary, minus anything that needs an await (bindings, modes, reactions, main
  * component, text style). Pure. `fullText` skips the 160-character truncation — off by default
  * so a deep read of many text nodes stays small, on when the whole copy is the point. */
@@ -1601,7 +1607,8 @@ export const READ_OPS: readonly OpDef[] = [
       /* Compact answers resolve colour aliases unless told not to: measured, a model asked for a
        * theme's colours got `{ ref }`s, then spent five more calls finding the hex. */
       const asTokens = params.format === 'tokens'
-      const resolveAll = params.resolve === true || (asTokens && params.resolve !== false)
+      const explicitResolve = params.resolve === true
+      const resolveAll = explicitResolve || (asTokens && params.resolve !== false)
       const resolveColours = compactFormat(params.format) && params.resolve === undefined
       // What the sweep itself could not finish, alongside what the page cut off: two different
       // kinds of "there is more", and a caller resumes them differently.
@@ -1612,6 +1619,35 @@ export const READ_OPS: readonly OpDef[] = [
 
       /* Aliases by name: the local snapshot names most targets; one pointing into a library is
        * looked up once and remembered for the page. */
+      /* The lookups nobody asked for — alias names, the compact default's colours, the implicit
+       * resolution of "tokens" — are bounded. One onto a library variable its library no longer
+       * publishes can hang for minutes, and a Figma app that lost its server throws after 10 s:
+       * either way the caller asked for this file's variables and should get them. The first
+       * timeout trips a breaker, so a file full of such aliases costs one wait, not one each.
+       * What a caller asked for outright (`resolve: true`, `publishStatus`) keeps waiting. */
+      let unreached = 0
+      let tripped = false
+      const bounded = async <T,>(work: () => Promise<T>): Promise<T | typeof UNANSWERED> => {
+        if (tripped) {
+          unreached++
+          return UNANSWERED
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined
+        try {
+          return await Promise.race([
+            work(),
+            new Promise<typeof UNANSWERED>((resolve) => {
+              timer = setTimeout(() => {
+                tripped = true
+                unreached++
+                resolve(UNANSWERED)
+              }, IMPLICIT_LOOKUP_MS)
+            }),
+          ])
+        } finally {
+          if (timer !== undefined) clearTimeout(timer)
+        }
+      }
       const names = new Map(snapshot.variables.map((entry) => [entry.id, entry.name]))
       const nameOf = (id: string) => names.get(id)
       const learnAliasNames = async (values: Readonly<Record<string, unknown>>) => {
@@ -1619,9 +1655,11 @@ export const READ_OPS: readonly OpDef[] = [
           const id = isAlias(value) ? value.id : null
           if (!id || names.has(id)) continue
           try {
-            const target = await figma.variables.getVariableByIdAsync(id)
-            names.set(id, target ? target.name : id)
+            const target = await bounded(() => figma.variables.getVariableByIdAsync(id))
+            // Not remembered when unanswered: the alias shows its id, and the count says why.
+            if (target !== UNANSWERED) names.set(id, target ? target.name : id)
           } catch {
+            unreached++
             names.set(id, id)
           }
         }
@@ -1639,7 +1677,14 @@ export const READ_OPS: readonly OpDef[] = [
           resolveAll ||
           (resolveColours && entry.resolvedType === 'COLOR' && modes.some((mode) => isAlias(entry.valuesByMode[mode.modeId])))
         if (wantStatus || resolveThis) {
-          const variable = await figma.variables.getVariableByIdAsync(entry.id)
+          const looked =
+            wantStatus || explicitResolve
+              ? await figma.variables.getVariableByIdAsync(entry.id)
+              : await bounded(() => figma.variables.getVariableByIdAsync(entry.id)).catch((): typeof UNANSWERED => {
+                  unreached++
+                  return UNANSWERED
+                })
+          const variable = looked === UNANSWERED ? null : looked
           if (wantStatus) extra.publishStatus = variable ? await publishStatusOf(variable) : 'unknown (variable not found)'
           if (resolveThis && variable) {
             /* Per mode, because that is the unit a value has: a semantic token is one alias with a
@@ -1649,7 +1694,13 @@ export const READ_OPS: readonly OpDef[] = [
             resolved = {}
             for (const mode of modes) {
               try {
-                resolved[mode.modeId] = await resolveVariableValue(variable, mode.modeId)
+                if (explicitResolve) {
+                  resolved[mode.modeId] = await resolveVariableValue(variable, mode.modeId)
+                  continue
+                }
+                // A mode that did not answer stays out of `resolved`, so it reads as its `{ ref }`.
+                const value = await bounded(() => resolveVariableValue(variable, mode.modeId))
+                if (value !== UNANSWERED) resolved[mode.modeId] = value
               } catch (err) {
                 resolved[mode.modeId] = { error: String((err as Error)?.message || err) }
               }
@@ -1687,15 +1738,26 @@ export const READ_OPS: readonly OpDef[] = [
           ? { nextCursor: next, next: `call variables.get again with params.cursor: ${next} (same filters) — not allcrew_channel_more` }
           : { next: `nothing — ${next} of ${variables.length} variables, the whole answer` }),
       }
+      const skipped =
+        unreached > 0
+          ? {
+              unreached,
+              unreachedNote:
+                `${unreached} lookup${unreached === 1 ? '' : 's'} into Figma did not answer within ` +
+                `${IMPLICIT_LOOKUP_MS / 1000} s (an alias into a library that no longer publishes it, or Figma offline) ` +
+                '— those aliases are left as `{ ref }`. Pass resolve: true to wait for them.',
+            }
+          : {}
       if (!compact) {
-        return { collections, ...paging, ...progress, variables: page.map((row) => row.item) }
+        return { collections, ...paging, ...progress, ...skipped, variables: page.map((row) => row.item) }
       }
       if (asTokens) {
-        return { ...paging, ...progress, ...tokensOf(collections, page, (collection) => modesOf.get(collection.id) ?? []) }
+        return { ...paging, ...progress, ...skipped, ...tokensOf(collections, page, (collection) => modesOf.get(collection.id) ?? []) }
       }
       return {
         ...paging,
         ...progress,
+        ...skipped,
         collections: groupByCollection(
           collections,
           page.map((row) => row.entry),

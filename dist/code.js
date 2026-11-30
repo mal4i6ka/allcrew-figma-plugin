@@ -46515,6 +46515,8 @@ ${lines.join("\n")}
     return Object.keys(out).length > 0 ? out : void 0;
   }
   var MAX_TEXT = 160;
+  var IMPLICIT_LOOKUP_MS = 2500;
+  var UNANSWERED = /* @__PURE__ */ Symbol("unanswered");
   function normalizeSaid(text6) {
     return text6.replace(/\s+/g, " ").trim().toLowerCase();
   }
@@ -47478,9 +47480,33 @@ ${lines.join("\n")}
         const maxBytes = Math.max(0, Math.floor(params.maxBytes || 0));
         const wantStatus = params.publishStatus === true;
         const asTokens = params.format === "tokens";
-        const resolveAll = params.resolve === true || asTokens && params.resolve !== false;
+        const explicitResolve = params.resolve === true;
+        const resolveAll = explicitResolve || asTokens && params.resolve !== false;
         const resolveColours = compactFormat(params.format) && params.resolve === void 0;
         const progress2 = __spreadValues(__spreadValues({}, "nextOffset" in snapshot && snapshot.nextOffset !== void 0 ? { nextOffset: snapshot.nextOffset } : {}), "stoppedOn" in snapshot && snapshot.stoppedOn !== void 0 ? { stoppedOn: snapshot.stoppedOn } : {});
+        let unreached = 0;
+        let tripped = false;
+        const bounded = async (work) => {
+          if (tripped) {
+            unreached++;
+            return UNANSWERED;
+          }
+          let timer;
+          try {
+            return await Promise.race([
+              work(),
+              new Promise((resolve2) => {
+                timer = setTimeout(() => {
+                  tripped = true;
+                  unreached++;
+                  resolve2(UNANSWERED);
+                }, IMPLICIT_LOOKUP_MS);
+              })
+            ]);
+          } finally {
+            if (timer !== void 0) clearTimeout(timer);
+          }
+        };
         const names = new Map(snapshot.variables.map((entry) => [entry.id, entry.name]));
         const nameOf = (id) => names.get(id);
         const learnAliasNames = async (values) => {
@@ -47488,9 +47514,10 @@ ${lines.join("\n")}
             const id = isAlias4(value2) ? value2.id : null;
             if (!id || names.has(id)) continue;
             try {
-              const target = await figma.variables.getVariableByIdAsync(id);
-              names.set(id, target ? target.name : id);
+              const target = await bounded(() => figma.variables.getVariableByIdAsync(id));
+              if (target !== UNANSWERED) names.set(id, target ? target.name : id);
             } catch (e) {
+              unreached++;
               names.set(id, id);
             }
           }
@@ -47505,13 +47532,22 @@ ${lines.join("\n")}
           let resolved;
           const resolveThis = resolveAll || resolveColours && entry.resolvedType === "COLOR" && modes.some((mode) => isAlias4(entry.valuesByMode[mode.modeId]));
           if (wantStatus || resolveThis) {
-            const variable = await figma.variables.getVariableByIdAsync(entry.id);
+            const looked = wantStatus || explicitResolve ? await figma.variables.getVariableByIdAsync(entry.id) : await bounded(() => figma.variables.getVariableByIdAsync(entry.id)).catch(() => {
+              unreached++;
+              return UNANSWERED;
+            });
+            const variable = looked === UNANSWERED ? null : looked;
             if (wantStatus) extra.publishStatus = variable ? await publishStatusOf(variable) : "unknown (variable not found)";
             if (resolveThis && variable) {
               resolved = {};
               for (const mode of modes) {
                 try {
-                  resolved[mode.modeId] = await resolveVariableValue(variable, mode.modeId);
+                  if (explicitResolve) {
+                    resolved[mode.modeId] = await resolveVariableValue(variable, mode.modeId);
+                    continue;
+                  }
+                  const value2 = await bounded(() => resolveVariableValue(variable, mode.modeId));
+                  if (value2 !== UNANSWERED) resolved[mode.modeId] = value2;
                 } catch (err) {
                   resolved[mode.modeId] = { error: String((err == null ? void 0 : err.message) || err) };
                 }
@@ -47542,16 +47578,20 @@ ${lines.join("\n")}
           // before it are everything the filters match.
           complete: !more
         }, cursor > 0 ? { cursor } : {}), more ? { nextCursor: next, next: `call variables.get again with params.cursor: ${next} (same filters) \u2014 not allcrew_channel_more` } : { next: `nothing \u2014 ${next} of ${variables.length} variables, the whole answer` });
+        const skipped = unreached > 0 ? {
+          unreached,
+          unreachedNote: `${unreached} lookup${unreached === 1 ? "" : "s"} into Figma did not answer within ${IMPLICIT_LOOKUP_MS / 1e3} s (an alias into a library that no longer publishes it, or Figma offline) \u2014 those aliases are left as \`{ ref }\`. Pass resolve: true to wait for them.`
+        } : {};
         if (!compact) {
-          return __spreadProps(__spreadValues(__spreadValues({ collections }, paging), progress2), { variables: page.map((row) => row.item) });
+          return __spreadProps(__spreadValues(__spreadValues(__spreadValues({ collections }, paging), progress2), skipped), { variables: page.map((row) => row.item) });
         }
         if (asTokens) {
-          return __spreadValues(__spreadValues(__spreadValues({}, paging), progress2), tokensOf(collections, page, (collection) => {
+          return __spreadValues(__spreadValues(__spreadValues(__spreadValues({}, paging), progress2), skipped), tokensOf(collections, page, (collection) => {
             var _a2;
             return (_a2 = modesOf2.get(collection.id)) != null ? _a2 : [];
           }));
         }
-        return __spreadProps(__spreadValues(__spreadValues({}, paging), progress2), {
+        return __spreadProps(__spreadValues(__spreadValues(__spreadValues({}, paging), progress2), skipped), {
           collections: groupByCollection(
             collections,
             page.map((row) => row.entry),

@@ -4,6 +4,10 @@ All notable changes to AllCrew Figma Workspace are documented here.
 
 ## Unreleased
 
+### Fixed
+
+- **`variables.get` no longer hangs or fails on an alias into a library it cannot reach.** The lookups the caller did not ask for (alias names, the compact default's colours, the implicit resolution of `format: "tokens"`) wait at most 2.5 s, the first timeout skips the rest, and the answer says how many with `unreached` and `unreachedNote`. Those aliases stay `{ ref }`. With Figma offline the read answers from the local snapshot. An explicit `resolve: true` still waits and still throws.
+
 ## 1.18.1 — 2026-11-29
 
 ### Documentation

@@ -148,3 +148,39 @@ test('format: "tokens" is name → value per mode with aliases followed, and the
   assert.equal(answer.complete, true)
   assert.equal(answer.unresolved, undefined)
 })
+
+/* A library alias whose lookup never answers (its library stopped publishing it), or a Figma app
+ * that lost its server: the compact default looks those up on its own, so it must not wait on
+ * them or fail on them. An explicit `resolve: true` keeps the old contract. */
+function installUnreachable(mode: 'hang' | 'offline') {
+  install()
+  const figma = (globalThis as { figma: { variables: Record<string, unknown> } }).figma
+  const original = figma.variables.getVariableByIdAsync as (id: string) => Promise<unknown>
+  figma.variables.getVariableByIdAsync = (id: string) => {
+    if (mode === 'offline') return Promise.reject(new Error('Unable to establish connection to Figma after 10 seconds'))
+    return id === 'V:lib' ? new Promise(() => {}) : original(id)
+  }
+}
+
+test('a library alias that never answers: the compact read still answers, counted, the alias left as a ref', async () => {
+  installUnreachable('hang')
+  const started = Date.now()
+  const answer = await run({ maxBytes: 0 })
+  assert.ok(Date.now() - started < 6_000, `answered in ${Date.now() - started} ms`)
+  assert.ok(answer.unreached >= 1, 'the lookups it gave up on are counted')
+  assert.equal(typeof answer.unreachedNote, 'string')
+  const values = answer.collections[0].variables[0].values
+  assert.deepEqual(values.Dark, { ref: 'V:lib' }, 'the unanswered alias stays a bare ref')
+  assert.deepEqual(values.Light, { ref: 'gray/590', value: '#FBFBFB' }, 'a local alias still resolves to hex')
+})
+
+test('Figma offline: the compact read answers from the local snapshot; resolve: true still throws', async () => {
+  installUnreachable('offline')
+  const answer = await run({ maxBytes: 0 })
+  assert.equal(answer.total, 61)
+  assert.equal(answer.collections[1].variables[0].value, '#000000')
+  assert.ok(answer.unreached >= 1)
+  const tokens = await run({ format: 'tokens', collection: 'Theme', maxBytes: 0 })
+  assert.ok(tokens.unreached >= 1, 'tokens says so too')
+  await assert.rejects(run({ resolve: true, maxBytes: 0 }), /Unable to establish connection/)
+})
