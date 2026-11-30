@@ -3337,6 +3337,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       function escapeHtml(text) {
         return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       }
+      // For a value between double quotes (value="…", data-*="…"): escapeHtml leaves `"` alone,
+      // and a quote in a stored name or id would close the attribute.
+      function escapeAttr(text) {
+        return escapeHtml(String(text)).replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+      }
 
       // Approach A (Framify pattern): source videos the Figma API refuses to export are attached
       // by the user. `preAttachedVideos` (zip path 'static/img/<file>.mp4' → Uint8Array) persists
@@ -3782,7 +3787,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             options.push([item.from.address, item.from.name])
           }
         })
-        select.innerHTML = options.map(function (o) { return '<option value="' + escapeHtml(o[0]) + '">' + escapeHtml(o[1]) + '</option>' }).join('')
+        select.innerHTML = options.map(function (o) { return '<option value="' + escapeAttr(o[0]) + '">' + escapeHtml(o[1]) + '</option>' }).join('')
         if (options.some(function (o) { return o[0] === current })) select.value = current
       }
 
@@ -3816,23 +3821,23 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           var cls = 'mail-item' + (item.forMe && !item.read ? ' unread' : '') + (item.mine ? ' mine' : '') + (item.thread && byId[item.thread] ? ' reply' : '')
           var to = item.to.map(mailName).join(', ')
           var meta = '<b>' + escapeHtml(item.mine ? 'You' : item.from.name) + '</b><span>→ ' + escapeHtml(to) + '</span>' +
-            (item.kind !== 'note' ? '<span class="mail-kind ' + item.kind + '">' + item.kind + '</span>' : '') +
+            (item.kind !== 'note' ? '<span class="mail-kind ' + escapeAttr(item.kind) + '">' + escapeHtml(item.kind) + '</span>' : '') +
             '<span>· ' + mailAgo(item.at) + ' · ' + mailLeft(item.expiresAt) + '</span>'
           var nodes = item.nodes && item.nodes.length
             ? '<div class="mail-nodes">' + item.nodes.map(function (node) {
-                return '<button type="button" data-mail-focus="' + escapeHtml(node.id) + '" title="Show on the canvas">◇ ' + escapeHtml(node.name) + '</button>'
+                return '<button type="button" data-mail-focus="' + escapeAttr(node.id) + '" title="Show on the canvas">◇ ' + escapeHtml(node.name) + '</button>'
               }).join('') + '</div>'
             : ''
           var actions = []
           if (item.kind === 'request') {
             if (item.decision) {
-              actions.push('<span class="mail-decision ' + item.decision.decision + '">' + (item.decision.decision === 'approved' ? 'Approved' : 'Declined') + ' by ' + escapeHtml(item.decision.by.name) + '</span>')
+              actions.push('<span class="mail-decision ' + escapeAttr(item.decision.decision) + '">' + (item.decision.decision === 'approved' ? 'Approved' : 'Declined') + ' by ' + escapeHtml(item.decision.by.name) + '</span>')
             } else if (item.canDecide) {
-              actions.push('<button class="btn ghost" type="button" data-mail-decide="approved" data-id="' + item.id + '">Approve</button>')
-              actions.push('<button class="btn ghost" type="button" data-mail-decide="declined" data-id="' + item.id + '">Decline</button>')
+              actions.push('<button class="btn ghost" type="button" data-mail-decide="approved" data-id="' + escapeAttr(item.id) + '">Approve</button>')
+              actions.push('<button class="btn ghost" type="button" data-mail-decide="declined" data-id="' + escapeAttr(item.id) + '">Decline</button>')
             } else actions.push('<span>Waiting for an answer</span>')
           }
-          if (!item.mine) actions.push('<button class="btn ghost" type="button" data-mail-reply="' + item.id + '">Reply</button>')
+          if (!item.mine) actions.push('<button class="btn ghost" type="button" data-mail-reply="' + escapeAttr(item.id) + '">Reply</button>')
           if (item.mine && item.readBy.length) actions.push('<span>Read by ' + escapeHtml(item.readBy.map(function (r) { return r.name }).join(', ')) + '</span>')
           return '<div class="' + cls + '"><div class="mail-meta">' + meta + '</div><p class="mail-text">' + escapeHtml(item.text) + '</p>' + nodes +
             (actions.length ? '<div class="mail-actions">' + actions.join('') + '</div>' : '') + '</div>'

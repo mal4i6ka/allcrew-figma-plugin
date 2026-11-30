@@ -41081,6 +41081,17 @@ ${lines.join("\n")}
     if (failed2) throw new Error(`"${command}" failed: ${String((_b = (_a = failed2.reason) != null ? _a : failed2.message) != null ? _b : "no reason given")}`);
     return capture.replies;
   }
+  function redactSecrets(value2) {
+    if (Array.isArray(value2)) return value2.map(redactSecrets);
+    if (typeof value2 !== "object" || value2 === null) return value2;
+    const proto = Object.getPrototypeOf(value2);
+    if (proto !== Object.prototype && proto !== null) return value2;
+    const out = {};
+    for (const [key, entry] of Object.entries(value2)) {
+      out[key] = key === "secret" ? entry === void 0 || entry === null || entry === "" ? "" : "(hidden)" : redactSecrets(entry);
+    }
+    return out;
+  }
   function pluginOps(commands = UI_COMMANDS) {
     const all = () => [...commands, ...moduleCommands()];
     const lookup = (name) => {
@@ -41239,7 +41250,7 @@ ${lines.join("\n")}
           if (refusal && capture.replies.length === 1) {
             throw new Error(`"${command}" declined: ${String((_d = refusal.reason) != null ? _d : "no reason given")}`);
           }
-          const digest = digestReplies(capture.replies, __spreadProps(__spreadValues({}, DEFAULT_DIGEST_BUDGET), { keep: params.keep }));
+          const digest = digestReplies(capture.replies.map(redactSecrets), __spreadProps(__spreadValues({}, DEFAULT_DIGEST_BUDGET), { keep: params.keep }));
           return __spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadProps(__spreadValues(__spreadValues(__spreadValues({
             command,
             access: (_e = def == null ? void 0 : def.access) != null ? _e : "write"
@@ -42795,6 +42806,233 @@ ${lines.join("\n")}
     }
   ];
 
+  // src/mail/mailbox.ts
+  var MAIL_PREFIX = "mail:";
+  var MSG = "mail:msg:";
+  var ACK = "mail:ack:";
+  var DEC = "mail:dec:";
+  var MAX_TEXT_BYTES = 8 * 1024;
+  var MAILBOX_BUDGET_BYTES = 512 * 1024;
+  var DEFAULT_TTL_MS = 24 * 60 * 60 * 1e3;
+  var MAX_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
+  var MIN_TTL_MS = 60 * 1e3;
+  var READ_GRACE_MS = 10 * 60 * 1e3;
+  var MAX_NODES2 = 20;
+  var MAX_TO = 20;
+  var MAIL_KINDS = ["note", "request", "reply"];
+  var ADDRESS = /^(\*|(user|agent):[A-Za-z0-9_-]{1,64})$/;
+  function isAddress(raw) {
+    return typeof raw === "string" && ADDRESS.test(raw);
+  }
+  function identity(user) {
+    var _a;
+    const id = String((_a = user == null ? void 0 : user.id) != null ? _a : "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "anonymous";
+    return {
+      user: `user:${id}`,
+      agent: `agent:${id}`,
+      name: String((user == null ? void 0 : user.name) || "Someone"),
+      session: typeof (user == null ? void 0 : user.sessionId) === "number" ? user.sessionId : null
+    };
+  }
+  var messageKey = (id) => MSG + id;
+  var receiptKey = (id, reader) => `${ACK}${id}:${reader}`;
+  var decisionKey = (id) => DEC + id;
+  function receiptParts(key) {
+    const rest = key.slice(ACK.length);
+    const colon = rest.indexOf(":");
+    return colon < 0 ? null : { id: rest.slice(0, colon), reader: rest.slice(colon + 1) };
+  }
+  function newMessageId(now, random) {
+    let tail = "";
+    for (let i = 0; i < 6; i++) tail += Math.floor(random() * 36).toString(36);
+    return `${now.toString(36)}-${tail}`;
+  }
+  function utf8Bytes3(text6) {
+    var _a;
+    let bytes = 0;
+    for (const char of text6) {
+      const code = (_a = char.codePointAt(0)) != null ? _a : 0;
+      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+    }
+    return bytes;
+  }
+  function parse(raw) {
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+  var MESSAGE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+  var NODE_ID = /^[A-Za-z0-9:;_-]{1,256}$/;
+  var isTime = (value2) => typeof value2 === "number" && Number.isFinite(value2);
+  var isAddressList = (value2, max) => Array.isArray(value2) && value2.length <= max && value2.every(isAddress);
+  function isMessageId(raw) {
+    return typeof raw === "string" && MESSAGE_ID.test(raw);
+  }
+  function isMessage(value2) {
+    if (typeof value2 !== "object" || value2 === null) return false;
+    const m = value2;
+    const from = m.from;
+    return m.v === 1 && isMessageId(m.id) && isTime(m.at) && isTime(m.expiresAt) && typeof from === "object" && from !== null && isAddress(from.address) && typeof from.name === "string" && (from.session === null || isTime(from.session)) && isAddressList(m.to, MAX_TO) && m.to.length > 0 && // `*` expands to the people in the file, so the audience is not bounded by MAX_TO.
+    isAddressList(m.audience, 1e3) && !m.audience.includes("*") && MAIL_KINDS.includes(m.kind) && (m.thread === void 0 || isMessageId(m.thread)) && typeof m.text === "string" && utf8Bytes3(m.text) <= MAX_TEXT_BYTES && (m.nodes === void 0 || Array.isArray(m.nodes) && m.nodes.length <= MAX_NODES2 && m.nodes.every((node) => typeof node === "object" && node !== null && typeof node.id === "string" && NODE_ID.test(node.id) && typeof node.name === "string"));
+  }
+  function isReceipt(value2) {
+    const r = value2;
+    return typeof r === "object" && r !== null && isTime(r.at) && typeof r.name === "string";
+  }
+  function isDecision(value2) {
+    const d = value2;
+    return typeof d === "object" && d !== null && (d.decision === "approved" || d.decision === "declined") && typeof d.by === "object" && d.by !== null && isAddress(d.by.address) && typeof d.by.name === "string" && isTime(d.at) && (d.note === void 0 || typeof d.note === "string");
+  }
+  function readMailbox(entries) {
+    const messages = [];
+    const receipts = /* @__PURE__ */ new Map();
+    const decisions = /* @__PURE__ */ new Map();
+    for (const [key, raw] of Object.entries(entries)) {
+      if (key.startsWith(MSG)) {
+        const message = parse(raw);
+        if (isMessage(message) && message.id === key.slice(MSG.length)) messages.push(message);
+      } else if (key.startsWith(ACK)) {
+        const parts = receiptParts(key);
+        const receipt = parse(raw);
+        if (!parts || !isMessageId(parts.id) || !isAddress(parts.reader) || !isReceipt(receipt)) continue;
+        if (!receipts.has(parts.id)) receipts.set(parts.id, /* @__PURE__ */ new Map());
+        receipts.get(parts.id).set(parts.reader, receipt);
+      } else if (key.startsWith(DEC)) {
+        const id = key.slice(DEC.length);
+        const decision = parse(raw);
+        if (isMessageId(id) && isDecision(decision)) decisions.set(id, decision);
+      }
+    }
+    messages.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+    return { messages, receipts, decisions };
+  }
+  function compose(draft, from, now, people2, random) {
+    var _a, _b, _c, _d;
+    const toList = (Array.isArray(draft.to) ? draft.to : [(_a = draft.to) != null ? _a : "*"]).map(String);
+    if (toList.length === 0) throw new Error('say who it is for: "*" (everyone), "user:<id>" or "agent:<id>"');
+    if (toList.length > MAX_TO) throw new Error(`at most ${MAX_TO} recipients`);
+    const bad = toList.filter((address) => !isAddress(address));
+    if (bad.length > 0) throw new Error(`not an address: ${bad.join(", ")} \u2014 use "*", "user:<id>" or "agent:<id>"`);
+    const to = [...new Set(toList)];
+    const text6 = String((_b = draft.text) != null ? _b : "").trim();
+    if (text6 === "") throw new Error("the message is empty");
+    const bytes = utf8Bytes3(text6);
+    if (bytes > MAX_TEXT_BYTES) throw new Error(`the message is ${bytes} bytes; the limit is ${MAX_TEXT_BYTES} \u2014 link to a frame or a page instead of pasting it`);
+    const kind = (_c = draft.kind) != null ? _c : "note";
+    if (!MAIL_KINDS.includes(kind)) throw new Error(`kind is one of ${MAIL_KINDS.join(", ")}`);
+    const thread = draft.thread === void 0 || draft.thread === null || draft.thread === "" ? void 0 : String(draft.thread);
+    if (kind === "reply" && !thread) throw new Error("a reply names the message it answers in `thread`");
+    if (thread !== void 0 && !isMessageId(thread)) throw new Error("`thread` is the id of the message it answers");
+    const hours = draft.ttlHours === void 0 || draft.ttlHours === null || draft.ttlHours === "" ? null : Number(draft.ttlHours);
+    if (hours !== null && !Number.isFinite(hours)) throw new Error("ttlHours is a number of hours");
+    const ttl = hours === null ? DEFAULT_TTL_MS : Math.min(MAX_TTL_MS, Math.max(MIN_TTL_MS, hours * 60 * 60 * 1e3));
+    const audience = /* @__PURE__ */ new Set();
+    for (const address of to) {
+      if (address === "*") people2.forEach((person) => audience.add(person));
+      else audience.add(address);
+    }
+    audience.delete(from.address);
+    const nodes = ((_d = draft.nodes) != null ? _d : []).slice(0, MAX_NODES2).map((node) => ({ id: String(node.id), name: String(node.name).slice(0, 120) }));
+    return __spreadValues(__spreadProps(__spreadValues({
+      v: 1,
+      id: newMessageId(now, random),
+      at: now,
+      expiresAt: now + ttl,
+      from,
+      to,
+      audience: [...audience],
+      kind
+    }, thread ? { thread } : {}), {
+      text: text6
+    }), nodes.length > 0 ? { nodes } : {});
+  }
+  function planPrune(entries, now, budget = MAILBOX_BUDGET_BYTES) {
+    var _a, _b, _c, _d;
+    const remove = /* @__PURE__ */ new Set();
+    const box2 = readMailbox(entries);
+    const alive = /* @__PURE__ */ new Set();
+    let expired = 0;
+    let read = 0;
+    const dropMessage = (id) => {
+      var _a2, _b2;
+      remove.add(messageKey(id));
+      remove.add(decisionKey(id));
+      for (const reader of (_b2 = (_a2 = box2.receipts.get(id)) == null ? void 0 : _a2.keys()) != null ? _b2 : []) remove.add(receiptKey(id, reader));
+    };
+    for (const message of box2.messages) {
+      if (message.expiresAt <= now) {
+        dropMessage(message.id);
+        expired++;
+        continue;
+      }
+      const receipts = box2.receipts.get(message.id);
+      const readers = message.audience;
+      const everyoneRead = readers.length > 0 && readers.every((reader) => receipts == null ? void 0 : receipts.has(reader));
+      const settled = message.kind !== "request" || box2.decisions.has(message.id);
+      if (everyoneRead && settled) {
+        const last = Math.max(...readers.map((reader) => receipts.get(reader).at), (_b = (_a = box2.decisions.get(message.id)) == null ? void 0 : _a.at) != null ? _b : 0);
+        if (last + READ_GRACE_MS <= now) {
+          dropMessage(message.id);
+          read++;
+          continue;
+        }
+      }
+      alive.add(message.id);
+    }
+    for (const key of Object.keys(entries)) {
+      if (!key.startsWith(MAIL_PREFIX) || remove.has(key)) continue;
+      if (key.startsWith(MSG)) {
+        if (!alive.has(key.slice(MSG.length))) remove.add(key);
+      } else if (key.startsWith(ACK)) {
+        const parts = receiptParts(key);
+        if (!parts || !alive.has(parts.id)) remove.add(key);
+      } else if (key.startsWith(DEC)) {
+        if (!alive.has(key.slice(DEC.length))) remove.add(key);
+      } else remove.add(key);
+    }
+    let size = 0;
+    for (const [key, value2] of Object.entries(entries)) if (key.startsWith(MAIL_PREFIX) && !remove.has(key)) size += key.length + utf8Bytes3(value2);
+    let evicted = 0;
+    for (const message of box2.messages) {
+      if (size <= budget) break;
+      if (!alive.has(message.id)) continue;
+      for (const key of [messageKey(message.id), decisionKey(message.id), ...[...(_d = (_c = box2.receipts.get(message.id)) == null ? void 0 : _c.keys()) != null ? _d : []].map((reader) => receiptKey(message.id, reader))]) {
+        if (key in entries && !remove.has(key)) {
+          size -= key.length + utf8Bytes3(entries[key]);
+          remove.add(key);
+        }
+      }
+      alive.delete(message.id);
+      evicted++;
+    }
+    return { remove: [...remove], expired, read, evicted };
+  }
+  function viewFor(box2, me, as, now, all = false) {
+    var _a;
+    const self = as === "user" ? me.user : me.agent;
+    const items = [];
+    for (const message of box2.messages) {
+      if (message.expiresAt <= now) continue;
+      const mine = message.from.address === self && message.from.session === me.session;
+      const forMe = !mine && (message.to.includes(self) || message.to.includes("*"));
+      if (!all && !mine && !forMe) continue;
+      const receipts = box2.receipts.get(message.id);
+      items.push(__spreadValues(__spreadProps(__spreadValues({}, message), {
+        mine,
+        forMe,
+        read: mine || Boolean(receipts == null ? void 0 : receipts.has(self)),
+        readBy: [...(_a = receipts == null ? void 0 : receipts.entries()) != null ? _a : []].map(([address, receipt]) => ({ address, name: receipt.name, at: receipt.at }))
+      }), box2.decisions.has(message.id) ? { decision: box2.decisions.get(message.id) } : {}));
+    }
+    return items;
+  }
+  function mayDecide(message, me) {
+    const fromHere = (message.from.address === me.user || message.from.address === me.agent) && message.from.session === me.session;
+    return message.kind === "request" && !fromHere && (message.to.includes(me.user) || message.to.includes(me.agent) || message.to.includes("*"));
+  }
+
   // src/agent/data-ops.ts
   async function carrierOf(raw) {
     const id = String(raw != null ? raw : "");
@@ -42808,6 +43046,15 @@ ${lines.join("\n")}
     const namespace = String(raw);
     if (!/^[A-Za-z0-9_.-]{3,}$/.test(namespace)) throw new Error("namespace must be at least 3 letters, digits, dots, dashes or underscores");
     return namespace;
+  }
+  function refusedDataWrite(namespace, key) {
+    if (namespace === null && key.startsWith(MAIL_PREFIX)) {
+      return `"${MAIL_PREFIX}" keys are the file's mailbox \u2014 send, acknowledge and decide with inbox.send / inbox.ack, not raw plugin data`;
+    }
+    if (namespace === FILE_DOCS_NAMESPACE) {
+      return `the "${FILE_DOCS_NAMESPACE}" namespace holds the file's docs and token settings \u2014 write it with docs.write, docs.configure or tokens.configure`;
+    }
+    return null;
   }
   function entriesOf(node, namespace) {
     const entries = {};
@@ -42882,7 +43129,7 @@ ${lines.join("\n")}
     {
       name: "data.set",
       summary: "Write one plugin-data entry on a node or the file; an empty value removes it.",
-      agent: "Plugin data travels with the file: every collaborator\u2019s client receives it, it enters version history and undo, and anyone who can edit the file can read it back \u2014 never store a secret. One entry is at most 100 kB. Without `namespace` only this plugin can read the entry; with one, any plugin can.",
+      agent: "Plugin data travels with the file: every collaborator\u2019s client receives it, it enters version history and undo, and anyone who can edit the file can read it back \u2014 never store a secret. One entry is at most 100 kB. Without `namespace` only this plugin can read the entry; with one, any plugin can. Refused: `mail:` keys in the private store (use inbox.*) and the shared docs namespace (use docs.write / docs.configure / tokens.configure).",
       mutates: true,
       params: {
         nodeId: { type: "string", description: "The node to write on; omitted or `root` writes on the document itself." },
@@ -42895,6 +43142,8 @@ ${lines.join("\n")}
         const namespace = namespaceOf(params.namespace);
         const key = String(params.key);
         const value2 = String(params.value);
+        const refused = refusedDataWrite(namespace, key);
+        if (refused) throw new Error(refused);
         if (namespace) node.setSharedPluginData(namespace, key, value2);
         else node.setPluginData(key, value2);
         return __spreadProps(__spreadValues({ nodeId: node.id, key }, namespace ? { namespace } : {}), { bytes: value2.length, removed: value2 === "" });
@@ -43715,215 +43964,6 @@ ${lines.join("\n")}
       }
     }
   ];
-
-  // src/mail/mailbox.ts
-  var MAIL_PREFIX = "mail:";
-  var MSG = "mail:msg:";
-  var ACK = "mail:ack:";
-  var DEC = "mail:dec:";
-  var MAX_TEXT_BYTES = 8 * 1024;
-  var MAILBOX_BUDGET_BYTES = 512 * 1024;
-  var DEFAULT_TTL_MS = 24 * 60 * 60 * 1e3;
-  var MAX_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
-  var MIN_TTL_MS = 60 * 1e3;
-  var READ_GRACE_MS = 10 * 60 * 1e3;
-  var MAX_NODES2 = 20;
-  var MAX_TO = 20;
-  var MAIL_KINDS = ["note", "request", "reply"];
-  var ADDRESS = /^(\*|(user|agent):[A-Za-z0-9_-]{1,64})$/;
-  function isAddress(raw) {
-    return typeof raw === "string" && ADDRESS.test(raw);
-  }
-  function identity(user) {
-    var _a;
-    const id = String((_a = user == null ? void 0 : user.id) != null ? _a : "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "anonymous";
-    return {
-      user: `user:${id}`,
-      agent: `agent:${id}`,
-      name: String((user == null ? void 0 : user.name) || "Someone"),
-      session: typeof (user == null ? void 0 : user.sessionId) === "number" ? user.sessionId : null
-    };
-  }
-  var messageKey = (id) => MSG + id;
-  var receiptKey = (id, reader) => `${ACK}${id}:${reader}`;
-  var decisionKey = (id) => DEC + id;
-  function receiptParts(key) {
-    const rest = key.slice(ACK.length);
-    const colon = rest.indexOf(":");
-    return colon < 0 ? null : { id: rest.slice(0, colon), reader: rest.slice(colon + 1) };
-  }
-  function newMessageId(now, random) {
-    let tail = "";
-    for (let i = 0; i < 6; i++) tail += Math.floor(random() * 36).toString(36);
-    return `${now.toString(36)}-${tail}`;
-  }
-  function utf8Bytes3(text6) {
-    var _a;
-    let bytes = 0;
-    for (const char of text6) {
-      const code = (_a = char.codePointAt(0)) != null ? _a : 0;
-      bytes += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
-    }
-    return bytes;
-  }
-  function parse(raw) {
-    try {
-      return JSON.parse(raw);
-    } catch (e) {
-      return null;
-    }
-  }
-  function isMessage(value2) {
-    const m = value2;
-    return Boolean(
-      m && m.v === 1 && typeof m.id === "string" && typeof m.at === "number" && typeof m.expiresAt === "number" && m.from && typeof m.from.address === "string" && Array.isArray(m.to) && Array.isArray(m.audience) && typeof m.text === "string" && MAIL_KINDS.includes(m.kind)
-    );
-  }
-  function readMailbox(entries) {
-    const messages = [];
-    const receipts = /* @__PURE__ */ new Map();
-    const decisions = /* @__PURE__ */ new Map();
-    for (const [key, raw] of Object.entries(entries)) {
-      if (key.startsWith(MSG)) {
-        const message = parse(raw);
-        if (isMessage(message) && message.id === key.slice(MSG.length)) messages.push(message);
-      } else if (key.startsWith(ACK)) {
-        const parts = receiptParts(key);
-        const receipt = parse(raw);
-        if (!parts || !receipt) continue;
-        if (!receipts.has(parts.id)) receipts.set(parts.id, /* @__PURE__ */ new Map());
-        receipts.get(parts.id).set(parts.reader, receipt);
-      } else if (key.startsWith(DEC)) {
-        const decision = parse(raw);
-        if (decision) decisions.set(key.slice(DEC.length), decision);
-      }
-    }
-    messages.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
-    return { messages, receipts, decisions };
-  }
-  function compose(draft, from, now, people2, random) {
-    var _a, _b, _c, _d;
-    const toList = (Array.isArray(draft.to) ? draft.to : [(_a = draft.to) != null ? _a : "*"]).map(String);
-    if (toList.length === 0) throw new Error('say who it is for: "*" (everyone), "user:<id>" or "agent:<id>"');
-    if (toList.length > MAX_TO) throw new Error(`at most ${MAX_TO} recipients`);
-    const bad = toList.filter((address) => !isAddress(address));
-    if (bad.length > 0) throw new Error(`not an address: ${bad.join(", ")} \u2014 use "*", "user:<id>" or "agent:<id>"`);
-    const to = [...new Set(toList)];
-    const text6 = String((_b = draft.text) != null ? _b : "").trim();
-    if (text6 === "") throw new Error("the message is empty");
-    const bytes = utf8Bytes3(text6);
-    if (bytes > MAX_TEXT_BYTES) throw new Error(`the message is ${bytes} bytes; the limit is ${MAX_TEXT_BYTES} \u2014 link to a frame or a page instead of pasting it`);
-    const kind = (_c = draft.kind) != null ? _c : "note";
-    if (!MAIL_KINDS.includes(kind)) throw new Error(`kind is one of ${MAIL_KINDS.join(", ")}`);
-    const thread = draft.thread === void 0 || draft.thread === null || draft.thread === "" ? void 0 : String(draft.thread);
-    if (kind === "reply" && !thread) throw new Error("a reply names the message it answers in `thread`");
-    const hours = draft.ttlHours === void 0 || draft.ttlHours === null || draft.ttlHours === "" ? null : Number(draft.ttlHours);
-    if (hours !== null && !Number.isFinite(hours)) throw new Error("ttlHours is a number of hours");
-    const ttl = hours === null ? DEFAULT_TTL_MS : Math.min(MAX_TTL_MS, Math.max(MIN_TTL_MS, hours * 60 * 60 * 1e3));
-    const audience = /* @__PURE__ */ new Set();
-    for (const address of to) {
-      if (address === "*") people2.forEach((person) => audience.add(person));
-      else audience.add(address);
-    }
-    audience.delete(from.address);
-    const nodes = ((_d = draft.nodes) != null ? _d : []).slice(0, MAX_NODES2).map((node) => ({ id: String(node.id), name: String(node.name).slice(0, 120) }));
-    return __spreadValues(__spreadProps(__spreadValues({
-      v: 1,
-      id: newMessageId(now, random),
-      at: now,
-      expiresAt: now + ttl,
-      from,
-      to,
-      audience: [...audience],
-      kind
-    }, thread ? { thread } : {}), {
-      text: text6
-    }), nodes.length > 0 ? { nodes } : {});
-  }
-  function planPrune(entries, now, budget = MAILBOX_BUDGET_BYTES) {
-    var _a, _b, _c, _d;
-    const remove = /* @__PURE__ */ new Set();
-    const box2 = readMailbox(entries);
-    const alive = /* @__PURE__ */ new Set();
-    let expired = 0;
-    let read = 0;
-    const dropMessage = (id) => {
-      var _a2, _b2;
-      remove.add(messageKey(id));
-      remove.add(decisionKey(id));
-      for (const reader of (_b2 = (_a2 = box2.receipts.get(id)) == null ? void 0 : _a2.keys()) != null ? _b2 : []) remove.add(receiptKey(id, reader));
-    };
-    for (const message of box2.messages) {
-      if (message.expiresAt <= now) {
-        dropMessage(message.id);
-        expired++;
-        continue;
-      }
-      const receipts = box2.receipts.get(message.id);
-      const readers = message.audience;
-      const everyoneRead = readers.length > 0 && readers.every((reader) => receipts == null ? void 0 : receipts.has(reader));
-      const settled = message.kind !== "request" || box2.decisions.has(message.id);
-      if (everyoneRead && settled) {
-        const last = Math.max(...readers.map((reader) => receipts.get(reader).at), (_b = (_a = box2.decisions.get(message.id)) == null ? void 0 : _a.at) != null ? _b : 0);
-        if (last + READ_GRACE_MS <= now) {
-          dropMessage(message.id);
-          read++;
-          continue;
-        }
-      }
-      alive.add(message.id);
-    }
-    for (const key of Object.keys(entries)) {
-      if (!key.startsWith(MAIL_PREFIX) || remove.has(key)) continue;
-      if (key.startsWith(MSG)) {
-        if (!alive.has(key.slice(MSG.length))) remove.add(key);
-      } else if (key.startsWith(ACK)) {
-        const parts = receiptParts(key);
-        if (!parts || !alive.has(parts.id)) remove.add(key);
-      } else if (key.startsWith(DEC)) {
-        if (!alive.has(key.slice(DEC.length))) remove.add(key);
-      } else remove.add(key);
-    }
-    let size = 0;
-    for (const [key, value2] of Object.entries(entries)) if (key.startsWith(MAIL_PREFIX) && !remove.has(key)) size += key.length + utf8Bytes3(value2);
-    let evicted = 0;
-    for (const message of box2.messages) {
-      if (size <= budget) break;
-      if (!alive.has(message.id)) continue;
-      for (const key of [messageKey(message.id), decisionKey(message.id), ...[...(_d = (_c = box2.receipts.get(message.id)) == null ? void 0 : _c.keys()) != null ? _d : []].map((reader) => receiptKey(message.id, reader))]) {
-        if (key in entries && !remove.has(key)) {
-          size -= key.length + utf8Bytes3(entries[key]);
-          remove.add(key);
-        }
-      }
-      alive.delete(message.id);
-      evicted++;
-    }
-    return { remove: [...remove], expired, read, evicted };
-  }
-  function viewFor(box2, me, as, now, all = false) {
-    var _a;
-    const self = as === "user" ? me.user : me.agent;
-    const items = [];
-    for (const message of box2.messages) {
-      if (message.expiresAt <= now) continue;
-      const mine = message.from.address === self && message.from.session === me.session;
-      const forMe = !mine && (message.to.includes(self) || message.to.includes("*"));
-      if (!all && !mine && !forMe) continue;
-      const receipts = box2.receipts.get(message.id);
-      items.push(__spreadValues(__spreadProps(__spreadValues({}, message), {
-        mine,
-        forMe,
-        read: mine || Boolean(receipts == null ? void 0 : receipts.has(self)),
-        readBy: [...(_a = receipts == null ? void 0 : receipts.entries()) != null ? _a : []].map(([address, receipt]) => ({ address, name: receipt.name, at: receipt.at }))
-      }), box2.decisions.has(message.id) ? { decision: box2.decisions.get(message.id) } : {}));
-    }
-    return items;
-  }
-  function mayDecide(message, me) {
-    const fromHere = (message.from.address === me.user || message.from.address === me.agent) && message.from.session === me.session;
-    return message.kind === "request" && !fromHere && (message.to.includes(me.user) || message.to.includes(me.agent) || message.to.includes("*"));
-  }
 
   // src/mail/store.ts
   var POLL_MS = 750;
@@ -50204,6 +50244,14 @@ figma make deploy --build-dir dist
   function anchorSlug2(text6) {
     return text6.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
   }
+  function anchorSlugs(text6) {
+    const github = anchorSlug2(text6);
+    const collapsed = collapseSlug(github);
+    return collapsed !== "" && collapsed !== github ? [github, collapsed] : [github];
+  }
+  function collapseSlug(slug3) {
+    return slug3.replace(/-{2,}/g, "-").replace(/^-+|-+$/g, "");
+  }
   function plainText(runs) {
     return runs.map((run) => run.text).join("");
   }
@@ -50387,7 +50435,8 @@ figma make deploy --build-dir dist
       const heading = HEADING.exec(line);
       if (heading) {
         const runs = parseInline(heading[2]);
-        blocks2.push({ kind: "heading", level: heading[1].length, runs, slug: anchorSlug2(plainText(runs)) });
+        const slugs = anchorSlugs(plainText(runs));
+        blocks2.push({ kind: "heading", level: heading[1].length, runs, slug: slugs[0], slugs });
         i++;
         continue;
       }
@@ -50700,7 +50749,7 @@ figma make deploy --build-dir dist
             rule.fills = solid6(BORDER);
             fill(node, rule);
           }
-          if (!ctx.anchors.has(block3.slug)) ctx.anchors.set(block3.slug, node.id);
+          registerHeading(ctx.anchors, block3.slugs, node.id);
           if (ctx.pendingAnchor) ctx.anchors.set(ctx.pendingAnchor, node.id);
           ctx.pendingAnchor = null;
           break;
@@ -50782,8 +50831,20 @@ figma make deploy --build-dir dist
     existing.set(name, frame3);
     return frame3;
   }
+  function registerHeading(anchors, slugs, nodeId) {
+    for (const slug3 of slugs) if (slug3 !== "" && !anchors.has(slug3)) anchors.set(slug3, nodeId);
+  }
+  function anchorTarget(anchors, anchor) {
+    var _a, _b;
+    let decoded = anchor;
+    try {
+      decoded = decodeURIComponent(anchor);
+    } catch (e) {
+    }
+    return (_b = (_a = anchors.get(decoded)) != null ? _a : anchors.get(decoded.toLowerCase())) != null ? _b : anchors.get(collapseSlug(decoded.toLowerCase()));
+  }
   async function placeDocs(docs, images = {}) {
-    var _a;
+    var _a, _b, _c, _d;
     if (docs.length === 0) throw new Error("no Markdown documents to place \u2014 export with Documentation on first");
     const page = await docsPage();
     const fonts = await loadFonts4();
@@ -50824,28 +50885,39 @@ figma make deploy --build-dir dist
       placed.push({ name: doc.name, id: frame3.id, blocks: shown.length, omitted: blocks2.length - shown.length });
     }
     const names = [...existing.keys()];
+    const SAMPLE = 10;
+    const links = { attached: 0, nowhere: 0, refused: 0 };
     for (const ctx of contexts) {
       for (const link of ctx.links) {
         let target = null;
         if (/^(https?:|mailto:)/i.test(link.href)) target = { type: "URL", value: link.href };
         else if (link.href.startsWith("#")) {
-          const id = ctx.anchors.get(link.href.slice(1));
+          const id = anchorTarget(ctx.anchors, link.href.slice(1));
           if (id) target = { type: "NODE", value: id };
         } else {
           const doc = linkedDoc(link.href, names);
           const frame3 = doc && existing.get(doc.name);
-          const anchored = doc && doc.anchor ? (_a = contexts.find((other) => other.name === doc.name)) == null ? void 0 : _a.anchors.get(doc.anchor) : void 0;
+          const anchored = doc && doc.anchor ? anchorTarget((_b = (_a = contexts.find((other) => other.name === doc.name)) == null ? void 0 : _a.anchors) != null ? _b : /* @__PURE__ */ new Map(), doc.anchor) : void 0;
           if (frame3) target = { type: "NODE", value: anchored != null ? anchored : frame3.id };
         }
-        if (target) {
-          try {
-            link.node.setRangeHyperlink(link.start, link.end, target);
-          } catch (e) {
+        if (!target) {
+          links.nowhere++;
+          if (links.nowhere <= SAMPLE) ((_c = links.nowhereHrefs) != null ? _c : links.nowhereHrefs = []).push(`${ctx.name}: ${link.href}`);
+          continue;
+        }
+        try {
+          link.node.setRangeHyperlink(link.start, link.end, target);
+          links.attached++;
+        } catch (err) {
+          links.refused++;
+          if (links.refused <= SAMPLE) {
+            ;
+            ((_d = links.refusals) != null ? _d : links.refusals = []).push({ href: `${ctx.name}: ${link.href}`, reason: String((err == null ? void 0 : err.message) || err) });
           }
         }
       }
     }
-    return { page: { id: page.id, name: page.name }, docs: placed };
+    return { page: { id: page.id, name: page.name }, docs: placed, links };
   }
 
   // src/modules/run.ts
@@ -53278,7 +53350,15 @@ figma make deploy --build-dir dist
       case "SCAN_TOKENS": {
         try {
           const { artifacts, options } = await buildTokenPackage(msg);
-          postToUi({ type: "TOKENS_RESULT", summary: artifacts.summary, files: artifacts.files, options });
+          postToUi({
+            type: "TOKENS_RESULT",
+            summary: artifacts.summary,
+            files: artifacts.files,
+            options: __spreadProps(__spreadValues({}, options), {
+              agent: __spreadProps(__spreadValues({}, options.agent), { secret: "" }),
+              delivery: __spreadProps(__spreadValues({}, options.delivery), { secret: "" })
+            })
+          });
         } catch (err) {
           postToUi({ type: "TOKENS_ERROR", message: String((err == null ? void 0 : err.message) || err) });
         }
