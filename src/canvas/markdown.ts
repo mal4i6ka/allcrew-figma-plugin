@@ -28,7 +28,17 @@ export interface ListItem {
 }
 
 export type Block =
-  | { kind: 'heading'; level: number; runs: Run[]; slug: string }
+  | {
+      kind: 'heading'
+      level: number
+      runs: Run[]
+      /** GitHub's anchor. */
+      slug: string
+      /** Every anchor the heading answers to: GitHub's, then the one with runs of dashes collapsed
+       * (`ai-startups-phone-screen` for "AI startups / Phone screen"), which is what COMPONENTS.md
+       * and most generators write. */
+      slugs: string[]
+    }
   | { kind: 'paragraph'; runs: Run[] }
   | { kind: 'list'; ordered: boolean; start: number; items: ListItem[] }
   | { kind: 'code'; lang: string; text: string }
@@ -45,6 +55,18 @@ export function anchorSlug(text: string): string {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .replace(/\s/g, '-')
+}
+
+/** The anchors a heading answers to: GitHub's first, then the same with runs of dashes collapsed
+ * and none at either end, when that differs. */
+export function anchorSlugs(text: string): string[] {
+  const github = anchorSlug(text)
+  const collapsed = collapseSlug(github)
+  return collapsed !== '' && collapsed !== github ? [github, collapsed] : [github]
+}
+
+export function collapseSlug(slug: string): string {
+  return slug.replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '')
 }
 
 export function plainText(runs: readonly Run[]): string {
@@ -263,7 +285,8 @@ function parseLines(lines: string[]): Block[] {
     const heading = HEADING.exec(line)
     if (heading) {
       const runs = parseInline(heading[2])
-      blocks.push({ kind: 'heading', level: heading[1].length, runs, slug: anchorSlug(plainText(runs)) })
+      const slugs = anchorSlugs(plainText(runs))
+      blocks.push({ kind: 'heading', level: heading[1].length, runs, slug: slugs[0], slugs })
       i++
       continue
     }

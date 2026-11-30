@@ -14,7 +14,7 @@
  */
 
 import { checkpoint } from '../utils/budget.ts'
-import { parseMarkdown, plainText, type Block, type ListItem, type Run } from './markdown.ts'
+import { collapseSlug, parseMarkdown, plainText, type Block, type ListItem, type Run } from './markdown.ts'
 
 export const DOC_KEY = 'allcrewDoc'
 export const DOCS_PAGE = 'Docs'
@@ -311,7 +311,7 @@ async function blocksInto(parent: FrameNode, blocks: readonly Block[], ctx: Cont
         }
         // The heading's own slug and the `<a id>` written above it both land here; the first
         // heading with a slug keeps it, as on GitHub.
-        if (!ctx.anchors.has(block.slug)) ctx.anchors.set(block.slug, node.id)
+        registerHeading(ctx.anchors, block.slugs, node.id)
         if (ctx.pendingAnchor) ctx.anchors.set(ctx.pendingAnchor, node.id)
         ctx.pendingAnchor = null
         break
@@ -402,6 +402,36 @@ function frameFor(page: PageNode, name: string, existing: Map<string, FrameNode>
   return frame
 }
 
+/** A heading's anchors onto its layer. The first heading with a slug keeps it, as on GitHub. */
+export function registerHeading(anchors: Map<string, string>, slugs: readonly string[], nodeId: string): void {
+  for (const slug of slugs) if (slug !== '' && !anchors.has(slug)) anchors.set(slug, nodeId)
+}
+
+/** The layer an `#anchor` lands on: as written, or with its runs of dashes collapsed — a link
+ * written GitHub's way still finds a heading only known by its collapsed form. */
+export function anchorTarget(anchors: ReadonlyMap<string, string>, anchor: string): string | undefined {
+  let decoded = anchor
+  try {
+    decoded = decodeURIComponent(anchor)
+  } catch {
+    /* a stray % stays as written */
+  }
+  return anchors.get(decoded) ?? anchors.get(decoded.toLowerCase()) ?? anchors.get(collapseSlug(decoded.toLowerCase()))
+}
+
+export interface PlacedLinks {
+  /** Links that now go somewhere: a URL, a heading, another document's frame. */
+  attached: number
+  /** Links with nowhere to go on the canvas — an anchor no heading has, a file that is not a
+   * document here (tokens.css, previews/…). They keep the link colour. */
+  nowhere: number
+  /** Links Figma would not take, with its reason. */
+  refused: number
+  /** The first few of each, so the answer says which. */
+  nowhereHrefs?: string[]
+  refusals?: Array<{ href: string; reason: string }>
+}
+
 export interface PlacedDoc {
   name: string
   id: string
@@ -413,6 +443,7 @@ export interface PlacedDoc {
 export interface PlacedDocs {
   page: { id: string; name: string }
   docs: PlacedDoc[]
+  links: PlacedLinks
 }
 
 export async function placeDocs(
@@ -464,29 +495,39 @@ export async function placeDocs(
   // Links last: an index entry points at a heading further down, and DESIGN.md points at
   // COMPONENTS.md, which did not exist yet when DESIGN.md was drawn.
   const names = [...existing.keys()]
+  const SAMPLE = 10
+  const links: PlacedLinks = { attached: 0, nowhere: 0, refused: 0 }
   for (const ctx of contexts) {
     for (const link of ctx.links) {
       let target: HyperlinkTarget | null = null
       if (/^(https?:|mailto:)/i.test(link.href)) target = { type: 'URL', value: link.href }
       else if (link.href.startsWith('#')) {
-        const id = ctx.anchors.get(link.href.slice(1))
+        const id = anchorTarget(ctx.anchors, link.href.slice(1))
         if (id) target = { type: 'NODE', value: id }
       } else {
         const doc = linkedDoc(link.href, names)
         const frame = doc && existing.get(doc.name)
-        const anchored = doc && doc.anchor ? contexts.find((other) => other.name === doc.name)?.anchors.get(doc.anchor) : undefined
+        const anchored = doc && doc.anchor ? anchorTarget(contexts.find((other) => other.name === doc.name)?.anchors ?? new Map(), doc.anchor) : undefined
         if (frame) target = { type: 'NODE', value: anchored ?? frame.id }
       }
       // A link to a file of the package that is not on the canvas (tokens.css, previews/…) has
       // nowhere to go here; it keeps the link colour so the reader still sees it was one.
-      if (target) {
-        try {
-          link.node.setRangeHyperlink(link.start, link.end, target)
-        } catch {
-          /* a URL Figma refuses stays styled text */
+      if (!target) {
+        links.nowhere++
+        if (links.nowhere <= SAMPLE) (links.nowhereHrefs ??= []).push(`${ctx.name}: ${link.href}`)
+        continue
+      }
+      try {
+        link.node.setRangeHyperlink(link.start, link.end, target)
+        links.attached++
+      } catch (err) {
+        // A URL Figma refuses stays styled text; the answer says which and why.
+        links.refused++
+        if (links.refused <= SAMPLE) {
+          ;(links.refusals ??= []).push({ href: `${ctx.name}: ${link.href}`, reason: String((err as Error)?.message || err) })
         }
       }
     }
   }
-  return { page: { id: page.id, name: page.name }, docs: placed }
+  return { page: { id: page.id, name: page.name }, docs: placed, links }
 }
