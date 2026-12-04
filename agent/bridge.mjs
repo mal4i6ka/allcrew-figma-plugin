@@ -681,6 +681,128 @@ function opIsMutating(plugin, op) {
 function opEntry(plugin, op) {
   return (plugin.ops || []).find((candidate) => candidate.name === op) || null
 }
+/* ------------------------------------------------------------------- video */
+
+/** Figma's ceiling for one video, and the formats `createVideoAsync` takes. */
+export const VIDEO_MAX_BYTES = 100 * 1024 * 1024
+
+/**
+ * What a buffer is, from its first bytes — never from the file name. `path` lets an agent hand
+ * the bridge any file on this machine, and the bytes go on into a design file other people
+ * open, so only a real MP4 / MOV / WebM is ever read past the sniff.
+ */
+export function sniffVideo(buffer) {
+  if (!buffer || buffer.length < 12) return null
+  if (buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) return 'webm'
+  const box = buffer.toString('latin1', 4, 8)
+  if (box === 'ftyp') return buffer.toString('latin1', 8, 10) === 'qt' ? 'mov' : 'mp4'
+  // Older QuickTime files open with the movie or media box, no ftyp.
+  if (['moov', 'mdat', 'wide', 'free', 'skip'].includes(box)) return 'mov'
+  return null
+}
+
+/**
+ * An MP4 / MOV's display size and length, from `moov`: `mvhd` for the duration and the first
+ * `tkhd` with a size for width × height (16.16 fixed point, the box's last eight bytes in
+ * either version). The plugin cannot ask Figma — a Video carries only its hash — so this is the
+ * only place a new frame can learn how big to be. `null` when the header is not there.
+ */
+export function mp4Info(buffer) {
+  const boxes = (start, end) => {
+    const out = []
+    for (let at = start; at + 8 <= end; ) {
+      let size = buffer.readUInt32BE(at)
+      const type = buffer.toString('latin1', at + 4, at + 8)
+      let header = 8
+      if (size === 1) {
+        if (at + 16 > end) break
+        size = Number(buffer.readBigUInt64BE(at + 8))
+        header = 16
+      } else if (size === 0) size = end - at
+      if (size < header || at + size > end) break
+      out.push({ type, start: at + header, end: at + size })
+      at += size
+    }
+    return out
+  }
+  const moov = boxes(0, buffer.length).find((box) => box.type === 'moov')
+  if (!moov) return null
+  let seconds
+  let width
+  let height
+  for (const box of boxes(moov.start, moov.end)) {
+    if (box.type === 'mvhd' && seconds === undefined) {
+      const v1 = buffer[box.start] === 1
+      const scale = buffer.readUInt32BE(box.start + (v1 ? 20 : 12))
+      const length = v1 ? Number(buffer.readBigUInt64BE(box.start + 24)) : buffer.readUInt32BE(box.start + 16)
+      if (scale > 0) seconds = Math.round((length / scale) * 10) / 10
+    }
+    if (box.type === 'trak' && width === undefined) {
+      const tkhd = boxes(box.start, box.end).find((inner) => inner.type === 'tkhd')
+      if (!tkhd || tkhd.end - tkhd.start < 8) continue
+      const w = Math.round(buffer.readUInt32BE(tkhd.end - 8) / 65536)
+      const h = Math.round(buffer.readUInt32BE(tkhd.end - 4) / 65536)
+      if (w > 0 && h > 0) {
+        width = w
+        height = h
+      }
+    }
+  }
+  if (width === undefined && seconds === undefined) return null
+  return { ...(width === undefined ? {} : { width, height }), ...(seconds === undefined ? {} : { seconds }) }
+}
+
+/**
+ * `video.place` before it leaves for the plugin: `path` becomes `bytes`, and a new frame learns
+ * its size from the file. Answers `{ params, file }` (file = what was read, for the reply) or
+ * `{ error }`. Pure but for the read, which is injectable for the tests.
+ */
+export function resolveVideoParams(params, { read = (file) => fs.readFileSync(file), stat = (file) => fs.statSync(file) } = {}) {
+  const given = params && typeof params === 'object' ? { ...params } : {}
+  if (given.path === undefined && typeof given.bytes !== 'string') return { params: given }
+  if (given.path !== undefined && given.bytes !== undefined) return { error: 'name one of path or bytes, not both' }
+  if (given.path !== undefined && given.hash !== undefined) return { error: 'name one of path or hash, not both' }
+
+  let buffer
+  let file
+  if (given.path !== undefined) {
+    if (typeof given.path !== 'string' || given.path.trim() === '') return { error: '"path" must be a file path' }
+    const raw = given.path.trim()
+    const expanded = raw === '~' || raw.startsWith('~/') ? path.join(os.homedir(), raw.slice(1)) : raw
+    if (!path.isAbsolute(expanded)) return { error: `"path" must be absolute — the bridge's working directory is not yours (got ${raw})` }
+    let info
+    try {
+      info = stat(expanded)
+    } catch {
+      return { error: `no file at ${expanded}` }
+    }
+    if (!info.isFile()) return { error: `${expanded} is not a file` }
+    if (info.size === 0) return { error: `${expanded} is empty` }
+    if (info.size > VIDEO_MAX_BYTES) {
+      return { error: `${expanded} is ${(info.size / 1048576).toFixed(1)} MB — Figma takes 100 MB of video at most` }
+    }
+    buffer = read(expanded)
+    file = expanded
+    delete given.path
+  } else {
+    buffer = Buffer.from(given.bytes, 'base64')
+    if (buffer.length > VIDEO_MAX_BYTES) {
+      return { error: `the video is ${(buffer.length / 1048576).toFixed(1)} MB — Figma takes 100 MB at most` }
+    }
+  }
+
+  const kind = sniffVideo(buffer)
+  if (!kind) {
+    return { error: `${file || 'the bytes'} is not an MP4, MOV or WebM video — the only kinds Figma can play` }
+  }
+  const info = kind === 'webm' ? null : mp4Info(buffer)
+  if (file) given.bytes = buffer.toString('base64')
+  if (info && info.width && given.nodeId === undefined) {
+    if (given.width === undefined) given.width = info.width
+    if (given.height === undefined) given.height = info.height
+  }
+  return { params: given, file: { ...(file ? { path: file } : {}), kind, bytes: buffer.length, ...(info || {}) } }
+}
 
 /* ------------------------------------------------------------- param checks */
 
@@ -2908,6 +3030,21 @@ export async function runCall(body, signal) {
 
   const plugin = found.plugin
 
+  /* `video.place` names a file on THIS machine; the plugin's sandbox has no disk. Read here, so
+   * an agent hands over a path and never the megabytes. */
+  let videoFile = null
+  if (op === 'video.place') {
+    const resolved = resolveVideoParams(body.params)
+    if (resolved.error) {
+      return {
+        code: 400,
+        body: { ...fail('param_invalid', resolved.error), op, file: plugin.file, handle: plugin.handle },
+      }
+    }
+    body = { ...body, params: resolved.params }
+    videoFile = resolved.file || null
+  }
+
   /* Checked against the schema of the plugin that will actually run it, not a shared idea of
    * the op: two connected files can be running different builds, and the one being addressed
    * is the only one whose contract matters here. */
@@ -2928,6 +3065,9 @@ export async function runCall(body, signal) {
     op === 'plugin.call' && body.params?.command === 'EMIT_REACT' ? await fileKeyForPlugin(plugin) : null
   const params = withDiscoveredFileUrl(op, body.params, discoveredFileKey)
   const answer = await dispatch(plugin, op, params, signal)
+  if (videoFile && answer.ok && answer.result && typeof answer.result === 'object') {
+    answer.result = { ...answer.result, source: videoFile }
+  }
   /* The answer always names the file it came from. An agent that cannot see which document
    * replied cannot tell a right answer from a right-looking one. */
   return {

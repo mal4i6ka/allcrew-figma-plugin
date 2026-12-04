@@ -180,6 +180,12 @@ export const RECIPES = [
   },
   { ops: ['node.screenshot'], text: 'check what you drew: node.screenshot {nodeId}' },
   {
+    ops: ['video.place'],
+    text:
+      'a video on the canvas: video.place {nodeId:"<layer>", path:"/abs/clip.mp4"} swaps its image/GIF fill for the video ' +
+      '(no nodeId = a new frame at the video\'s size); the bridge reads the file, so never send the bytes yourself',
+  },
+  {
     ops: ['node.build'],
     text: 'node.build only builds node.spec\'s answer (copying layers between files) — never use it to create layers from scratch',
   },

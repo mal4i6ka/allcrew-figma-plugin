@@ -36,6 +36,7 @@ import { transitionSummary } from '../canvas/link-reader.ts'
 import { componentApi } from './component-api.ts'
 import { getNodeByIdTimed, isWarm, markWarm, noteLoad, warmPages } from './loading.ts'
 import { CONTEXT_OPS } from './context-ops.ts'
+import { VIDEO_OPS } from './video-ops.ts'
 import { EXPORT_OPS, EXPORT_PLAN_OPS } from './export-ops.ts'
 import { IR_OPS } from './ir-ops.ts'
 import { GUIDES } from './guides.ts'
@@ -3047,6 +3048,7 @@ export const ALL_OPS: readonly OpDef[] = [
   ...LISTEN_OPS,
   ...REACH_OPS,
   ...INBOX_OPS,
+  ...VIDEO_OPS,
   ...TRANSFER_OPS,
   ...PLUGIN_OPS,
 ]

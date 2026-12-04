@@ -7,7 +7,7 @@ It is MCP-shaped without being MCP: there is no server to register, no client li
 nothing to keep in sync but the op names. If a tool can run a shell command, it can drive
 Figma.
 
-**Reads and writes, gated separately.** Most ops only look; forty-seven of them change the
+**Reads and writes, gated separately.** Most ops only look; forty-eight of them change the
 document or plugin-managed module storage and sit behind their own switch, which reads never imply.
 
 ---
@@ -616,7 +616,7 @@ allcrew-channel ops --json       # the same, machine-readable
 | `modules.inspect` | one installed module&rsquo;s declarative file and current state, with secret fields redacted |
 | `modules.export` | a transferable module file, optionally with non-secret state |
 
-Forty-seven **change** the document or plugin-managed module storage, and `allcrew-channel ops` marks them with a leading `!`. (This
+Forty-eight **change** the document or plugin-managed module storage, and `allcrew-channel ops` marks them with a leading `!`. (This
 table is checked against the registry by a test — an op that ships without a row here fails the
 build rather than going quietly undocumented, which is how the count used to read "five".)
 
@@ -668,6 +668,7 @@ build rather than going quietly undocumented, which is how the count used to rea
 | `text.review.set` | sets the copy rules the text reviewer applies as people type ("Sign in", not "Log in"), checked whole before they are stored; `enable` / `disable` ask Figma, which asks the designer to confirm |
 | `node.fromJsx` | builds nodes from a widget-style JSX tree given as JSON (`AutoLayout`, `Frame`, `Text`, `Rectangle`, `Ellipse`, `Image`, `SVG`, `Line`, `Span`, `Fragment`) — Figma's `createNodeFromJSXAsync` |
 | `plugin.notify` | shows the designer a toast, optionally an error, with one button; its dismissal and the button press arrive in `events.read` |
+| `video.place` | An MP4 / MOV / WebM as a real video fill: `path` (read off disk by the bridge, which checks it is a video under 100 MB and reads an MP4's size from its header), `bytes` (base64, small clips) or `hash`. With `nodeId` it swaps that layer's topmost image/video fill, keeping scale mode and opacity; without, it creates a frame at the video's size. Needs a paid plan, and says so when the file has none |
 | `plugin.openUrl` | opens an http(s) link in the designer's browser |
 | `plugin.close` | closes the plugin — and with it this channel — a moment after answering, with an optional last toast |
 

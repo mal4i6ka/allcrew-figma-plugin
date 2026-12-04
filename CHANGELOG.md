@@ -2,6 +2,18 @@
 
 All notable changes to AllCrew Figma Workspace are documented here.
 
+## Unreleased
+
+- **`video.place` — an mp4 on the canvas as a real video fill.** On an existing layer (its
+  topmost image or video fill is swapped, scale mode and opacity kept) or on a new frame sized
+  to the video. The agent passes `path`: the bridge reads the file, refuses anything that is not
+  an MP4 / MOV / WebM by its bytes or is over Figma's 100 MB, and reads an MP4's width × height
+  and length from its header — the plugin cannot, a Figma Video carries only its hash. `bytes`
+  (base64) for small clips, `hash` to reuse one. A write, behind *Allow changes*; a free-plan
+  file gets "this file's plan does not allow video" instead of Figma's bare refusal. Figma's own
+  MCP refuses `createVideoAsync`, so this is the route. Restart the bridge after updating — an
+  old bridge forwards `path` unread and the plugin says so.
+
 ## 1.18.3 — 2026-11-30
 
 ### Fixed
