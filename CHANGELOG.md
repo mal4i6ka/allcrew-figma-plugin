@@ -2,7 +2,7 @@
 
 All notable changes to AllCrew Figma Workspace are documented here.
 
-## Unreleased
+## 1.19.0 — 2026-12-04
 
 - **`video.place` — an mp4 on the canvas as a real video fill.** On an existing layer (its
   topmost image or video fill is swapped, scale mode and opacity kept) or on a new frame sized
