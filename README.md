@@ -36,15 +36,15 @@ by a model.
 
 The table compares the traditional ways to give an agent a Figma file with AllCrew. Each cell is
 **quality · tokens**:
-- **Quality** is the share of checks the answer passed, from 0 to 1. **1.00 means every answer was right**;
+- **Quality** is the share of checks the answer passed, from 0 to 100%. **100% means every answer was right**;
   anything lower means wrong or missing values.
 - **Tokens** are the input tokens for all four tasks together, without cache reads. Fewer is cheaper and faster.
 
 | Model | Traditional MCP | Figma MCP, remote | Figma MCP, local | AllCrew |
 |---|---|---|---|---|
-| Claude Sonnet 5.5 | 1.00 · 1,323k | 0.83 · 919k | 0.24 · 231k | **1.00 · 108k** |
-| Claude Haiku 5.5 | 0.92 · 899k | 0.77 · 1,469k | 0.17 · 291k | **1.00 · 185k** |
-| qwen3.5 9B, local, 32k context | doesn't fit in the context | — | — | **1.00 · 145k** |
+| Claude Sonnet 5.5 | 100% · 1,323k | 83% · 919k | 24% · 231k | **100% · 108k** |
+| Claude Haiku 5.5 | 92% · 899k | 77% · 1,469k | 17% · 291k | **100% · 185k** |
+| qwen3.5 9B, local, 32k context | doesn't fit in the context | — | — | **100% · 145k** |
 
 - **Traditional MCP** is one tool per operation, with every schema listed up front (AllCrew v1.16, a
   single run). The tool list alone is about 70k tokens.
