@@ -170,6 +170,9 @@ How the runs differ — what decides the score is whether the agent builds on Al
   94.87%.
 - **Markup written by the agent itself:** v1.19.0 run 3 scored 88.80%, the fixed export's run 2 scored
   91.44%, and figma-console-mcp scored 89.17–91.19% in all its runs.
+- **A catalogue hint to start from `design.context`** did not change that: 91.53% (markup written by the
+  agent), 94.96% and 94.80% (on the export). Most likely the skill's own workflow wins over the hint; the
+  runs before this one kept no transcript to confirm it, and the bench now saves each run's `state.db`.
 
 How to read the numbers:
 - Three runs per column are too few to call the time or call-count gaps; the ranges overlap.

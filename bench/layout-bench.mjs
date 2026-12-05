@@ -279,6 +279,8 @@ async function main() {
         console.log(`▶ ${tag}`)
         const agent = await runHermes(home, workdir, provider, model, prompt(refs.frame, fileKey))
         const calls = toolCalls(home, serverName)
+        // Keep the session store: which ops the agent called (and with what) is what explains a score.
+        if (fs.existsSync(path.join(home, 'state.db'))) fs.copyFileSync(path.join(home, 'state.db'), path.join(OUT, tag, 'state.db'))
         const shot = renderSite(workdir, refs.frame, path.join(OUT, tag, 'render.png'))
         const quality = shot.ok ? grade(refs, path.join(OUT, tag, 'render.png')) : null
         const u = agent.usage || {}
