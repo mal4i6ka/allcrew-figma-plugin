@@ -18,3 +18,5 @@ __pycache__/
 
 # Benchmark output: raw model answers and tool results from a live file
 bench/results/
+# figma-to-vanilla checkout for bench/layout-bench.mjs
+bench/.cache/

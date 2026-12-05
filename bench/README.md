@@ -107,3 +107,69 @@ What moved the numbers:
   went from 0.53–0.76 to 1.00, and its `header` from 0.00 to 1.00.
 - **Placement fixes (#9).** `parentId` inside the tree, `Collection:name`, size words. qwen's `card`
   reached 1.00 in both modes.
+
+## Layout benchmark: a Figma page built as a static site
+
+[`layout-bench.mjs`](layout-bench.mjs) has an agent build one Figma frame as plain HTML/CSS with the
+[figma-to-vanilla](https://github.com/andrewalexeich/figma-to-vanilla) skill, once per MCP server. The agent is
+Hermes (`hermes -z`). Each run gets its own `HERMES_HOME` with
+one Figma MCP server, the skill, and no other configuration. For AllCrew, the only change to the skill is
+the server name: `figma-desktop-bridge` → `allcrew`.
+
+The result is graded by pixels, not by a model. Following the skill's own *Measurable Verification*:
+- the frame is exported section by section through the AllCrew plugin;
+- the site is rendered in headless Chrome at the frame size and device scale 1;
+- every section reports the share of pixels whose colour differs by more than 30 (Δ>30) and by more than
+  100 (Δ>100), and the RMSE.
+
+Reflowed text moves whole sections, so each section is searched for ±400 px up and down. The distance it
+moved is reported separately as `shift`. A render with almost no text is flagged as a pasted image.
+
+```bash
+node bench/layout-bench.mjs --target <file> --frame <nodeId> --mcps allcrew --models openai-codex:gpt-5.6-luna --runs 3
+# Figma runs one plugin per file: close AllCrew, open figma-console-mcp's Desktop Bridge, reuse the references
+node bench/layout-bench.mjs --refs <out>/reference/reference.json --mcps console --runs 3
+node bench/layout-bench.mjs --grade-url https://example.com/ --refs <…>   # calibrate the grader on any page
+```
+
+### Results (December 2026, Apple M1 Max)
+
+Setup:
+- page: a 1440×3563 "About" frame with header, hero, stats, timeline, reviews, CTA and footer;
+- model: `gpt-5.6-luna` through Hermes 0.22;
+- servers: [figma-console-mcp](https://github.com/southleft/figma-console-mcp) 2.5.1 with a personal access
+  token, against AllCrew v1.19.0;
+- 3 runs each.
+
+The table shows the mean, with the per-run range in brackets.
+
+| | figma-console-mcp | AllCrew |
+|---|---|---|
+| Δ>30 (lower is better) | 9.65% (8.81–10.83) | 8.32% (6.88–11.20) |
+| Δ>100 | 6.01% (5.06–7.27) | 5.28% (3.95–7.93) |
+| RMSE | 38.0 (31.9–42.4) | 35.1 (30.1–45.2) |
+| section shift | 6 px | 22 px (0–65) |
+| time | 326 s (271–404) | 243 s (199–277) |
+| MCP calls | 12.3 (8–20) | 7 (6–9) |
+| model API calls | 24 (17–30) | 22.3 (22–23) |
+| input tokens, incl. cache reads | 1,220k | 1,645k |
+| output tokens | 9.8k | 7.3k |
+
+The grader was calibrated on two pages:
+- the live site, which the design was drawn from, scores Δ>30 11.01%; most of that is a footer that has
+  since changed on the site;
+- a blank page scores 37.92%.
+
+So both servers produced pages about as close to the design as the real site.
+
+How the runs differ:
+- **AllCrew, runs 1 and 2.** The agent started from AllCrew's own HTML generator and patched its output.
+  Both runs came out pixel-identical, at 6.88%.
+- **AllCrew, run 3.** The agent wrote the markup itself and scored 11.20%.
+- **figma-console-mcp, all runs.** The agent wrote the markup itself.
+
+How to read the numbers:
+- Three runs per server are too few to call the quality, time or call-count gaps.
+- The runs overlap: the slowest AllCrew run (277 s) took longer than the fastest figma-console-mcp run
+  (271 s).
+- No run pasted an image: every render holds about 3.6k–3.9k characters of real text.
