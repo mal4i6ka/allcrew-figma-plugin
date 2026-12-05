@@ -23,6 +23,7 @@ import {
   imageFillLeafFilename,
   maskFilename,
   detectImageFillFormat,
+  isVideoAssetPath,
   type DesignerExportSetting,
   type ImageFillFormat,
 } from './assets.ts'
@@ -472,6 +473,16 @@ export interface IrTextNode extends IrNodeBase {
   hangingList?: true
 }
 
+/** How far an exported file of a leaf reaches past the layer's box on each side, in px. Figma
+ * draws shadows, blurs and outside strokes into the export, so the file is larger than the layer;
+ * the emitter places it at that offset instead of squeezing it into the box. */
+export interface IrBleed {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
 /** A shape node whose fill is an image (e.g. a Rectangle used as a photo placeholder). */
 export interface IrImageNode extends IrNodeBase {
   type: 'image'
@@ -491,6 +502,8 @@ export interface IrImageNode extends IrNodeBase {
   /** M8: the image fill's own baked-in rotation (`ImagePaint.rotation`) — the emitter applies this
    * as `transform: rotate(Ndeg)` on the `<img>`. Absent when the fill isn't rotated. */
   imageRotation?: 90 | 180 | 270
+  /** Set when `assetSrc` is an export of this node that reaches past its box. */
+  bleed?: IrBleed
 }
 
 /** A shape or vector node with no image fill — destined for SVG emission. */
@@ -500,6 +513,8 @@ export interface IrVectorNode extends IrNodeBase {
    * graphic (or a large unmarked vector, by `annotateVectorLeaves`), so the emitter renders an
    * `<img>` and the asset pass writes the file. */
   assetSrc?: string
+  /** Set when the exported SVG (file or inline) reaches past the node's box. */
+  bleed?: IrBleed
   /** Raw SVG markup for a small unmarked vector (T2.4's inline-vs-file rule) — the emitter drops
    * it straight into the template instead of a placeholder div. Set by `annotateVectorLeaves`. */
   inlineSvg?: string
@@ -1671,10 +1686,29 @@ async function serializeShape(node: SceneNode, isGridChild: boolean): Promise<Ir
       imageHash,
       assetSrc,
       ...(imageRotation ? { imageRotation } : {}),
+      // Only the PNG is an export of the node; other formats ship the raw fill bytes.
+      ...withBleed(format === 'png' ? node : null),
     }
   }
   const arc = arcInlineSvg(node)
-  return { ...base, type: 'vector', ...(arc ? { inlineSvg: arc } : {}) }
+  return { ...base, type: 'vector', ...(arc ? { inlineSvg: arc } : withBleed(node)) }
+}
+
+/** `{ bleed }` when an export of `node` reaches past its box by half a pixel or more, else `{}`.
+ * The export covers the layer's box plus everything Figma renders outside it. */
+function withBleed(node: SceneNode | null): { bleed?: IrBleed } {
+  const geometry = node as { absoluteBoundingBox?: Rect | null; absoluteRenderBounds?: Rect | null } | null
+  const box = geometry?.absoluteBoundingBox
+  const drawn = geometry?.absoluteRenderBounds
+  if (!box || !drawn) return {}
+  const edge = (value: number) => Math.max(0, Math.round(value * 100) / 100)
+  const bleed = {
+    top: edge(box.y - drawn.y),
+    right: edge(drawn.x + drawn.width - (box.x + box.width)),
+    bottom: edge(drawn.y + drawn.height - (box.y + box.height)),
+    left: edge(box.x - drawn.x),
+  }
+  return Math.max(bleed.top, bleed.right, bleed.bottom, bleed.left) >= 0.5 ? { bleed } : {}
 }
 
 /** Kept for backward-compatible imports; RECTANGLE routes through `serializeShape` now. */
@@ -1829,10 +1863,14 @@ async function serializeExportedGraphic(
   const base = { ...baseProps(node as Parameters<typeof baseProps>[0], isGridChild), ...(await readStyleRefs(node)) }
   const settings = settingsOverride ?? (((node as ExportMixin).exportSettings ?? []) as ReadonlyArray<DesignerExportSetting>)
   const assetSrc = `img/${primaryDesignerAssetFilename(node.id, node.name, settings)}`
-  if (primaryDesignerSetting(settings)?.format === 'SVG') {
-    return { ...base, type: 'vector', assetSrc }
+  // `useAbsoluteBounds` exports exactly the layer's box, with nothing drawn past it; a video
+  // renders as a <video> sized to the box, never through the bleed wrapper.
+  const primary = primaryDesignerSetting(settings) as (DesignerExportSetting & { useAbsoluteBounds?: boolean }) | null
+  const bleed = primary?.useAbsoluteBounds || isVideoAssetPath(assetSrc) ? {} : withBleed(node)
+  if (primary?.format === 'SVG') {
+    return { ...base, type: 'vector', assetSrc, ...bleed }
   }
-  return { ...base, type: 'image', imageHash: null, assetSrc }
+  return { ...base, type: 'image', imageHash: null, assetSrc, ...bleed }
 }
 
 /** Leaf shape types that serialize as a single graphic (image/vector/video asset). */

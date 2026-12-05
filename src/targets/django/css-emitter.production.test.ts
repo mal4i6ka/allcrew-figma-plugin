@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emitCss, groupComponentVariantSets, layoutDeclarations, type DjangoNodeSource } from './css-emitter.ts'
-import type { IrContainerNode } from './ir.ts'
+import { renderAssetLeaf } from './html-emitter.ts'
+import type { IrContainerNode, IrImageNode } from './ir.ts'
 
 function makeBase() {
   return {
@@ -27,6 +28,8 @@ test('emitCss preamble adds the skip-link, media/video sizing, and reduced-motio
     assert.match(result, /img, svg, video \{\n {2}display: block;\n {2}max-width: 100%;\n\}/)
     assert.match(result, /\.skip-to-content \{[^}]*position: absolute;[^}]*\}/)
     assert.match(result, /\.skip-to-content:focus \{\n {2}left: 0;\n\}/)
+    // A Figma link looks the way its text style says: no browser blue, no default underline.
+    assert.match(result, /\ba \{\n {2}color: inherit;\n {2}text-decoration: none;\n\}/)
     assert.match(result, /@media \(prefers-reduced-motion: reduce\) \{\n {2}\* \{\n {4}animation-duration: \.01ms !important;/)
   })
 })
@@ -294,4 +297,64 @@ test('a plain wrap with equal gaps still writes one value', () => {
     null
   )
   assert.equal(decl['gap'], '12px')
+})
+
+test('an end-aligned row that overflows starts from its first child, as Figma lays it out', () => {
+  const decl = layoutDeclarations(
+    flexFrame({
+      kind: 'flex',
+      direction: 'row',
+      wrap: false,
+      gap: 20,
+      justifyContent: 'flex-end',
+      alignItems: 'flex-start',
+      padding: { top: 0, right: 0, bottom: 0, left: 0 },
+    }),
+    null
+  )
+  // Plain `flex-end` would push a carousel's overflow out past the start and hide its first cards.
+  assert.equal(decl['justify-content'], 'safe flex-end')
+})
+
+// --- exported leaves whose file reaches past the box ----------------------------------------------
+
+function photo(bleed?: IrImageNode['bleed']): IrImageNode {
+  return {
+    ...makeBase(),
+    id: '4:2',
+    name: 'Photo',
+    type: 'image',
+    imageHash: 'h',
+    assetSrc: 'img/4-2-photo.png',
+    sizing: { width: { mode: 'fixed', value: 391 }, height: { mode: 'fixed', value: 391 } },
+    ...(bleed ? { bleed } : {}),
+  }
+}
+
+test('a leaf exported with its shadow keeps its size and draws the shadow once', async () => {
+  const bleed = { top: 10, right: 41, bottom: 71, left: 40 }
+  const shadowed = { 'box-shadow': '0 30px 60px -20px rgba(15, 27, 45, 0.35)', 'border-radius': '28px' }
+  const css = await emitCss([photo(bleed)], new Map([['4:2', source(shadowed)]]), new Map(), { preamble: false })
+  const box = /\.n4-2 \{([^}]*)\}/.exec(css)
+  const file = /\.n4-2__bleed \{([^}]*)\}/.exec(css)
+
+  assert.ok(box && file, css)
+  // The shadow is in the exported file; CSS drawing it again doubled it.
+  assert.doesNotMatch(box[1], /box-shadow/)
+  assert.match(box[1], /position: relative;/)
+  // The file sits at its bleed offset at full size instead of being squeezed into the 391px box.
+  assert.match(file[1], /left: -40px;/)
+  assert.match(file[1], /top: -10px;/)
+  assert.match(file[1], /width: calc\(100% \+ 81px\);/)
+  assert.match(file[1], /height: calc\(100% \+ 81px\);/)
+
+  const html = renderAssetLeaf(photo(bleed), '')
+  assert.match(html, /^<div class="n4-2">\n {2}<img class="n4-2__bleed" src="\{% static 'img\/4-2-photo\.png' %\}"/)
+})
+
+test('a leaf whose export fits its box stays a single element with its own CSS effects', async () => {
+  const css = await emitCss([photo()], new Map([['4:2', source({ 'box-shadow': '0 1px 2px #000' })]]), new Map(), { preamble: false })
+  assert.match(css, /\.n4-2 \{[^}]*box-shadow: 0 1px 2px #000;/)
+  assert.doesNotMatch(css, /__bleed/)
+  assert.match(renderAssetLeaf(photo(), ''), /^<img class="n4-2" /)
 })

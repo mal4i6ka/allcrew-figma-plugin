@@ -264,13 +264,18 @@ export function imageStaticPath(node: Extract<IrNode, { type: 'image' }>): strin
 export function renderAssetLeaf(node: Extract<IrNode, { type: 'image' | 'vector' }>, indent: string): string {
   const className = toClassName(node.id)
   const decorative = isDecorativeLayerName(node.name)
+  // An export that reaches past the box (IrBleed) sits in a box-sized wrapper, offset by its bleed,
+  // so the artwork keeps its size and the shadow lands where Figma drew it.
+  const inner = node.bleed ? `${className}__bleed` : className
+  const wrap = (rendered: string) =>
+    node.bleed ? `${indent}<div class="${className}">\n  ${rendered}\n${indent}</div>` : rendered
   if (node.type === 'vector' && !node.assetSrc && node.inlineSvg) {
     // Tag the <svg> root with the node's class so the emitted sizing/position rules apply to it.
     // A decorative/auto-named layer additionally gets aria-hidden (docs item 4) — there's no
     // `alt` attribute on `<svg>`, so this is how the same "don't announce this" signal reaches
     // assistive tech for an inlined vector.
-    const svgAttrs = decorative ? ` class="${className}" aria-hidden="true"` : ` class="${className}"`
-    return `${indent}${node.inlineSvg.replace(/<svg\b/, `<svg${svgAttrs}`)}`
+    const svgAttrs = decorative ? ` class="${inner}" aria-hidden="true"` : ` class="${inner}"`
+    return wrap(`${indent}${node.inlineSvg.replace(/<svg\b/, `<svg${svgAttrs}`)}`)
   }
   const src = node.type === 'image' ? node.assetSrc ?? imageStaticPath(node) : node.assetSrc
   if (!src) return `${indent}<div class="${className}"></div>`
@@ -283,7 +288,7 @@ export function renderAssetLeaf(node: Extract<IrNode, { type: 'image' | 'vector'
     const objectFit = scaleModeToObjectFit(node.type === 'image' ? node.videoScaleMode : undefined)
     return `${indent}<video class="${className}" data-autoplay-video src="{% static '${src}' %}"${poster} autoplay loop muted playsinline preload="metadata" style="object-fit:${objectFit}"></video>`
   }
-  return `${indent}<img class="${className}" src="{% static '${src}' %}" alt="${decorative ? '' : escapeHtml(node.name)}">`
+  return wrap(`${indent}<img class="${inner}" src="{% static '${src}' %}" alt="${decorative ? '' : escapeHtml(node.name)}">`)
 }
 
 /** Wraps `rendered` in `<a href="{{ navMap.<slug> }}">` when `node` carries an `ON_CLICK`/

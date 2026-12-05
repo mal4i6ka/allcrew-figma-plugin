@@ -495,7 +495,11 @@ export function layoutDeclarations(
     // full-width header holding one 1296px content row stays centered like the design.
     const flowChildCount = ('children' in node ? node.children : []).filter((c) => c.absoluteInLayout !== true).length
     const justifyContent = layout.justifyContent === 'space-between' && flowChildCount === 1 ? 'center' : layout.justifyContent
-    if (justifyContent !== 'flex-start') decl['justify-content'] = justifyContent
+    // Figma lays out children that overflow an end-aligned frame from its start edge (a carousel
+    // shows its first cards), while CSS `flex-end` pushes the overflow out past the start and
+    // hides the first ones. `safe` falls back to start exactly when the children overflow.
+    if (justifyContent === 'flex-end') decl['justify-content'] = 'safe flex-end'
+    else if (justifyContent !== 'flex-start') decl['justify-content'] = justifyContent
     // ALWAYS emitted, including flex-start: CSS's flex default is `stretch` while Figma's
     // counter-axis default is MIN — omitting flex-start makes every HUG child stretch the
     // cross axis (a hug button rendering as wide as its banner).
@@ -773,6 +777,9 @@ const VECTOR_LEAF_PAINT = new Set<string>([
   'background-blend-mode', 'fill', 'color',
 ])
 
+/** What paints outside a box — and so is already in an exported file that reaches past it. */
+const BAKED_OUTSIDE_BOX = ['box-shadow', 'outline', 'outline-offset', 'filter'] as const
+
 /** CSS color of the first visible SOLID paint in a stroke array — `undefined` for an empty array
  * or a non-solid (gradient/image) stroke, so the caller leaves that node to the getCSSAsync path. */
 function solidStrokeColor(strokes: readonly SolidPaintLike[] | undefined): string | undefined {
@@ -1041,8 +1048,28 @@ async function emitBoxRules(
     }
   }
 
+  // An exported leaf whose file reaches past its box (see `IrBleed`): the shadow, blur or outside
+  // stroke is already drawn in the file, so CSS must not draw it a second time.
+  if ((node.type === 'image' || node.type === 'vector') && node.bleed) {
+    for (const property of BAKED_OUTSIDE_BOX) delete decl[property]
+    if (!decl['position']) decl['position'] = 'relative'
+  }
+
   const rule = formatRule(className, decl)
   if (rule) rules.push(rule)
+  if ((node.type === 'image' || node.type === 'vector') && node.bleed) {
+    const { top, right, bottom, left } = node.bleed
+    rules.push(
+      formatRule(`${className}__bleed`, {
+        position: 'absolute',
+        left: px(-left),
+        top: px(-top),
+        width: `calc(100% + ${px(left + right)})`,
+        height: `calc(100% + ${px(top + bottom)})`,
+        'max-width': 'none',
+      })!
+    )
+  }
 }
 
 async function collectNodeCss(
@@ -1376,6 +1403,8 @@ async function emitComponentVariantModifierCss(
 const CSS_PREAMBLE = [
   '*, *::before, *::after {\n  box-sizing: border-box;\n}',
   'body {\n  margin: 0;\n}',
+  // Figma draws a link exactly as its text style says; the browser's blue underline is not in the design.
+  'a {\n  color: inherit;\n  text-decoration: none;\n}',
   'img, svg, video {\n  display: block;\n  max-width: 100%;\n}',
   // Visually hidden until :focus — a keyboard/screen-reader user tabs straight to it and past
   // repeated page chrome; a sighted mouse user never sees it at all.
