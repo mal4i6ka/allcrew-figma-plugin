@@ -119,8 +119,8 @@ the server name: `figma-desktop-bridge` → `allcrew`.
 The result is graded by pixels, not by a model. Following the skill's own *Measurable Verification*:
 - the frame is exported section by section through the AllCrew plugin;
 - the site is rendered in headless Chrome at the frame size and device scale 1;
-- every section reports the share of pixels whose colour differs by more than 30 (Δ>30) and by more than
-  100 (Δ>100), and the RMSE.
+- every section reports its match: the share of pixels whose colour is within 30 (≤30) and within 100
+  (≤100) of the design, so 100% is a pixel-perfect page; plus the RMSE, where lower is better.
 
 Reflowed text moves whole sections, so each section is searched for ±400 px up and down. The distance it
 moved is reported separately as `shift`. A render with almost no text is flagged as a pasted image.
@@ -145,9 +145,9 @@ The table shows the mean, with the per-run range in brackets.
 
 | | figma-console-mcp | AllCrew |
 |---|---|---|
-| Δ>30 (lower is better) | 9.65% (8.81–10.83) | 8.32% (6.88–11.20) |
-| Δ>100 | 6.01% (5.06–7.27) | 5.28% (3.95–7.93) |
-| RMSE | 38.0 (31.9–42.4) | 35.1 (30.1–45.2) |
+| match ≤30 (100% = pixel-perfect) | 90.35% (89.17–91.19) | 91.68% (88.80–93.12) |
+| match ≤100 | 93.99% (92.73–94.94) | 94.72% (92.07–96.05) |
+| RMSE (lower is better) | 38.0 (31.9–42.4) | 35.1 (30.1–45.2) |
 | section shift | 6 px | 22 px (0–65) |
 | time | 326 s (271–404) | 243 s (199–277) |
 | MCP calls | 12.3 (8–20) | 7 (6–9) |
@@ -156,16 +156,21 @@ The table shows the mean, with the per-run range in brackets.
 | output tokens | 9.8k | 7.3k |
 
 The grader was calibrated on two pages:
-- the live site, which the design was drawn from, scores Δ>30 11.01%; most of that is a footer that has
-  since changed on the site;
-- a blank page scores 37.92%.
+- the live site, which the design was drawn from, matches 88.99% at ≤30; most of the gap is a footer that
+  has since changed on the site;
+- a blank page matches 62.08%, because most of the design is plain background.
 
 So both servers produced pages about as close to the design as the real site.
 
+100% is out of reach for any HTML page. Figma and Chrome anti-alias glyphs differently, so text that sits
+at exactly the right place still differs at the glyph edges: 9–11% of the pixels in a paragraph at ≤30,
+and 1.6–3.5% at ≤100. Taking the better of the live site and the best run in each section gives about
+94.3% at ≤30 as a practical ceiling for this page.
+
 How the runs differ:
 - **AllCrew, runs 1 and 2.** The agent started from AllCrew's own HTML generator and patched its output.
-  Both runs came out pixel-identical, at 6.88%.
-- **AllCrew, run 3.** The agent wrote the markup itself and scored 11.20%.
+  Both runs came out pixel-identical, at 93.12%.
+- **AllCrew, run 3.** The agent wrote the markup itself and scored 88.80%.
 - **figma-console-mcp, all runs.** The agent wrote the markup itself.
 
 How to read the numbers:

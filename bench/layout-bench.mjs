@@ -231,7 +231,9 @@ function grade(refs, renderFile) {
 
 /* ----------------------------------------------------------- main */
 
-const pct = (v) => `${(v * 100).toFixed(2)}%`
+// Reported as match: the share of pixels within the threshold, so 100% is a pixel-perfect page.
+const match = (over) => `${((1 - over) * 100).toFixed(2)}%`
+const describe = (q) => `match ≤30 ${match(q.over30)} · ≤100 ${match(q.over100)} · RMSE ${q.rmse.toFixed(1)} · shift ${Math.round(q.shift)}px`
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true })
@@ -258,9 +260,8 @@ async function main() {
     const shot = render(args['grade-url'], refs.frame, file)
     if (!shot.ok) throw new Error(shot.reason)
     const quality = grade(refs, file)
-    for (const z of quality.zones) console.log(`  y=${String(z.y).padStart(5)} ${z.name.slice(0, 28).padEnd(28)} Δ>30 ${pct(z.over30).padStart(7)} Δ>100 ${pct(z.over100).padStart(7)} RMSE ${z.rmse.toFixed(1).padStart(5)} shift ${z.shift}px`)
-    const q = quality.total
-    console.log(`total: Δ>30 ${pct(q.over30)} · Δ>100 ${pct(q.over100)} · RMSE ${q.rmse.toFixed(1)} · shift ${q.shift.toFixed(0)}px · text ${shot.textChars} chars`)
+    for (const z of quality.zones) console.log(`  y=${String(z.y).padStart(5)} ${z.name.slice(0, 28).padEnd(28)} ${describe(z)}`)
+    console.log(`total: ${describe(quality.total)} · text ${shot.textChars} chars`)
     fs.writeFileSync(path.join(OUT, 'grade-url.json'), JSON.stringify({ url: args['grade-url'], quality }, null, 2))
     return
   }
@@ -295,7 +296,7 @@ async function main() {
         try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }) } catch (e) { console.warn(`  left ${home}: ${e.code}`) }
         const q = quality?.total
         console.log(`  ${row.completed ? 'done' : 'not done'} · ${row.seconds}s · in ${row.inputTokens ?? '?'} out ${row.outputTokens ?? '?'} · MCP calls ${calls.mcp ?? '?'}` +
-          (q ? ` · Δ>30 ${pct(q.over30)} · Δ>100 ${pct(q.over100)} · RMSE ${q.rmse.toFixed(1)} · shift ${q.shift.toFixed(0)}px` : ` · ${shot.reason}`) +
+          (q ? ` · ${describe(q)}` : ` · ${shot.reason}`) +
           (row.rasterSuspect ? ' · ⚠ almost no text: pasted image?' : ''))
         fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ target: TARGET, frame: refs.frame, zones: refs.zones.map(({ file, ...z }) => z), rows }, null, 2))
       }
