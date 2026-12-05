@@ -8798,14 +8798,28 @@ ${themeBlockDeclarations(matched, theme).join("\n")}
       const imageRotation = imageFillRotation(filled);
       const format = await imageFillFormat(imageHash);
       const assetSrc = format === "png" ? `img/${rasterFilename(node.id, node.name, "png", 1)}` : `img/${imageFillLeafFilename(node.id, node.name, format)}`;
-      return __spreadValues(__spreadProps(__spreadValues({}, base), {
+      return __spreadValues(__spreadValues(__spreadProps(__spreadValues({}, base), {
         type: "image",
         imageHash,
         assetSrc
-      }), imageRotation ? { imageRotation } : {});
+      }), imageRotation ? { imageRotation } : {}), withBleed(format === "png" ? node : null));
     }
     const arc = arcInlineSvg(node);
-    return __spreadValues(__spreadProps(__spreadValues({}, base), { type: "vector" }), arc ? { inlineSvg: arc } : {});
+    return __spreadValues(__spreadProps(__spreadValues({}, base), { type: "vector" }), arc ? { inlineSvg: arc } : withBleed(node));
+  }
+  function withBleed(node) {
+    const geometry = node;
+    const box2 = geometry == null ? void 0 : geometry.absoluteBoundingBox;
+    const drawn = geometry == null ? void 0 : geometry.absoluteRenderBounds;
+    if (!box2 || !drawn) return {};
+    const edge = (value2) => Math.max(0, Math.round(value2 * 100) / 100);
+    const bleed = {
+      top: edge(box2.y - drawn.y),
+      right: edge(drawn.x + drawn.width - (box2.x + box2.width)),
+      bottom: edge(drawn.y + drawn.height - (box2.y + box2.height)),
+      left: edge(box2.x - drawn.x)
+    };
+    return Math.max(bleed.top, bleed.right, bleed.bottom, bleed.left) >= 0.5 ? { bleed } : {};
   }
   async function serializeGenericContainer(node, isGridChild) {
     const hasAutoLayout = "layoutMode" in node;
@@ -8875,14 +8889,16 @@ ${themeBlockDeclarations(matched, theme).join("\n")}
     }
   }
   async function serializeExportedGraphic(node, isGridChild, settingsOverride) {
-    var _a, _b;
+    var _a;
     const base = __spreadValues(__spreadValues({}, baseProps(node, isGridChild)), await readStyleRefs(node));
     const settings = settingsOverride != null ? settingsOverride : (_a = node.exportSettings) != null ? _a : [];
     const assetSrc = `img/${primaryDesignerAssetFilename(node.id, node.name, settings)}`;
-    if (((_b = primaryDesignerSetting(settings)) == null ? void 0 : _b.format) === "SVG") {
-      return __spreadProps(__spreadValues({}, base), { type: "vector", assetSrc });
+    const primary = primaryDesignerSetting(settings);
+    const bleed = (primary == null ? void 0 : primary.useAbsoluteBounds) || isVideoAssetPath(assetSrc) ? {} : withBleed(node);
+    if ((primary == null ? void 0 : primary.format) === "SVG") {
+      return __spreadValues(__spreadProps(__spreadValues({}, base), { type: "vector", assetSrc }), bleed);
     }
-    return __spreadProps(__spreadValues({}, base), { type: "image", imageHash: null, assetSrc });
+    return __spreadValues(__spreadProps(__spreadValues({}, base), { type: "image", imageHash: null, assetSrc }), bleed);
   }
   var SHAPE_TYPES = /* @__PURE__ */ new Set([
     "RECTANGLE",
@@ -9757,7 +9773,8 @@ ${rules.join("\n\n")}
       if (top || right || bottom || left) decl["padding"] = `${px(top)} ${px(right)} ${px(bottom)} ${px(left)}`;
       const flowChildCount = ("children" in node ? node.children : []).filter((c) => c.absoluteInLayout !== true).length;
       const justifyContent = layout.justifyContent === "space-between" && flowChildCount === 1 ? "center" : layout.justifyContent;
-      if (justifyContent !== "flex-start") decl["justify-content"] = justifyContent;
+      if (justifyContent === "flex-end") decl["justify-content"] = "safe flex-end";
+      else if (justifyContent !== "flex-start") decl["justify-content"] = justifyContent;
       decl["align-items"] = layout.alignItems;
       if (layout.alignContent) decl["align-content"] = layout.alignContent;
       if (layout.strokesIncludedInLayout) decl["box-sizing"] = "border-box";
@@ -9925,6 +9942,7 @@ ${body}
     "fill",
     "color"
   ]);
+  var BAKED_OUTSIDE_BOX = ["box-shadow", "outline", "outline-offset", "filter"];
   function solidStrokeColor(strokes) {
     const solid7 = strokes == null ? void 0 : strokes.find((paint) => paint.type === "SOLID" && paint.visible !== false);
     if (!(solid7 == null ? void 0 : solid7.color)) return void 0;
@@ -10099,8 +10117,25 @@ ${body}
         return;
       }
     }
+    if ((node.type === "image" || node.type === "vector") && node.bleed) {
+      for (const property of BAKED_OUTSIDE_BOX) delete decl[property];
+      if (!decl["position"]) decl["position"] = "relative";
+    }
     const rule = formatRule(className, decl);
     if (rule) rules.push(rule);
+    if ((node.type === "image" || node.type === "vector") && node.bleed) {
+      const { top, right, bottom, left } = node.bleed;
+      rules.push(
+        formatRule(`${className}__bleed`, {
+          position: "absolute",
+          left: px(-left),
+          top: px(-top),
+          width: `calc(100% + ${px(left + right)})`,
+          height: `calc(100% + ${px(top + bottom)})`,
+          "max-width": "none"
+        })
+      );
+    }
   }
   async function collectNodeCss(node, parentLayout, parentSize, sceneNodesById, variableNamesById, rules, options, isFixedChild = false, childIndex) {
     var _a, _b, _c, _d, _e;
@@ -10299,6 +10334,8 @@ ${body}
   var CSS_PREAMBLE = [
     "*, *::before, *::after {\n  box-sizing: border-box;\n}",
     "body {\n  margin: 0;\n}",
+    // Figma draws a link exactly as its text style says; the browser's blue underline is not in the design.
+    "a {\n  color: inherit;\n  text-decoration: none;\n}",
     "img, svg, video {\n  display: block;\n  max-width: 100%;\n}",
     // Visually hidden until :focus — a keyboard/screen-reader user tabs straight to it and past
     // repeated page chrome; a sighted mouse user never sees it at all.
@@ -10466,9 +10503,13 @@ ${indent2}</div>`;
     var _a;
     const className = toClassName(node.id);
     const decorative = isDecorativeLayerName(node.name);
+    const inner = node.bleed ? `${className}__bleed` : className;
+    const wrap = (rendered) => node.bleed ? `${indent2}<div class="${className}">
+  ${rendered}
+${indent2}</div>` : rendered;
     if (node.type === "vector" && !node.assetSrc && node.inlineSvg) {
-      const svgAttrs = decorative ? ` class="${className}" aria-hidden="true"` : ` class="${className}"`;
-      return `${indent2}${node.inlineSvg.replace(/<svg\b/, `<svg${svgAttrs}`)}`;
+      const svgAttrs = decorative ? ` class="${inner}" aria-hidden="true"` : ` class="${inner}"`;
+      return wrap(`${indent2}${node.inlineSvg.replace(/<svg\b/, `<svg${svgAttrs}`)}`);
     }
     const src = node.type === "image" ? (_a = node.assetSrc) != null ? _a : imageStaticPath(node) : node.assetSrc;
     if (!src) return `${indent2}<div class="${className}"></div>`;
@@ -10477,7 +10518,7 @@ ${indent2}</div>`;
       const objectFit = scaleModeToObjectFit(node.type === "image" ? node.videoScaleMode : void 0);
       return `${indent2}<video class="${className}" data-autoplay-video src="{% static '${src}' %}"${poster} autoplay loop muted playsinline preload="metadata" style="object-fit:${objectFit}"></video>`;
     }
-    return `${indent2}<img class="${className}" src="{% static '${src}' %}" alt="${decorative ? "" : escapeHtml(node.name)}">`;
+    return wrap(`${indent2}<img class="${inner}" src="{% static '${src}' %}" alt="${decorative ? "" : escapeHtml(node.name)}">`);
   }
   function wrapNavigate(node, rendered, indent2, navMap) {
     var _a;
