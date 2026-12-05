@@ -154,7 +154,14 @@ export const RECIPES = [
     ops: ['design.ir'],
     text: 'read a frame: design.ir {nodeId, detail:"summary"} → design.ir {nodeId:"<child id from the outline>"}',
   },
-  { ops: ['design.context'], text: 'code for a frame: design.context {nodeId} (HTML + CSS files, with the tokens it binds)' },
+  // Measured (bench/layout-bench.mjs): agents that built a page on these files matched the design at
+  // ~95% of pixels; those that wrote the markup from design.ir themselves, ~89–91%.
+  {
+    ops: ['design.context'],
+    text:
+      'code for a frame (a web page, HTML/CSS): start with design.context {nodeId} — HTML + CSS files that already match the ' +
+      'frame, with the tokens it binds; adapt and fix those files rather than writing the markup again from design.ir',
+  },
   {
     ops: ['variables.get'],
     text: 'tokens: variables.get {collection:"<name>"} — colours come resolved as hex; add modes:["Dark"] or name:"color/" to narrow',
