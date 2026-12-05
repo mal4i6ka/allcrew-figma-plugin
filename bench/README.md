@@ -138,43 +138,39 @@ Setup:
 - page: a 1440×3563 "About" frame with header, hero, stats, timeline, reviews, CTA and footer;
 - model: `gpt-5.6-luna` through Hermes 0.22;
 - servers: [figma-console-mcp](https://github.com/southleft/figma-console-mcp) 2.5.1 with a personal access
-  token, against AllCrew v1.19.0;
+  token; AllCrew v1.19.0, and AllCrew after the three HTML-export fixes the pixel diffs turned up (links
+  kept the browser's underline, an overflowing carousel hid its first cards, a photo exported with its
+  shadow was squeezed into its box and shadowed twice);
 - 3 runs each.
 
 The table shows the mean, with the per-run range in brackets.
 
-| | figma-console-mcp | AllCrew |
-|---|---|---|
-| match ≤30 (100% = pixel-perfect) | 90.35% (89.17–91.19) | 91.68% (88.80–93.12) |
-| match ≤100 | 93.99% (92.73–94.94) | 94.72% (92.07–96.05) |
-| RMSE (lower is better) | 38.0 (31.9–42.4) | 35.1 (30.1–45.2) |
-| section shift | 6 px | 22 px (0–65) |
-| time | 326 s (271–404) | 243 s (199–277) |
-| MCP calls | 12.3 (8–20) | 7 (6–9) |
-| model API calls | 24 (17–30) | 22.3 (22–23) |
-| input tokens, incl. cache reads | 1,220k | 1,645k |
-| output tokens | 9.8k | 7.3k |
+| | figma-console-mcp | AllCrew v1.19.0 | AllCrew, export fixed |
+|---|---|---|---|
+| match ≤30 (100% = pixel-perfect) | 90.35% (89.17–91.19) | 91.68% (88.80–93.12) | 93.69% (91.44–94.87) |
+| match ≤100 | 93.99% (92.73–94.94) | 94.72% (92.07–96.05) | 96.61% (94.85–97.60) |
+| RMSE (lower is better) | 38.0 (31.9–42.4) | 35.1 (30.1–45.2) | 24.1 (18.0–34.5) |
+| section shift | 6 px | 22 px (0–65) | 0.3 px (0–1) |
+| time | 326 s (271–404) | 243 s (199–277) | 300 s (173–402) |
+| MCP calls | 12.3 (8–20) | 7 (6–9) | 13 (8–21) |
+| input tokens, incl. cache reads | 1,220k | 1,645k | 1,690k |
+| output tokens | 9.8k | 7.3k | 7.4k |
 
 The grader was calibrated on two pages:
 - the live site, which the design was drawn from, matches 88.99% at ≤30; most of the gap is a footer that
   has since changed on the site;
 - a blank page matches 62.08%, because most of the design is plain background.
 
-So both servers produced pages about as close to the design as the real site.
-
 100% is out of reach for any HTML page. Figma and Chrome anti-alias glyphs differently, so text that sits
 at exactly the right place still differs at the glyph edges: 9–11% of the pixels in a paragraph at ≤30,
-and 1.6–3.5% at ≤100. Taking the better of the live site and the best run in each section gives about
-94.3% at ≤30 as a practical ceiling for this page.
+and 1.6–3.5% at ≤100.
 
-How the runs differ:
-- **AllCrew, runs 1 and 2.** The agent started from AllCrew's own HTML generator and patched its output.
-  Both runs came out pixel-identical, at 93.12%.
-- **AllCrew, run 3.** The agent wrote the markup itself and scored 88.80%.
-- **figma-console-mcp, all runs.** The agent wrote the markup itself.
+How the runs differ — what decides the score is whether the agent builds on AllCrew's HTML export:
+- **On the export:** v1.19.0 runs 1–2 scored 93.12%. With the fixes, runs 1 and 3 scored 94.76% and
+  94.87%.
+- **Markup written by the agent itself:** v1.19.0 run 3 scored 88.80%, the fixed export's run 2 scored
+  91.44%, and figma-console-mcp scored 89.17–91.19% in all its runs.
 
 How to read the numbers:
-- Three runs per server are too few to call the quality, time or call-count gaps.
-- The runs overlap: the slowest AllCrew run (277 s) took longer than the fastest figma-console-mcp run
-  (271 s).
+- Three runs per column are too few to call the time or call-count gaps; the ranges overlap.
 - No run pasted an image: every render holds about 3.6k–3.9k characters of real text.
