@@ -555,7 +555,7 @@
   .direct-source-label { color: var(--muted); font-size: 10.5px; }
   .direct-source-tools { display: flex; flex-direction: column; gap: 8px; }
   .direct-summary { min-height: 17px; padding: 8px 9px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--bg-2); color: var(--muted); font-size: 11px; line-height: 1.5; }
-  .direct-summary:empty::before { content: 'Preview first. Nothing is written until you apply.'; color: var(--faint); }
+  .direct-summary:empty::before { content: attr(data-empty); color: var(--faint); }
   .direct-summary.ok { border-color: rgba(73, 176, 123, .38); color: var(--text); }
   .direct-summary.err { border-color: rgba(251, 91, 10, .42); color: var(--accent-hi); }
   .rmp-advanced { border-top: 1px solid var(--border); padding-top: 9px; }
@@ -2158,7 +2158,7 @@
           <label><input type="checkbox" id="rmp-direct-styles" checked /> <span><b>Paint &amp; effect styles</b></span></label>
           <label><input type="checkbox" id="rmp-direct-canvas" checked /> <span><b>Loose colors on layers</b></span></label>
         </div>
-        <div id="rmp-direct-result" class="direct-summary" role="status"></div>
+        <div id="rmp-direct-result" class="direct-summary" role="status" data-empty="Preview first. Nothing is written until you apply."></div>
         <div class="rmp-actions">
           <button class="btn ghost" id="rmp-direct-preview" type="button">Find exact matches</button>
           <button class="btn primary" id="rmp-direct-apply" type="button" disabled>Replace matched colors</button>
@@ -2470,6 +2470,13 @@
          Module checkboxes keep their ids: the export flow reads them via currentModules(). -->
     <div id="view-settings" class="view hidden">
       <div class="set-body-page">
+        <label class="set-row" for="ui-locale">
+          <span class="set-text"><b>Language</b></span>
+          <select class="set-ctl" id="ui-locale">
+            <option value="en" lang="en" translate="no">English</option>
+            <option value="ru" lang="ru" translate="no">Русский</option>
+          </select>
+        </label>
         <div class="set-section">
           <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span>Presets</span>
@@ -2867,6 +2874,168 @@
       </svg>
     </button>
   </footer>
+
+  <script id="ui-localization">
+    // Register the authored HTML before any renderer inserts Figma or user content.
+    // Dynamic chrome opts in by its rendering slot. Never translate arbitrary DOM text,
+    // option values, form values, filenames, code, module-defined screens or message bodies.
+    var uiLocale = (function (catalog) {
+      var savedKey = 'allcrew.ui.locale'
+      var lang = 'en', picked = false
+      var authored = new WeakSet(), sources = new WeakMap(), titles = new WeakMap()
+      var attrs = ['aria-label', 'title', 'placeholder', 'data-tip', 'data-empty', 'label', 'alt']
+      var opaque = 'script,style,svg,pre,code,[translate="no"],#mod-blocks,#mod-settings-blocks,#dt-tabs,#dt-themeChips'
+      var dynamic = [
+        '[data-ui-copy]', '#crumb', '#target-mail', '#agent-note', '#agent-state-text', '#agent-status', '#agent-toggle',
+        '#sdk-copy-note', '#status', '#export-progress-label', '#existing-files-label', '#video-attach-status',
+        '#video-attach-done', '#video-attach-list [data-role=label]', '.lint-jump', '.lint-clean', '.lint-fix', '#lint-summary .summary-text',
+        '#dt-themeLabel', '#dt-genTypoHint', '#dt-genTypoBtn', '#dt-genBpHint', '#dt-genBpBtn', '#dt-genBpResult',
+        '#i18n-text-node-select option[value=""]', '#i18n-panel-container label', '#i18n-panel-container button',
+        '.i18n-annotation-panel__notice', '#i18n-import-result .set-hint', '#kit-result .set-hint',
+        '#update-status', '#update-check', '#update-banner-title', '#update-banner-detail', '#deliver-status', '#deliver-status a',
+        '#doc-pin-note', '#doc-pin-note b', '#doc-guidelines-note', '#doc-guidelines-note b',
+        '#set-preset option[value=custom]', '#mods-note', '#mods-review-install', '#mods-review-meta', '.module-badge',
+        '#mods-review-caps .sec-hint', '#mods-review-caps small', '.module-empty', '#mods-list .btn', '.module-confirm .btn',
+        '#mail-note', '.mail-empty', '.mail-actions button', '.mail-kind',
+        '#pal-preview .pal-hint', '.pal-pick', '.pal-pick option[value=""]', '.pal-neutral', '.pal-warn > span', '.pal-fix', '#pal-result',
+        '#rmp-filter-count', '#rmp-result', '#rmp-rebind-result', '#rmp-direct-result', '#rmp-direct-source-load',
+        '#rmp-direct-source-note', '#rmp-source-note', '#rmp-parse', '#rmp-stats b', '.rmp-head span', '.rmp-stats',
+        '#rmp-warnings > *', '#rmp-warnings summary', '#rmp-warnings details > *',
+        '#rmp-direct-source-colors option[value=""]', '#rmp-library option[value=""]', '#rmp-direct-library option[value=""]',
+        '.mp-status', '.mp-status span', '.mp-status button', '.mp-meta:not(.mp-file .mp-meta)', '.mp-hint', '.mp-note', '.mp-tag',
+        '.mp-add', '.mp-more', '.mp-more-sets', '.mp-block-head b', '.mp-side-head b', '.mp-table tr:first-child th:first-child',
+        '.mp-problem', '.lint-detail', '.module-permission'
+      ].join(',')
+      var attrSlots = '[data-ui-copy],.info-tip:not(#mod-result-detail .info-tip),#target-modules,.pal-spec *,.mp-attr-row *,.mp-status-select,.mp-split,.mp-chip-x,.mp-set-name,.mp-add-select,#mods-list input,#mods-list button,.mail-nodes button,.rmp-row button,.rmp-row input,.rmp-de,.rmp-name i'
+      var own = function (key) { return Object.prototype.hasOwnProperty.call(catalog, key) }
+      // Placeholders are captured once, then substituted verbatim (never looked up as copy).
+      var templates = Object.keys(catalog).filter(function (s) { return /\{\w+\}/.test(s) })
+        .sort(function (a, b) { return b.replace(/\{\w+\}/g, '').length - a.replace(/\{\w+\}/g, '').length })
+        .map(function (key) {
+          var names = [], tokens = key.split(/(\{\w+\})/g)
+          var pattern = tokens.map(function (token, i) {
+            if (i % 2 === 0) return token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+            names.push(token.slice(1, -1))
+            return '([\\s\\S]*?)'
+          }).join('')
+          return { re: new RegExp('^' + pattern + '$'), names: names, translated: catalog[key] }
+        })
+      function format(key, args) {
+        var template = lang === 'ru' && own(key) ? catalog[key] : key
+        return template.replace(/\{(\w+)\}/g, function (token, name) {
+          return Object.prototype.hasOwnProperty.call(args, name) ? args[name] : token
+        })
+      }
+      function lookup(s) {
+        if (own(s)) return catalog[s]
+        for (var i = 0; i < templates.length; i++) {
+          var t = templates[i], m = t.re.exec(s)
+          if (m) return t.translated.replace(/\{(\w+)\}/g, function (token, name) {
+            var n = t.names.indexOf(name); return n < 0 ? token : m[n + 1]
+          })
+        }
+        return s
+      }
+      function translate(value, segments) {
+        if (lang !== 'ru' || !value) return value
+        var s = value.trim(), normalized = s.replace(/\s+/g, ' ')
+        var result = own(normalized) ? catalog[normalized] : lookup(s)
+        if (segments && result === s && s.includes(' · ')) result = s.split(' · ').map(lookup).join(' · ')
+        return result === s ? value : value.slice(0, value.indexOf(s)) + result + value.slice(value.indexOf(s) + s.length)
+      }
+      function apply(node, attr) {
+        var value = attr ? node.getAttribute(attr) : node.data
+        if (!value) return
+        var record = sources.get(node), old = record && record[attr]
+        if (lang === 'ru' && old && value === old.rendered) return
+        var source = old && value === old.rendered ? old.source : value
+        var result = translate(source, !attr && node.parentElement.matches('#status,#agent-status,#agent-state-text,#pal-result,#rmp-result,#export-progress-label,#dt-genTypoHint'))
+        if (source !== result) {
+          if (!record) sources.set(node, record = Object.create(null))
+          record[attr] = { source: source, rendered: result }
+        } else if (record) delete record[attr]
+        if (value === result) return
+        if (attr) node.setAttribute(attr, result)
+        else node.data = result
+      }
+      function visit(node, initial) {
+        if (node.nodeType === 3) {
+          if (initial) authored.add(node)
+          else if (node.data.trim() && (authored.has(node) || node.parentElement.matches(dynamic))) apply(node, '')
+        } else if (node.nodeType === 1 && !node.matches(opaque)) {
+          if (initial) authored.add(node)
+          else if (authored.has(node) || node.matches(attrSlots)) {
+            attrs.forEach(function (attr) { if (node.hasAttribute(attr)) apply(node, attr) })
+          }
+          var title = titles.get(node)
+          if (title && title.lang !== lang) {
+            node.title = title.render()
+            title.lang = lang
+          }
+          // A textarea's children hold the default field value, never chrome.
+          if (node.tagName !== 'TEXTAREA') for (var child = node.firstChild; child; child = child.nextSibling) visit(child, initial)
+        }
+      }
+      function isOpaque(node) {
+        var el = node.nodeType === 1 ? node : node.parentElement
+        return !el || !el.isConnected || el.closest(opaque) || (node.nodeType === 3 && el.tagName === 'TEXTAREA')
+      }
+      var observer = new MutationObserver(function (records) {
+        records.forEach(function (r) {
+          if (isOpaque(r.target)) return
+          if (r.type === 'childList') {
+            if (r.target.tagName !== 'TEXTAREA') r.addedNodes.forEach(function (n) { if (n.parentNode === r.target) visit(n, false) })
+          } else if (r.type === 'characterData') visit(r.target, false)
+          else if (authored.has(r.target) || r.target.matches(attrSlots)) apply(r.target, r.attributeName)
+        })
+      })
+      var selector = document.getElementById('ui-locale')
+      // An unbuilt checkout has no embedded catalog, just like its bridge download.
+      if (typeof catalog !== 'object') selector.disabled = true
+      function change(locale) {
+        if (locale !== 'en' && locale !== 'ru' || locale === lang) return
+        observer.disconnect()
+        lang = selector.value = document.documentElement.lang = locale
+        // Rebuild the mail wrappers from the model, not the displayed sender or message.
+        mailRender()
+        if (MAIL_REPLY) renderMailReplyLabel(MAIL_REPLY)
+        visit(document.body, false)
+        visit(document.querySelector('title'), false)
+        if (tipHost) placeTip(tipHost)
+        if (lang === 'ru') observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: attrs })
+      }
+      visit(document.body, true)
+      visit(document.querySelector('title'), true)
+      selector.addEventListener('change', function () {
+        picked = true
+        change(selector.value)
+        try { localStorage.setItem(savedKey, lang) } catch (_) { /* Figma may sandbox origin storage. */ }
+        if (parent !== window || BROWSER_MIRROR) parent.postMessage({ pluginMessage: { type: 'set-ui-locale', locale: lang } }, '*')
+      })
+      return {
+        format: format,
+        text: translate,
+        bindTitle: function (node, render) {
+          // Unlike chrome-only labels, these combine user names or token IDs with UI copy.
+          node.title = render()
+          titles.set(node, { render: render, lang: lang })
+        },
+        sourceText: function (el) {
+          var node = el.firstChild, record = node && sources.get(node), old = record && record['']
+          if (!old || old.rendered !== node.data) return el.textContent
+          return node.nextSibling ? old.source + el.textContent.slice(node.length) : old.source
+        },
+        restore: function (locale) { if (!picked) change(locale) },
+        start: function () {
+          if (selector.disabled) return
+          var saved
+          try { saved = localStorage.getItem(savedKey) } catch (_) { /* Use Figma clientStorage. */ }
+          change(saved === 'ru' || saved === 'en' ? saved : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : 'en')
+          if (parent !== window || BROWSER_MIRROR) parent.postMessage({ pluginMessage: { type: 'get-ui-locale', preferred: lang } }, '*')
+        }
+      }
+    })('__ALLCREW_UI_RU__')
+  </script>
 
   <!-- JSZip (v3.10.1, https://stuk.github.io/jszip/), inlined so the export flow works
          under networkAccess: { allowedDomains: ["none"] }. -->
@@ -3738,7 +3907,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       var MAIL_FILTER = 'all'
       var MAIL_REPLY = null
       var MAIL_ACK_TIMER = 0
-      var MAIL_LABEL = document.getElementById('target-mail').textContent
+      var MAIL_LABEL = 'Messages'
 
       function mailVisible() {
         return !document.getElementById('view-mail').classList.contains('hidden')
@@ -3746,26 +3915,26 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
       function mailAgo(at) {
         var s = Math.max(0, Math.round((Date.now() - at) / 1000))
-        if (s < 60) return 'just now'
-        if (s < 3600) return Math.round(s / 60) + ' min ago'
-        if (s < 86400) return Math.round(s / 3600) + ' h ago'
-        return Math.round(s / 86400) + ' d ago'
+        if (s < 60) return uiLocale.text('just now')
+        if (s < 3600) return uiLocale.format('{count} min ago', { count: Math.round(s / 60) })
+        if (s < 86400) return uiLocale.format('{count} h ago', { count: Math.round(s / 3600) })
+        return uiLocale.format('{count} d ago', { count: Math.round(s / 86400) })
       }
 
       function mailLeft(at) {
         var m = Math.max(0, Math.round((at - Date.now()) / 60000))
-        if (m < 60) return m + ' min left'
-        if (m < 2880) return Math.round(m / 60) + ' h left'
-        return Math.round(m / 1440) + ' d left'
+        if (m < 60) return uiLocale.format('{count} min left', { count: m })
+        if (m < 2880) return uiLocale.format('{count} h left', { count: Math.round(m / 60) })
+        return uiLocale.format('{count} d left', { count: Math.round(m / 1440) })
       }
 
       function mailName(address) {
-        if (address === '*') return 'everyone'
-        if (MAIL.me && address === MAIL.me.address) return 'you'
-        if (MAIL.me && address === MAIL.me.agent) return 'your agent'
+        if (address === '*') return uiLocale.text('everyone')
+        if (MAIL.me && address === MAIL.me.address) return uiLocale.text('you')
+        if (MAIL.me && address === MAIL.me.agent) return uiLocale.text('your agent')
         for (var i = 0; i < MAIL.people.length; i++) {
           if (MAIL.people[i].address === address) return MAIL.people[i].name
-          if (MAIL.people[i].agent === address) return MAIL.people[i].name + '’s agent'
+          if (MAIL.people[i].agent === address) return uiLocale.format('{name}’s agent', { name: MAIL.people[i].name })
         }
         for (var j = 0; j < MAIL.items.length; j++) if (MAIL.items[j].from.address === address) return MAIL.items[j].from.name
         return address
@@ -3774,13 +3943,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       function mailRenderTo() {
         var select = document.getElementById('mail-to')
         var current = select.value
-        var options = [['*', 'Everyone in the file']]
+        var options = [['*', uiLocale.text('Everyone in the file')]]
         MAIL.people.forEach(function (person) {
           if (MAIL.me && person.address === MAIL.me.address) return
           options.push([person.address, person.name])
-          options.push([person.agent, person.name + '’s agent'])
+          options.push([person.agent, uiLocale.format('{name}’s agent', { name: person.name })])
         })
-        if (MAIL.me) options.push([MAIL.me.agent, 'My agent'])
+        if (MAIL.me) options.push([MAIL.me.agent, uiLocale.text('My agent')])
         // Someone who wrote and has since left can still be answered.
         MAIL.items.forEach(function (item) {
           if (!options.some(function (o) { return o[0] === item.from.address }) && !(MAIL.me && item.from.address === MAIL.me.address)) {
@@ -3820,7 +3989,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         list.innerHTML = ordered.map(function (item) {
           var cls = 'mail-item' + (item.forMe && !item.read ? ' unread' : '') + (item.mine ? ' mine' : '') + (item.thread && byId[item.thread] ? ' reply' : '')
           var to = item.to.map(mailName).join(', ')
-          var meta = '<b>' + escapeHtml(item.mine ? 'You' : item.from.name) + '</b><span>→ ' + escapeHtml(to) + '</span>' +
+          var meta = '<b>' + escapeHtml(item.mine ? uiLocale.text('You') : item.from.name) + '</b><span>→ ' + escapeHtml(to) + '</span>' +
             (item.kind !== 'note' ? '<span class="mail-kind ' + escapeAttr(item.kind) + '">' + escapeHtml(item.kind) + '</span>' : '') +
             '<span>· ' + mailAgo(item.at) + ' · ' + mailLeft(item.expiresAt) + '</span>'
           var nodes = item.nodes && item.nodes.length
@@ -3831,14 +4000,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           var actions = []
           if (item.kind === 'request') {
             if (item.decision) {
-              actions.push('<span class="mail-decision ' + escapeAttr(item.decision.decision) + '">' + (item.decision.decision === 'approved' ? 'Approved' : 'Declined') + ' by ' + escapeHtml(item.decision.by.name) + '</span>')
+              actions.push('<span class="mail-decision ' + escapeAttr(item.decision.decision) + '">' + escapeHtml(uiLocale.format(item.decision.decision === 'approved' ? 'Approved by {name}' : 'Declined by {name}', { name: item.decision.by.name })) + '</span>')
             } else if (item.canDecide) {
               actions.push('<button class="btn ghost" type="button" data-mail-decide="approved" data-id="' + escapeAttr(item.id) + '">Approve</button>')
               actions.push('<button class="btn ghost" type="button" data-mail-decide="declined" data-id="' + escapeAttr(item.id) + '">Decline</button>')
-            } else actions.push('<span>Waiting for an answer</span>')
+            } else actions.push('<span data-ui-copy>Waiting for an answer</span>')
           }
           if (!item.mine) actions.push('<button class="btn ghost" type="button" data-mail-reply="' + escapeAttr(item.id) + '">Reply</button>')
-          if (item.mine && item.readBy.length) actions.push('<span>Read by ' + escapeHtml(item.readBy.map(function (r) { return r.name }).join(', ')) + '</span>')
+          if (item.mine && item.readBy.length) actions.push('<span>' + escapeHtml(uiLocale.format('Read by {names}', { names: item.readBy.map(function (r) { return r.name }).join(', ') })) + '</span>')
           return '<div class="' + cls + '"><div class="mail-meta">' + meta + '</div><p class="mail-text">' + escapeHtml(item.text) + '</p>' + nodes +
             (actions.length ? '<div class="mail-actions">' + actions.join('') + '</div>' : '') + '</div>'
         }).join('')
@@ -3863,11 +4032,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         note.className = 'mail-note' + (err ? ' err' : '')
       }
 
+      function renderMailReplyLabel(item) {
+        document.getElementById('mail-reply-text').textContent = uiLocale.format('Replying to {name}: “{text}”', {
+          name: item.from.name, text: item.text.slice(0, 60) + (item.text.length > 60 ? '…' : '')
+        })
+      }
+
       function mailSetReply(item) {
         MAIL_REPLY = item
         document.getElementById('mail-reply-to').classList.toggle('hidden', !item)
         if (!item) return
-        document.getElementById('mail-reply-text').textContent = 'Replying to ' + item.from.name + ': “' + item.text.slice(0, 60) + (item.text.length > 60 ? '…' : '') + '”'
+        renderMailReplyLabel(item)
         mailRenderTo()
         document.getElementById('mail-to').value = item.from.address
         document.getElementById('mail-kind').value = 'note'
@@ -3942,6 +4117,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         allPresets().forEach(function (preset) {
           var option = document.createElement('option')
           option.value = preset.id
+          if (!isUserPreset(preset.id)) option.setAttribute('data-ui-copy', '')
           option.textContent = preset.label
           select.appendChild(option)
         })
@@ -4016,7 +4192,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           status.className = 'update-status ok'
           download.classList.remove('hidden')
         } else if (updates.lastCheckedAt) {
-          status.textContent = 'Up to date. Last checked ' + new Date(updates.lastCheckedAt).toLocaleString() + '.'
+          status.textContent = 'Up to date. Last checked ' + new Date(updates.lastCheckedAt).toLocaleString(document.documentElement.lang) + '.'
           status.className = 'update-status ok'
           download.classList.add('hidden')
         } else {
@@ -4133,7 +4309,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
       function sSelect(options, value, onChange, label) {
         var select = sEl('select', { attrs: { 'aria-label': label || '' }, on: { change: function () { onChange(select.value) } } })
-        options.forEach(function (o) { select.appendChild(sEl('option', { value: o[0], textContent: o[1] })) })
+        options.forEach(function (o) {
+          var option = sEl('option', { value: o[0], textContent: o[1] })
+          if (!o[2]) option.setAttribute('data-ui-copy', '')
+          select.appendChild(option)
+        })
         select.value = value
         return select
       }
@@ -4338,7 +4518,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           ;(attribute.shared || []).forEach(function (n) {
             row.appendChild(sEl('span', { className: 'mp-chip' }, [n, sEl('button', { type: 'button', className: 'mp-chip-x', textContent: '×', attrs: { 'aria-label': 'Remove ' + n }, on: { click: function () { edit(function (a) { a.shared = a.shared.filter(function (x) { return x !== n }); if (!a.shared.length) delete a.shared }) } } })]))
           })
-          var free = (view.collections || []).filter(function (c) { return !used[c.name] }).map(function (c) { return [c.name, c.name] })
+          var free = (view.collections || []).filter(function (c) { return !used[c.name] }).map(function (c) { return [c.name, c.name, true] })
           if (free.length) row.appendChild(sSelect([['', '+ set']].concat(free), '', function (v) { if (v) edit(function (a) { a.shared = (a.shared || []).concat([v]) }) }, 'Add a set every option gets'))
           card.appendChild(row)
         }
@@ -4379,7 +4559,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       function renderMapAddValue(mapping, attribute, index) {
         var items = mapFileItems(mapping, attribute)
         var noun = attribute.from === 'columns' ? 'mode' : attribute.from === 'names' ? 'marker in token names' : 'set'
-        var options = [['', '+ option']].concat(items.map(function (i) { return ['item:' + i, (attribute.from === 'names' ? mapMarkerLabel(i) : i)] }))
+        var options = [['', '+ option']].concat(items.map(function (i) { return ['item:' + i, (attribute.from === 'names' ? mapMarkerLabel(i) : i), true] }))
         options.push(['new', 'an option with nothing of its own yet…'])
         var select = sSelect(options, '', function (picked) {
           if (!picked) return
@@ -4779,7 +4959,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         if (dNow) {
           dNow.disabled = !endpointSet
           var dStatus = document.getElementById('deliver-status')
-          if (dStatus && !/^(Delivering|Delivered|Delivery)/.test(dStatus.textContent)) {
+          if (dStatus && !/^(Delivering|Delivered|Delivery)/.test(uiLocale.sourceText(dStatus))) {
             dStatus.textContent = endpointSet ? 'ready' : 'endpoint not set'
             dStatus.className = 'deliver-status'
           }
@@ -5360,8 +5540,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           var text = document.createElement('span')
           text.innerHTML =
             '<b>' + escapeHtml(finding.nodeName) + '</b> \u00b7 ' +
-            escapeHtml(LINT_RULE_LABEL[finding.rule] || finding.rule) + ' \u2014 ' + escapeHtml(finding.message)
-          text.title = finding.nodeName + ': ' + finding.message
+            '<span data-ui-copy>' + escapeHtml(LINT_RULE_LABEL[finding.rule] || finding.rule) + '</span> \u2014 ' +
+            '<span data-ui-copy>' + escapeHtml(finding.message) + '</span>'
+          uiLocale.bindTitle(text, function () { return finding.nodeName + ': ' + uiLocale.text(finding.message) })
           li.appendChild(text)
           // Rows are ellipsized by default; clicking anywhere except a button expands the row
           // so the whole explanation is readable.
@@ -5553,7 +5734,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           section.open = file.action === 'update' || file.action === 'create'
 
           var summary = document.createElement('summary')
-          summary.textContent = file.path + ' — ' + (ACTION_LABEL[file.action] || file.action)
+          summary.textContent = file.path + ' — '
+          summary.appendChild(sEl('span', { textContent: ACTION_LABEL[file.action] || file.action, attrs: { 'data-ui-copy': '' } }))
           section.appendChild(summary)
 
           if (file.diff.length > 0) {
@@ -5673,14 +5855,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         document.getElementById('dt-statColls').textContent = s.collections.length
         document.getElementById('dt-statThemes').textContent = s.themes.length
         var attr = (OPTIONS && OPTIONS.tokens && OPTIONS.tokens.themeAttribute) || 'data-theme-name'
-        document.getElementById('dt-themeLabel').textContent = 'Themes · ' + attr
+        var themeLabel = document.getElementById('dt-themeLabel')
+        themeLabel.textContent = ''
+        themeLabel.appendChild(sEl('span', { textContent: 'Themes', attrs: { 'data-ui-copy': '' } }))
+        themeLabel.appendChild(document.createTextNode(' · ' + attr))
         document.getElementById('dt-themeChips').innerHTML = s.themes.map(function (t) {
           return '<span class="chip"><span class="dot"></span>' + escapeHtml(t) + '</span>'
         }).join('')
         document.getElementById('dt-colls').innerHTML = s.collections.map(function (c) {
           var meta = c.modes.length
-            ? '<b>' + c.variableCount + '</b> vars · ' + escapeHtml(c.modes.join(', '))
-            : '<b>' + c.variableCount + '</b> text styles'
+            ? '<b>' + c.variableCount + '</b> <span data-ui-copy>vars</span> · ' + escapeHtml(c.modes.join(', '))
+            : '<b>' + c.variableCount + '</b> <span data-ui-copy>text styles</span>'
           return '<li class="coll"><span class="name">' +
             '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>' +
             '<span>' + escapeHtml(c.name) + '</span></span>' +
@@ -6043,9 +6228,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             cell.style.background = swatch.hex
             cell.style.color = swatch.inkHex
             cell.textContent = swatch.isMain ? 'M' : swatch.isLight ? 'L' : swatch.isDark ? 'D' : ''
-            cell.title =
-              swatch.name + '  ' + swatch.hex +
-              '\ncontrast — on white ' + swatch.contrastWhite.toFixed(2) + ':1, on black ' + swatch.contrastBlack.toFixed(2) + ':1'
+            uiLocale.bindTitle(cell, function () {
+              return swatch.name + '  ' + swatch.hex + '\n' + uiLocale.format('contrast — on white {v1}:1, on black {v2}:1', {
+                v1: swatch.contrastWhite.toFixed(2), v2: swatch.contrastBlack.toFixed(2)
+              })
+            })
             strip.appendChild(cell)
 
             var tick = document.createElement('span')
@@ -6409,7 +6596,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           if (generation !== AGENT.generation || AGENT.socket !== socket) { socket.close(); return }
           AGENT.socketRetry = 5000
           var line = document.getElementById('agent-state-text')
-          if (line && line.textContent.indexOf('live socket') === -1) line.textContent += ' · live socket'
+          if (line && uiLocale.sourceText(line).indexOf('live socket') === -1) line.textContent = uiLocale.sourceText(line) + ' · live socket'
         }
         socket.onmessage = function (event) {
           if (generation !== AGENT.generation || AGENT.socket !== socket) return
@@ -7395,10 +7582,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         parent.postMessage({ pluginMessage: { type: 'MODULE_RUN', id: MOD.id, screen: screen, block: index } }, '*')
       }
 
-      function modShowResult(text, isError) {
+      function modShowResult(text, isError, external) {
         var card = modEl('mod-result')
         card.classList.remove('hidden')
         var line = modEl('mod-result-text')
+        line.toggleAttribute('data-ui-copy', !external)
         line.textContent = text
         line.style.color = isError ? 'var(--danger, #C4321A)' : ''
       }
@@ -7817,9 +8005,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           }
           if (report.ok) {
             var calls = (report.steps || []).filter(function (step) { return step.call && !step.skipped })
-            modShowResult(calls.length > 0 ? calls.map(function (step) { return step.call }).join(' → ') : 'Done')
+            modShowResult(calls.length > 0 ? calls.map(function (step) { return step.call }).join(' → ') : 'Done', false, calls.length > 0)
           } else {
-            modShowResult(report.error || 'The run stopped.', true)
+            modShowResult(report.error || 'The run stopped.', true, !!report.error)
           }
           renderRunDetail(report, before)
           renderModuleScreen()
@@ -7988,7 +8176,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           remove.type = 'button'
           remove.textContent = 'Remove'
           remove.addEventListener('click', function () {
-            if (!window.confirm('Remove "' + (entry.name || entry.id) + '" and forget what it stored?')) return
+            if (!window.confirm(uiLocale.format('Remove "{name}" and forget what it stored?', { name: entry.name || entry.id }))) return
             parent.postMessage({ pluginMessage: { type: 'MODULE_REMOVE', id: entry.id } }, '*')
           })
           actions.appendChild(remove)
@@ -8521,25 +8709,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         // Everything else a row could say goes here rather than on screen: the full name, the
         // mode, the new name, where it landed.
-        name.title = [
-          row.name,
-          row.mode ? 'mode ' + row.mode : '',
-          row.from + ' → ' + row.to,
-          row.toFamily ? 'lands on ' + row.toFamily + (row.toStep !== null ? '/' + row.toStep : '') : '',
-          row.newName ? 'renamed to ' + row.newName : '',
-          'chosen by ' + row.via
-        ].filter(Boolean).join('\n')
+        uiLocale.bindTitle(name, function () {
+          return [
+            row.name,
+            row.mode ? uiLocale.format('mode {v1}', { v1: row.mode }) : '',
+            row.from + ' → ' + row.to,
+            row.toFamily ? uiLocale.format('lands on {v1}', { v1: row.toFamily + (row.toStep !== null ? '/' + row.toStep : '') }) : '',
+            row.newName ? uiLocale.format('renamed to {v1}', { v1: row.newName }) : '',
+            uiLocale.format('chosen by {v1}', { v1: row.via })
+          ].filter(Boolean).join('\n')
+        })
         node.appendChild(name)
 
         var meta = document.createElement('span')
         meta.className = 'rmp-meta'
-        for (var i = 0; i < row.flags.length; i++) {
-          var mark = RMP_FLAGS[row.flags[i]]
+        for (let i = 0; i < row.flags.length; i++) {
+          const mark = RMP_FLAGS[row.flags[i]]
           if (!mark || mark[0] === '') continue
           var flag = document.createElement('span')
           flag.className = 'rmp-flag' + (mark[2] ? ' warn' : '')
           flag.textContent = mark[0]
-          flag.title = row.flags[i] + ' — ' + mark[1]
+          uiLocale.bindTitle(flag, function () { return row.flags[i] + ' — ' + uiLocale.text(mark[1]) })
           meta.appendChild(flag)
         }
         var delta = document.createElement('span')
@@ -8958,6 +9148,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         var msg = event.data.pluginMessage
         if (!msg) return
         mirrorPluginEvent(msg)
+        if (msg.type === 'ui-locale') { uiLocale.restore(msg.locale); return }
         if (msg.type === 'AGENT_GATES' || msg.type === 'AGENT_RESPONSE' || msg.type === 'AGENT_ACTIVITY') {
           agentHandleMessage(msg)
           return
@@ -9089,7 +9280,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           var htErr = document.getElementById('dt-genTypoHint'); htErr.className = 'err'; htErr.textContent = msg.message
         } else if (msg.type === 'VARIABLES_SNAPSHOT') {
           var el = document.getElementById('status')
-          if (el) el.textContent = JSON.stringify(msg.data)
+          if (el) el.replaceChildren(sEl('span', { textContent: JSON.stringify(msg.data), attrs: { translate: 'no' } }))
         } else if (msg.type === 'DJANGO_PROJECT_PLAN') {
           latestPlan = msg.plan
           latestCss = msg.css
@@ -9552,6 +9743,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       // large page can take seconds and stall Figma, so linting/i18n wait for the "Scan scope"
       // button instead of running unasked.
       parent.postMessage({ pluginMessage: { type: 'SCAN_TOP' } }, '*')
+      uiLocale.start()
 
   </script>
   <script>

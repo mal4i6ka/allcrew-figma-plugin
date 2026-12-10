@@ -2,6 +2,10 @@
 
 All notable changes to AllCrew Figma Workspace are documented here.
 
+## 1.20.0 — 2026-12-10
+
+- The plugin panel offers Russian and English. The choice is personal; switching languages does not rename layers or change exported files.
+
 ## 1.19.0 — 2026-12-04
 
 - **`video.place` — an mp4 on the canvas as a real video fill.** On an existing layer (its

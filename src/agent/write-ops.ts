@@ -14,6 +14,7 @@
  *     show its work before it does it.
  */
 
+import { nativeLocale } from '../native-notices.ts'
 import type { OpDef } from './protocol.ts'
 import { renderBoard } from './board.ts'
 import { resolveEditableTarget } from '../targets/django/lint/fix.ts'
@@ -755,7 +756,10 @@ export const WRITE_OPS: readonly OpDef[] = [
       const failed = results.filter((entry) => !entry.ok)
       const changed = results.filter((entry) => entry.ok && entry.changed)
       if (!dryRun && changed.length > 0) {
-        figma.notify(`Agent: ${changed.length} variable value${changed.length === 1 ? '' : 's'} updated`)
+        figma.notify(
+          nativeLocale.russian
+            ? `Агент: обновлено значений переменных: ${changed.length}`
+            : `Agent: ${changed.length} variable value${changed.length === 1 ? '' : 's'} updated`)
       }
       return {
         dryRun,
@@ -832,7 +836,10 @@ export const WRITE_OPS: readonly OpDef[] = [
       const failed = results.filter((entry) => !entry.ok).length
       const changed = results.filter((entry) => entry.ok && entry.changed).length
       if (!dryRun && changed > 0) {
-        figma.notify(`Agent: ${changed} variable${changed === 1 ? '' : 's'} updated`)
+        figma.notify(
+          nativeLocale.russian
+            ? `Агент: обновлено переменных: ${changed}`
+            : `Agent: ${changed} variable${changed === 1 ? '' : 's'} updated`)
       }
       return {
         dryRun,
@@ -1200,7 +1207,10 @@ export const WRITE_OPS: readonly OpDef[] = [
 
       const bound = results.filter((entry) => entry.ok)
       if (!dryRun && bound.length > 0) {
-        figma.notify(`Agent: ${bound.length} binding${bound.length === 1 ? '' : 's'} applied`)
+        figma.notify(
+          nativeLocale.russian
+            ? `Агент: применено привязок: ${bound.length}`
+            : `Agent: ${bound.length} binding${bound.length === 1 ? '' : 's'} applied`)
       }
       return {
         dryRun,

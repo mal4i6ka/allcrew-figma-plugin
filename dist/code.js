@@ -10,7 +10,7 @@
   var __typeError = (msg) => {
     throw TypeError(msg);
   };
-  var __defNormalProp = (obj2, key, value2) => key in obj2 ? __defProp(obj2, key, { enumerable: true, configurable: true, writable: true, value: value2 }) : obj2[key] = value2;
+  var __defNormalProp = (obj2, key2, value2) => key2 in obj2 ? __defProp(obj2, key2, { enumerable: true, configurable: true, writable: true, value: value2 }) : obj2[key2] = value2;
   var __spreadValues = (a, b) => {
     for (var prop in b || (b = {}))
       if (__hasOwnProp.call(b, prop))
@@ -23,7 +23,7 @@
     return a;
   };
   var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
-  var __restKey = (key) => typeof key === "symbol" ? key : key + "";
+  var __restKey = (key2) => typeof key2 === "symbol" ? key2 : key2 + "";
   var __objRest = (source, exclude) => {
     var target = {};
     for (var prop in source)
@@ -525,8 +525,8 @@
     const consumers = /* @__PURE__ */ new Map();
     const consumerFor = (collectionId, modeId, defaultModeId) => {
       var _a;
-      const key = `${collectionId}|${modeId}`;
-      if (!consumers.has(key)) {
+      const key2 = `${collectionId}|${modeId}`;
+      if (!consumers.has(key2)) {
         const modesOf2 = (node) => {
           var _a2;
           return (_a2 = node.resolvedVariableModes) != null ? _a2 : {};
@@ -536,9 +536,9 @@
           const mode = modesOf2(node)[collectionId];
           return mode === modeId || mode === void 0 && modeId === defaultModeId;
         });
-        consumers.set(key, found != null ? found : null);
+        consumers.set(key2, found != null ? found : null);
       }
-      return (_a = consumers.get(key)) != null ? _a : null;
+      return (_a = consumers.get(key2)) != null ? _a : null;
     };
     const out = [];
     for (const entry of variables) {
@@ -780,7 +780,7 @@
     if (!source || typeof source !== "object") return null;
     const space = source.space;
     if (typeof space !== "string" || !SOURCE_SPACES.has(space)) return null;
-    const finite = Object.entries(source).every(([key, value2]) => key === "space" || typeof value2 === "number" && Number.isFinite(value2));
+    const finite = Object.entries(source).every(([key2, value2]) => key2 === "space" || typeof value2 === "number" && Number.isFinite(value2));
     return finite ? source : null;
   }
   var fixed = (value2, digits) => String(Number(value2.toFixed(digits)));
@@ -1181,8 +1181,8 @@
   function words(name) {
     return name.replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").replace(/([a-z])([A-Z])/g, "$1 $2").split(/[^0-9A-Za-z]+/).filter((part) => part !== "");
   }
-  function committedWords(codeSyntax, key) {
-    const name = codeSyntax == null ? void 0 : codeSyntax[key];
+  function committedWords(codeSyntax, key2) {
+    const name = codeSyntax == null ? void 0 : codeSyntax[key2];
     if (typeof name !== "string") return null;
     const parts = words(name);
     return parts.length > 0 ? parts : null;
@@ -1467,16 +1467,16 @@ ${sharedLines.join("\n")}
     }
     if (axes.length < 1 || axes.length > 2) problems.push(`theme axes take one or two attributes, ${axes.length} given`);
     if (axes.filter((axis) => axis.nested).length > 1) problems.push("only one attribute can be switched inside the page");
-    const pairs = (key) => {
+    const pairs = (key2) => {
       const out = {};
-      if (raw[key] === void 0) return void 0;
-      if (!isObject(raw[key])) {
-        problems.push(`"${key}" must be an object`);
+      if (raw[key2] === void 0) return void 0;
+      if (!isObject(raw[key2])) {
+        problems.push(`"${key2}" must be an object`);
         return void 0;
       }
-      for (const [k, v] of Object.entries(raw[key])) {
+      for (const [k, v] of Object.entries(raw[key2])) {
         if (typeof v === "string" && v.trim()) out[k] = v.trim();
-        else problems.push(`${key}["${k}"] must be a string`);
+        else problems.push(`${key2}["${k}"] must be a string`);
       }
       return Object.keys(out).length > 0 ? out : void 0;
     };
@@ -1562,7 +1562,7 @@ ${sharedLines.join("\n")}
     if (problems.length > 0) return { problems: [...new Set(problems)] };
     const instances = /* @__PURE__ */ new Map();
     const collectionId = "axis:themes";
-    const mergedId = (key) => `${collectionId}:${key}`;
+    const mergedId = (key2) => `${collectionId}:${key2}`;
     const repoint2 = /* @__PURE__ */ new Map();
     const outside = [];
     for (const [c, at] of held) {
@@ -1594,10 +1594,10 @@ ${sharedLines.join("\n")}
             return label3;
           });
           if (segments.length === 0) continue;
-          const key = segments.join("/");
-          if (!instances.has(key)) instances.set(key, []);
-          instances.get(key).push(__spreadValues(__spreadValues({ key, coords, value: v.valuesByMode[m.modeId], type: v.resolvedType }, v.scopes ? { scopes: v.scopes } : {}), v.codeSyntax ? { codeSyntax: v.codeSyntax } : {}));
-          repoint2.set(v.id, mergedId(key));
+          const key2 = segments.join("/");
+          if (!instances.has(key2)) instances.set(key2, []);
+          instances.get(key2).push(__spreadValues(__spreadValues({ key: key2, coords, value: v.valuesByMode[m.modeId], type: v.resolvedType }, v.scopes ? { scopes: v.scopes } : {}), v.codeSyntax ? { codeSyntax: v.codeSyntax } : {}));
+          repoint2.set(v.id, mergedId(key2));
         }
       }
     }
@@ -1674,10 +1674,10 @@ ${sharedLines.join("\n")}
       return value2;
     };
     const merged = [];
-    for (const [key, list2] of instances) {
+    for (const [key2, list2] of instances) {
       const types = new Set(list2.map((inst2) => inst2.type));
       if (types.size > 1) {
-        conflicts.push(key);
+        conflicts.push(key2);
         continue;
       }
       const valuesByMode = {};
@@ -1688,7 +1688,7 @@ ${sharedLines.join("\n")}
         }
       }
       const first = list2[0];
-      merged.push(__spreadValues(__spreadValues({ id: mergedId(key), name: key, collectionId, resolvedType: first.type, valuesByMode }, first.scopes ? { scopes: first.scopes } : {}), first.codeSyntax ? { codeSyntax: first.codeSyntax } : {}));
+      merged.push(__spreadValues(__spreadValues({ id: mergedId(key2), name: key2, collectionId, resolvedType: first.type, valuesByMode }, first.scopes ? { scopes: first.scopes } : {}), first.codeSyntax ? { codeSyntax: first.codeSyntax } : {}));
     }
     const taken = new Set(collections.filter((c) => !held.has(c)).map((c) => c.name.toLowerCase()));
     let name = "Themes";
@@ -1745,8 +1745,8 @@ ${sharedLines.join("\n")}
     const themeAxis = (labels, extra = {}) => __spreadProps(__spreadValues({ attribute: "data-theme" }, extra), { values: labels.map((label3) => ({ label: label3 })) });
     const bySet = /* @__PURE__ */ new Map();
     for (const c of multi) {
-      const key = c.modes.map((m) => m.toLowerCase()).sort().join("|");
-      bySet.set(key, [...(_a = bySet.get(key)) != null ? _a : [], c]);
+      const key2 = c.modes.map((m) => m.toLowerCase()).sort().join("|");
+      bySet.set(key2, [...(_a = bySet.get(key2)) != null ? _a : [], c]);
     }
     const families = [...bySet.values()].filter((group2) => group2.length >= 2 && themeish(group2[0].modes));
     if (families.length > 0) {
@@ -1930,10 +1930,10 @@ ${sharedLines.join("\n")}
     const byAttr = /* @__PURE__ */ new Map();
     for (const c of collections) {
       for (const axis of (_b = c.axes) != null ? _b : []) {
-        const key = axis.values.map((v) => v.label.toLowerCase()).sort().join("|");
+        const key2 = axis.values.map((v) => v.label.toLowerCase()).sort().join("|");
         const before = byAttr.get(axis.attribute);
-        if (before !== void 0 && before !== key) problems.push(`the attribute ${axis.attribute} has different values in different collections`);
-        byAttr.set(axis.attribute, key);
+        if (before !== void 0 && before !== key2) problems.push(`the attribute ${axis.attribute} has different values in different collections`);
+        byAttr.set(axis.attribute, key2);
       }
     }
     if (problems.length > 0) return { structure: null, problems };
@@ -2148,8 +2148,8 @@ ${sharedLines.join("\n")}
           place2(`${collectionId}:${pathKey}`, inputIndex.get(v.id));
         }
         for (const m of input.modes) {
-          const key = `${input.name} / ${m.name}`;
-          if (((_l = placement.modes[key]) == null ? void 0 : _l.length) === 0) notes.push(`${key} maps to no cell of ${out.name} \u2014 place it on an axis value, or it is left out`);
+          const key2 = `${input.name} / ${m.name}`;
+          if (((_l = placement.modes[key2]) == null ? void 0 : _l.length) === 0) notes.push(`${key2} maps to no cell of ${out.name} \u2014 place it on an axis value, or it is left out`);
         }
       }
       const conflicts = [];
@@ -2356,18 +2356,18 @@ ${sharedLines.join("\n")}
     const paths = /* @__PURE__ */ new Map();
     for (const entry of ordered) {
       let candidate = entry.path;
-      let key = candidate.join(SEP);
-      if (claimed.has(key)) {
+      let key2 = candidate.join(SEP);
+      if (claimed.has(key2)) {
         const base = entry.path.slice(0, -1);
         const leaf = entry.path[entry.path.length - 1];
         let n = 2;
         do {
           candidate = base.concat([`${leaf}-${n}`]);
-          key = candidate.join(SEP);
+          key2 = candidate.join(SEP);
           n++;
-        } while (claimed.has(key));
+        } while (claimed.has(key2));
       }
-      claimed.add(key);
+      claimed.add(key2);
       paths.set(entry.v.id, candidate);
     }
     return paths;
@@ -2463,18 +2463,18 @@ ${sharedLines.join("\n")}
     const claimed = /* @__PURE__ */ new Set();
     for (const ts of list2) {
       let base = ["typography"].concat(groupSegments(ts.name));
-      let key = base.join(SEP);
-      if (claimed.has(key)) {
+      let key2 = base.join(SEP);
+      if (claimed.has(key2)) {
         const stem = base.slice(0, -1);
         const last = base[base.length - 1];
         let n = 2;
         do {
           base = stem.concat([`${last}-${n}`]);
-          key = base.join(SEP);
+          key2 = base.join(SEP);
           n++;
-        } while (claimed.has(key));
+        } while (claimed.has(key2));
       }
-      claimed.add(key);
+      claimed.add(key2);
       const leavesArr = textStyleLeaves(ts, idToName);
       for (const leaf of leavesArr) setToken(out, base.concat([leaf.prop]), leaf.token);
     }
@@ -2593,9 +2593,9 @@ ${sharedLines.join("\n")}
         const codeSyntax = isRecord(variable.codeSyntax) ? variable.codeSyntax : void 0;
         if (codeSyntax) {
           const kept2 = {};
-          for (const key of ["WEB", "ANDROID", "iOS"]) {
-            const name = codeSyntax[key];
-            if (typeof name === "string" && name.trim() !== "") kept2[key] = name.trim();
+          for (const key2 of ["WEB", "ANDROID", "iOS"]) {
+            const name = codeSyntax[key2];
+            if (typeof name === "string" && name.trim() !== "") kept2[key2] = name.trim();
           }
           if (Object.keys(kept2).length > 0) $extensions.figma.codeSyntax = kept2;
         }
@@ -2611,9 +2611,9 @@ ${sharedLines.join("\n")}
   }
   function leaves(tree, prefix = []) {
     const out = [];
-    for (const key of Object.keys(tree)) {
-      const value2 = tree[key];
-      const path = prefix.concat([key]);
+    for (const key2 of Object.keys(tree)) {
+      const value2 = tree[key2];
+      const path = prefix.concat([key2]);
       if (isTokenLeaf(value2)) out.push({ path, token: value2 });
       else if (isRecord(value2)) out.push(...leaves(value2, path));
     }
@@ -2761,8 +2761,8 @@ ${sharedLines.join("\n")}
     const figma2 = (_a = token2.$extensions) == null ? void 0 : _a.figma;
     if (!isRecord(figma2) || !isRecord(figma2.codeSyntax)) return void 0;
     const out = {};
-    for (const [key, value2] of Object.entries(figma2.codeSyntax)) {
-      if (typeof value2 === "string" && value2.trim() !== "") out[key] = value2.trim();
+    for (const [key2, value2] of Object.entries(figma2.codeSyntax)) {
+      if (typeof value2 === "string" && value2.trim() !== "") out[key2] = value2.trim();
     }
     return Object.keys(out).length > 0 ? out : void 0;
   }
@@ -3194,9 +3194,9 @@ ${themeDeclarations(allLeaves, theme).join("\n")}
     const emitted = new Set(leaves(tree).map((entry) => varName(entry.path)));
     const pairs = [];
     const seen2 = /* @__PURE__ */ new Set();
-    for (const key of Object.keys(renames)) {
-      const from = varName(segmentsOf(key));
-      const to = varName(segmentsOf(renames[key]));
+    for (const key2 of Object.keys(renames)) {
+      const from = varName(segmentsOf(key2));
+      const to = varName(segmentsOf(renames[key2]));
       if (from === "" || to === "" || from === to) continue;
       if (!emitted.has(to) || emitted.has(from) || seen2.has(from)) continue;
       seen2.add(from);
@@ -3415,33 +3415,33 @@ ${themeSel}`);
     const o0 = grid.defaults.slice(0, n - 1);
     const nonDefault = (o) => o.filter((v, k) => v !== o0[k]).length;
     const combos = gridCoords({ axes: outerAxes, theme: () => "", defaults: o0 }).sort((x, y) => nonDefault(x) - nonDefault(y));
-    const key = (o) => o.join("\0");
+    const key2 = (o) => o.join("\0");
     const value2 = (leaf, o, i) => cssValue(valueForTheme(leaf.token, grid.theme([...o, i])), leaf.path, leaf.token);
     const sel = (attribute, v) => `[${attribute}="${cssAttrValue(v)}"]`;
     const O = (o) => outerAxes.map((axis, k) => o[k] === o0[k] ? "" : sel(axis.attribute, o[k])).join("");
     const I = (v) => sel(inner.attribute, v);
     const under = (o) => combos.filter((c) => c.every((v, k) => v === o[k] || v === o0[k]));
-    const isRoot = (o) => key(o) === key(o0);
+    const isRoot = (o) => key2(o) === key2(o0);
     const declarations = (declared, theme) => themeDeclarations(declared, theme, false).join("\n");
     const constant = new Set(allLeaves.filter((leaf) => new Set(gridCoords(grid).map((cell) => value2(leaf, cell.slice(0, n - 1), cell[n - 1]))).size === 1));
     const changesWithInner = new Set(allLeaves.filter((leaf) => combos.some((o) => new Set(inner.values.map((i) => value2(leaf, o, i))).size > 1)));
-    const outerDeclared = /* @__PURE__ */ new Map([[key(o0), new Set(allLeaves)]]);
+    const outerDeclared = /* @__PURE__ */ new Map([[key2(o0), new Set(allLeaves)]]);
     const pairDeclared = /* @__PURE__ */ new Map();
-    for (const i of inner.values) if (i !== i0) pairDeclared.set(`${key(o0)}|${i}`, changesWithInner);
+    for (const i of inner.values) if (i !== i0) pairDeclared.set(`${key2(o0)}|${i}`, changesWithInner);
     const best = (cands) => {
       var _a;
       return (_a = cands.reduce((acc, c) => !acc || c[0] > acc[0] || c[0] === acc[0] && c[1] > acc[1] ? c : acc, void 0)) == null ? void 0 : _a[2];
     };
     const effective = (leaf, o, i, layout) => {
       const cands = [];
-      const position = (b) => combos.findIndex((c) => key(c) === key(b));
+      const position = (b) => combos.findIndex((c) => key2(c) === key2(b));
       const outerOf = (b, extra) => {
         var _a;
-        if (!isRoot(b) && ((_a = outerDeclared.get(key(b))) == null ? void 0 : _a.has(leaf))) cands.push([nonDefault(b) + extra, 10 + position(b) * 1e3, value2(leaf, b, i0)]);
+        if (!isRoot(b) && ((_a = outerDeclared.get(key2(b))) == null ? void 0 : _a.has(leaf))) cands.push([nonDefault(b) + extra, 10 + position(b) * 1e3, value2(leaf, b, i0)]);
       };
       const pairOf = (b, extra) => {
         var _a;
-        if (i !== i0 && ((_a = pairDeclared.get(`${key(b)}|${i}`)) == null ? void 0 : _a.has(leaf))) {
+        if (i !== i0 && ((_a = pairDeclared.get(`${key2(b)}|${i}`)) == null ? void 0 : _a.has(leaf))) {
           cands.push([(isRoot(b) ? 0 : nonDefault(b)) + 1 + extra, isRoot(b) ? 1 : 11 + position(b) * 1e3 + inner.values.indexOf(i), value2(leaf, b, i)]);
         }
       };
@@ -3485,22 +3485,22 @@ ${themeSel}`);
     const own = /* @__PURE__ */ new Map();
     for (const o of others) {
       const declared = allLeaves.filter((leaf) => outerLayouts.some((layout) => value2(leaf, o, i0) !== effective(leaf, o, i0, layout)));
-      outerDeclared.set(key(o), new Set(declared));
-      own.set(key(o), declared.length === 0 ? [] : [{ selectors: nested ? [O(o), `${O(o)} ${I(i0)}`] : [O(o)], body: declarations(declared, grid.theme([...o, i0])) }]);
+      outerDeclared.set(key2(o), new Set(declared));
+      own.set(key2(o), declared.length === 0 ? [] : [{ selectors: nested ? [O(o), `${O(o)} ${I(i0)}`] : [O(o)], body: declarations(declared, grid.theme([...o, i0])) }]);
     }
     for (const o of others) {
       for (const i of inner.values) {
         if (i === i0) continue;
         const declared = allLeaves.filter((leaf) => pairLayouts.some((layout) => value2(leaf, o, i) !== effective(leaf, o, i, layout)));
-        pairDeclared.set(`${key(o)}|${i}`, new Set(declared));
+        pairDeclared.set(`${key2(o)}|${i}`, new Set(declared));
         if (declared.length === 0) continue;
         const selectors = nested ? [`${O(o)}${I(i)}`, `${O(o)} ${I(i)}`, `${I(i)} ${O(o)}:not([${inner.attribute}])`] : [`${O(o)}${I(i)}`];
-        own.get(key(o)).push({ selectors, body: declarations(declared, grid.theme([...o, i])) });
+        own.get(key2(o)).push({ selectors, body: declarations(declared, grid.theme([...o, i])) });
       }
     }
     const shared = [];
     for (const o of others) {
-      const blocks2 = own.get(key(o));
+      const blocks2 = own.get(key2(o));
       if (blocks2.length === 0) continue;
       const name = o.filter((v, k) => v !== o0[k]).join("-");
       const same4 = outerAxes.length === 1 ? shared.find((layer) => layer.blocks.length === blocks2.length && layer.blocks.every((b, k) => b.body === blocks2[k].body)) : void 0;
@@ -3607,9 +3607,9 @@ ${themeSel}` : themeSel;
   }
   function renderTsTree(tree, indent2) {
     const inner = indent2 + "  ";
-    const entries = Object.keys(tree).map((key) => {
-      const value2 = tree[key];
-      const renderedKey = JSON.stringify(key);
+    const entries = Object.keys(tree).map((key2) => {
+      const value2 = tree[key2];
+      const renderedKey = JSON.stringify(key2);
       if (typeof value2 === "string") return `${inner}${renderedKey}: ${JSON.stringify(value2)},`;
       return `${inner}${renderedKey}: ${renderTsTree(value2, inner)},`;
     });
@@ -3652,8 +3652,8 @@ export type Theme = (typeof themes)[number];
     for (const v of numbers) {
       const value2 = valueOf2(v);
       const segs = v.name.split("/");
-      const key = segs[segs.length - 1].trim().toLowerCase();
-      if (key && value2 !== void 0 && value2 > 0) out[key] = value2;
+      const key2 = segs[segs.length - 1].trim().toLowerCase();
+      if (key2 && value2 !== void 0 && value2 > 0) out[key2] = value2;
     }
     return out;
   }
@@ -3668,10 +3668,10 @@ export type Theme = (typeof themes)[number];
         for (const mode of coll.modes || []) {
           const value2 = v.valuesByMode[mode.modeId];
           if (typeof value2 !== "number" || !isFinite(value2) || value2 <= 0) continue;
-          const key = mode.name.trim().toLowerCase();
-          if (!key) continue;
-          const existing = tokens[key];
-          if (existing === void 0 || value2 > existing) tokens[key] = Math.round(value2);
+          const key2 = mode.name.trim().toLowerCase();
+          if (!key2) continue;
+          const existing = tokens[key2];
+          if (existing === void 0 || value2 > existing) tokens[key2] = Math.round(value2);
         }
       }
       if (Object.keys(tokens).length > 0) return tokens;
@@ -3682,8 +3682,8 @@ export type Theme = (typeof themes)[number];
       const value2 = v.valuesByMode[coll.defaultModeId || ""];
       if (typeof value2 !== "number" || !isFinite(value2) || value2 <= 0) continue;
       const segs = v.name.split("/");
-      const key = segs[segs.length - 1].trim().toLowerCase();
-      if (key) tokens2[key] = Math.round(value2);
+      const key2 = segs[segs.length - 1].trim().toLowerCase();
+      if (key2) tokens2[key2] = Math.round(value2);
     }
     return tokens2;
   }
@@ -3961,7 +3961,7 @@ The default theme (\`${defaultTheme}\`) is applied on \`:root\`, so it works wit
   }
   function normalizeOptions(o) {
     const obj2 = isRecord(o) ? o : {};
-    const pick = (key) => obj2[key] === void 0 ? DEFAULT_OPTIONS[key] : !!obj2[key];
+    const pick = (key2) => obj2[key2] === void 0 ? DEFAULT_OPTIONS[key2] : !!obj2[key2];
     return {
       inlinePrimitives: pick("inlinePrimitives"),
       flattenAliases: pick("flattenAliases"),
@@ -4314,9 +4314,9 @@ The default theme (\`${defaultTheme}\`) is applied on \`:root\`, so it works wit
   function isDeliveryTarget(value2) {
     return value2 === "folder" || value2 === "git" || value2 === "pr" || value2 === "mr" || value2 === "npm";
   }
-  function routeField(raw, key) {
-    const value2 = raw[key];
-    return typeof value2 === "string" ? value2.trim() : DEFAULT_DELIVERY_ROUTE[key];
+  function routeField(raw, key2) {
+    const value2 = raw[key2];
+    return typeof value2 === "string" ? value2.trim() : DEFAULT_DELIVERY_ROUTE[key2];
   }
   function normalizeDelivery2(raw) {
     if (!isRecord(raw)) return __spreadProps(__spreadValues({}, DEFAULT_DELIVERY), { route: __spreadValues({}, DEFAULT_DELIVERY_ROUTE) });
@@ -4565,8 +4565,8 @@ The default theme (\`${defaultTheme}\`) is applied on \`:root\`, so it works wit
       inner: { attribute: inner.attribute, labels: inner.values.map((v) => v.label) },
       cells: outerLabels.flatMap(
         (o) => inner.values.map((i) => {
-          const key = `${o}|${i.label}`;
-          return __spreadValues({ outer: o, inner: i.label }, placed.cells[key] ? { theme: placed.cells[key], how: placed.how[key] } : {});
+          const key2 = `${o}|${i.label}`;
+          return __spreadValues({ outer: o, inner: i.label }, placed.cells[key2] ? { theme: placed.cells[key2], how: placed.how[key2] } : {});
         })
       )
     });
@@ -7506,17 +7506,17 @@ ${themeBlockDeclarations(matched, theme).join("\n")}
       components[i].y = cells[i].y * (cellH + CELL_GAP);
     }
     let node;
-    let key;
+    let key2;
     let isSet;
     if (plan.isSet && components.length > 1) {
       const set = figma.combineAsVariants(components, page);
       set.name = plan.name;
       node = set;
-      key = set.key;
+      key2 = set.key;
       isSet = true;
     } else {
       node = components[0];
-      key = components[0].key;
+      key2 = components[0].key;
       isSet = false;
     }
     const heading = figma.createText();
@@ -7532,7 +7532,7 @@ ${themeBlockDeclarations(matched, theme).join("\n")}
     subtitle.fills = [solidPaint(COLOR.secondaryText)];
     page.appendChild(subtitle);
     const size = { w: Math.max(node.width, CLUSTER_MIN_W), h: CLUSTER_HEAD_H + node.height };
-    return { cluster: { nodes: [heading, subtitle, node], node, key, isSet, heading, subtitle, size }, bound };
+    return { cluster: { nodes: [heading, subtitle, node], node, key: key2, isSet, heading, subtitle, size }, bound };
   }
   function wireSlots(ctx, keyByName) {
     var _a, _b, _c, _d, _e;
@@ -8182,8 +8182,8 @@ ${themeBlockDeclarations(matched, theme).join("\n")}
     );
     return { backgroundImages };
   }
-  function styleIdOf(node, key) {
-    const value2 = node[key];
+  function styleIdOf(node, key2) {
+    const value2 = node[key2];
     return typeof value2 === "string" && value2 !== "" ? value2 : void 0;
   }
   async function resolveStyleId(styleId2) {
@@ -8336,8 +8336,8 @@ ${themeBlockDeclarations(matched, theme).join("\n")}
       maxHeight: node.maxHeight
     };
     const out = {};
-    for (const [key, value2] of Object.entries(constraints)) {
-      if (typeof value2 === "number") out[key] = value2;
+    for (const [key2, value2] of Object.entries(constraints)) {
+      if (typeof value2 === "number") out[key2] = value2;
     }
     return out;
   }
@@ -9238,7 +9238,7 @@ ${body}
     return props;
   }
   function findProp2(props, names) {
-    for (const [key, value2] of props) if (names.has(key)) return value2;
+    for (const [key2, value2] of props) if (names.has(key2)) return value2;
     return null;
   }
   function normalizeState(state) {
@@ -9354,9 +9354,9 @@ ${lines.join("\n")}
     let size = null;
     for (const [name, prop] of Object.entries(props)) {
       if (prop.type !== "VARIANT" || typeof prop.value !== "string") continue;
-      const key = name.trim().toLowerCase();
-      if (ROLE_PROP_NAMES.has(key)) role = prop.value.trim().toLowerCase();
-      if (SIZE_PROP_NAMES2.has(key)) size = prop.value.trim().toLowerCase();
+      const key2 = name.trim().toLowerCase();
+      if (ROLE_PROP_NAMES.has(key2)) role = prop.value.trim().toLowerCase();
+      if (SIZE_PROP_NAMES2.has(key2)) size = prop.value.trim().toLowerCase();
     }
     return { role, size: normalizeSize2(size) };
   }
@@ -10362,15 +10362,15 @@ ${body}
       return null;
     }
   }
-  function getPluginData(node, key) {
-    return parsePluginData(node.getSharedPluginData(PLUGIN_DATA_NAMESPACE, key));
+  function getPluginData(node, key2) {
+    return parsePluginData(node.getSharedPluginData(PLUGIN_DATA_NAMESPACE, key2));
   }
-  function setPluginData(node, key, value2) {
+  function setPluginData(node, key2, value2) {
     const serialized = JSON.stringify(value2);
     if (serialized.length > MAX_PLUGIN_DATA_BYTES) {
       throw new Error("pluginData limit 100KB exceeded");
     }
-    node.setSharedPluginData(PLUGIN_DATA_NAMESPACE, key, serialized);
+    node.setSharedPluginData(PLUGIN_DATA_NAMESPACE, key2, serialized);
   }
 
   // src/targets/django/html-emitter.ts
@@ -11270,9 +11270,9 @@ ${indent2}</${tag}>`;
         var _a, _b;
         const navigate = node.navigate;
         if (navigate && pageRootIds.has(navigate.destinationId)) {
-          const key = `${root2.id}\0${navigate.destinationId}\0${(_b = (_a = navigate.transition) == null ? void 0 : _a.style) != null ? _b : "NONE"}`;
-          if (!seen2.has(key)) {
-            seen2.add(key);
+          const key2 = `${root2.id}\0${navigate.destinationId}\0${(_b = (_a = navigate.transition) == null ? void 0 : _a.style) != null ? _b : "NONE"}`;
+          if (!seen2.has(key2)) {
+            seen2.add(key2);
             edges.push({ sourcePageId: root2.id, destPageId: navigate.destinationId, transition: navigate.transition });
           }
         }
@@ -12159,10 +12159,10 @@ ${decls.map((d) => `  ${d.cssProperty}: ${d.value};`).join("\n")}
         for (const mode of collection.modes) {
           const value2 = v.valuesByMode[mode.modeId];
           if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 <= 0) continue;
-          const key = mode.name.trim().toLowerCase();
-          if (key) {
-            const existing = tokens2.get(key);
-            if (existing === void 0 || value2 > existing) tokens2.set(key, Math.round(value2));
+          const key2 = mode.name.trim().toLowerCase();
+          if (key2) {
+            const existing = tokens2.get(key2);
+            if (existing === void 0 || value2 > existing) tokens2.set(key2, Math.round(value2));
           }
         }
       }
@@ -12174,8 +12174,8 @@ ${decls.map((d) => `  ${d.cssProperty}: ${d.value};`).join("\n")}
       if (v.resolvedType !== "FLOAT") continue;
       const value2 = v.valuesByMode[collection.defaultModeId];
       if (typeof value2 !== "number" || !Number.isFinite(value2) || value2 <= 0) continue;
-      const key = v.name.split("/").pop().trim().toLowerCase();
-      if (key) tokens.set(key, Math.round(value2));
+      const key2 = v.name.split("/").pop().trim().toLowerCase();
+      if (key2) tokens.set(key2, Math.round(value2));
     }
     return tokens;
   }
@@ -12201,18 +12201,18 @@ ${decls.map((d) => `  ${d.cssProperty}: ${d.value};`).join("\n")}
     for (const root2 of roots) {
       const parsed = parseBreakpointName(root2.name, namedWidths);
       if (!parsed) continue;
-      const key = parsed.slug.replace(/\s+/g, " ").toLowerCase();
-      if (!bySlug.has(key)) {
-        bySlug.set(key, { slug: parsed.slug, frames: [] });
-        keyOrder.push(key);
+      const key2 = parsed.slug.replace(/\s+/g, " ").toLowerCase();
+      if (!bySlug.has(key2)) {
+        bySlug.set(key2, { slug: parsed.slug, frames: [] });
+        keyOrder.push(key2);
       }
-      bySlug.get(key).frames.push({ width: parsed.width, breakpoint: parsed.breakpoint, node: root2 });
+      bySlug.get(key2).frames.push({ width: parsed.width, breakpoint: parsed.breakpoint, node: root2 });
     }
     const groups = [];
     const groupedIds = /* @__PURE__ */ new Set();
     const widestIds = /* @__PURE__ */ new Set();
-    for (const key of keyOrder) {
-      const { slug: slug3, frames } = bySlug.get(key);
+    for (const key2 of keyOrder) {
+      const { slug: slug3, frames } = bySlug.get(key2);
       if (frames.length < 2) continue;
       const sorted = [...frames].sort((a, b) => b.width - a.width);
       groups.push({ slug: slug3, frames: sorted });
@@ -13657,15 +13657,15 @@ ${mediaCss}`;
     const problems = [];
     if (raw === null || raw === void 0) return { config, problems };
     if (typeof raw !== "object" || Array.isArray(raw)) return { config, problems: ["the docs config must be an object"] };
-    for (const [key, value2] of Object.entries(raw)) {
-      if (key === "componentDocs" || key === "componentPreviews") {
-        if (typeof value2 === "boolean") config[key] = value2;
-        else problems.push(`"${key}" must be true or false`);
-      } else if (key === "previewBudgetMb") {
+    for (const [key2, value2] of Object.entries(raw)) {
+      if (key2 === "componentDocs" || key2 === "componentPreviews") {
+        if (typeof value2 === "boolean") config[key2] = value2;
+        else problems.push(`"${key2}" must be true or false`);
+      } else if (key2 === "previewBudgetMb") {
         if (typeof value2 === "number" && Number.isFinite(value2) && value2 >= 1 && value2 <= 512) config.previewBudgetMb = Math.round(value2);
         else problems.push('"previewBudgetMb" must be a number of megabytes from 1 to 512');
       } else {
-        problems.push(`unknown setting "${key}" \u2014 the file can pin: ${DOCS_CONFIG_FIELDS.join(", ")}`);
+        problems.push(`unknown setting "${key2}" \u2014 the file can pin: ${DOCS_CONFIG_FIELDS.join(", ")}`);
       }
     }
     return { config, problems };
@@ -13770,7 +13770,7 @@ ${mediaCss}`;
     var _a, _b, _c, _d, _e;
     const current2 = readGuidelines(host);
     const before = current2.manifest;
-    const stale = host.getSharedPluginDataKeys(FILE_DOCS_NAMESPACE).filter((key) => key.startsWith(`${GUIDELINES_KEY}.`));
+    const stale = host.getSharedPluginDataKeys(FILE_DOCS_NAMESPACE).filter((key2) => key2.startsWith(`${GUIDELINES_KEY}.`));
     if (change.clear) {
       return {
         before,
@@ -13779,7 +13779,7 @@ ${mediaCss}`;
         replaced: [],
         removed: current2.files.map((f) => f.path),
         unchanged: [],
-        writes: [{ key: GUIDELINES_KEY, value: "" }, ...stale.map((key) => ({ key, value: "" }))],
+        writes: [{ key: GUIDELINES_KEY, value: "" }, ...stale.map((key2) => ({ key: key2, value: "" }))],
         totalBytes: 0
       };
     }
@@ -13830,7 +13830,7 @@ ${mediaCss}`;
         replaced,
         removed,
         unchanged,
-        writes: [{ key: GUIDELINES_KEY, value: "" }, ...stale.map((key) => ({ key, value: "" }))],
+        writes: [{ key: GUIDELINES_KEY, value: "" }, ...stale.map((key2) => ({ key: key2, value: "" }))],
         totalBytes: 0
       };
     }
@@ -13865,13 +13865,13 @@ ${mediaCss}`;
       writes: [
         ...chunkWrites,
         { key: GUIDELINES_KEY, value: JSON.stringify(after) },
-        ...stale.filter((key) => !fresh.has(key)).map((key) => ({ key, value: "" }))
+        ...stale.filter((key2) => !fresh.has(key2)).map((key2) => ({ key: key2, value: "" }))
       ],
       totalBytes
     };
   }
   function applyGuidelines(host, plan) {
-    for (const { key, value: value2 } of plan.writes) host.setSharedPluginData(FILE_DOCS_NAMESPACE, key, value2);
+    for (const { key: key2, value: value2 } of plan.writes) host.setSharedPluginData(FILE_DOCS_NAMESPACE, key2, value2);
   }
   function guidelinesSummary(manifest) {
     if (!manifest) return null;
@@ -14195,9 +14195,9 @@ ${mediaCss}`;
     var _a, _b;
     const runs = styleRuns(node);
     if (runs.length <= 1) {
-      const key = await resolveKey(node, { sourceLocale });
-      if (!key.msgid) return [];
-      return [{ msgid: key.msgid, msgctxt: key.msgctxt, msgidPlural: key.msgidPlural, dedupeKey: translationKey(key.msgctxt, key.msgid) }];
+      const key2 = await resolveKey(node, { sourceLocale });
+      if (!key2.msgid) return [];
+      return [{ msgid: key2.msgid, msgctxt: key2.msgctxt, msgidPlural: key2.msgidPlural, dedupeKey: translationKey(key2.msgctxt, key2.msgid) }];
     }
     const msgctxt = (_b = (_a = getAnnotation(node)) == null ? void 0 : _a.context) != null ? _b : "";
     const entries = [];
@@ -14569,8 +14569,8 @@ ${mediaCss}`;
     const byText = /* @__PURE__ */ new Map();
     for (const node of textNodes) {
       byNodeId.set(node.id, node);
-      const key = getPluginData(node, "i18nKey" /* I18N_KEY */);
-      const context = (_a = key == null ? void 0 : key.context) != null ? _a : "";
+      const key2 = getPluginData(node, "i18nKey" /* I18N_KEY */);
+      const context = (_a = key2 == null ? void 0 : key2.context) != null ? _a : "";
       if (context) byContext.set(context, node);
       byText.set(translationKey(context, node.characters), node);
     }
@@ -15436,14 +15436,14 @@ ${mediaCss}`;
     const problems = [];
     if (raw === null || raw === void 0) return { config, problems };
     if (typeof raw !== "object" || Array.isArray(raw)) return { config, problems: ["the token config must be an object"] };
-    for (const [key, value2] of Object.entries(raw)) {
-      if (!FILE_CONFIG_FIELDS.includes(key)) {
-        problems.push(`unknown setting "${key}" \u2014 the file can pin: ${FILE_CONFIG_FIELDS.join(", ")}`);
+    for (const [key2, value2] of Object.entries(raw)) {
+      if (!FILE_CONFIG_FIELDS.includes(key2)) {
+        problems.push(`unknown setting "${key2}" \u2014 the file can pin: ${FILE_CONFIG_FIELDS.join(", ")}`);
         continue;
       }
-      const field = key;
+      const field = key2;
       if (BOOLEAN_FIELDS.includes(field)) {
-        if (typeof value2 !== "boolean") problems.push(`"${key}" must be true or false`);
+        if (typeof value2 !== "boolean") problems.push(`"${key2}" must be true or false`);
         else config[field] = value2;
       } else if (field === "themeAxes") {
         if (typeof value2 !== "string" && (typeof value2 !== "object" || value2 === null || Array.isArray(value2))) {
@@ -15465,7 +15465,7 @@ ${mediaCss}`;
         if (value2 !== "tshirt" && value2 !== "value") problems.push('"typoNaming" must be "tshirt" or "value"');
         else config.typoNaming = value2;
       } else if (typeof value2 !== "string") {
-        problems.push(`"${key}" must be a string`);
+        problems.push(`"${key2}" must be a string`);
       } else {
         ;
         config[field] = value2.trim();
@@ -17163,21 +17163,21 @@ ${frames.map(formatFrame).join("\n")}
       return `figma${prefix}${this.nextIndex++}`;
     }
     bezier(bezier) {
-      const key = `bezier:${bezier.x1},${bezier.y1},${bezier.x2},${bezier.y2}`;
-      const existing = this.namesByKey.get(key);
+      const key2 = `bezier:${bezier.x1},${bezier.y1},${bezier.x2},${bezier.y2}`;
+      const existing = this.namesByKey.get(key2);
       if (existing) return existing;
       const name = this.allocateName("Ease");
-      this.namesByKey.set(key, name);
+      this.namesByKey.set(key2, name);
       this.bezierStatements.push(`    CustomEase.create(${JSON.stringify(name)}, "${bezier.x1}, ${bezier.y1}, ${bezier.x2}, ${bezier.y2}");`);
       return name;
     }
     sampledSpring(points) {
       const rounded = points.map((point2) => round8(point2, 4));
-      const key = `spring:${rounded.join(",")}`;
-      const existing = this.namesByKey.get(key);
+      const key2 = `spring:${rounded.join(",")}`;
+      const existing = this.namesByKey.get(key2);
       if (existing) return existing;
       const name = this.allocateName("Spring");
-      this.namesByKey.set(key, name);
+      this.namesByKey.set(key2, name);
       this.usesSampledSpring = true;
       this.springStatements.push(`    gsap.registerEase(${JSON.stringify(name)}, __figmaLerpEase([${rounded.join(", ")}]));`);
       return name;
@@ -17908,11 +17908,11 @@ ${tweenStatements.join("\n")}
       const axis = entry.path[entry.path.length - 1];
       if (TYPO_AXES.indexOf(axis) === -1) continue;
       const stylePath = entry.path.slice(0, -1);
-      const key = stylePath.join("/");
-      let style = byStyle.get(key);
+      const key2 = stylePath.join("/");
+      let style = byStyle.get(key2);
       if (!style) {
         style = { name: stylePath.slice(1).join("/"), path: stylePath, axes: {} };
-        byStyle.set(key, style);
+        byStyle.set(key2, style);
       }
       style.axes[axis] = entry;
     }
@@ -18012,11 +18012,11 @@ ${tweenStatements.join("\n")}
         continue;
       }
       const prefix = entry.path.slice(0, index2 + 1);
-      const key = prefix.join("/");
-      let block3 = blocks2.get(key);
+      const key2 = prefix.join("/");
+      let block3 = blocks2.get(key2);
       if (!block3) {
         block3 = { name: titleCase(prefix[prefix.length - 1]), prefix, variants: [], entryCount: 0 };
-        blocks2.set(key, block3);
+        blocks2.set(key2, block3);
       }
       const variantName2 = entry.path.slice(index2 + 1, -1).map(titleCase).join(" \xB7 ") || BASE_VARIANT;
       let variant2 = block3.variants.find((candidate) => candidate.name === variantName2);
@@ -18460,14 +18460,14 @@ ${options.intro}`;
   }
 
   // src/targets/design-md/token-mentions.ts
-  function add(index2, key, entry) {
-    if (!key) return;
-    const existing = index2.byKey.get(key);
+  function add(index2, key2, entry) {
+    if (!key2) return;
+    const existing = index2.byKey.get(key2);
     if (existing === void 0) {
-      index2.byKey.set(key, entry);
+      index2.byKey.set(key2, entry);
       return;
     }
-    if (existing !== entry) index2.byKey.set(key, null);
+    if (existing !== entry) index2.byKey.set(key2, null);
   }
   function buildMentionIndex(entries) {
     const index2 = { byKey: /* @__PURE__ */ new Map() };
@@ -18498,19 +18498,19 @@ ${options.intro}`;
       const text6 = match.trim();
       const referenceShaped = REFERENCE_SHAPED.test(text6);
       if (!referenceShaped && !HAS_LETTER.test(text6)) continue;
-      const key = mentionKey(text6);
-      if (!key || seen2.has(key)) continue;
-      const entry = index2.byKey.get(key);
+      const key2 = mentionKey(text6);
+      if (!key2 || seen2.has(key2)) continue;
+      const entry = index2.byKey.get(key2);
       if (entry) {
-        seen2.add(key);
+        seen2.add(key2);
         resolved.push({ text: text6, entry });
         continue;
       }
       if (referenceShaped) {
-        seen2.add(key);
+        seen2.add(key2);
         unresolved.push(text6);
       } else if (RAMP_STEP.test(text6)) {
-        seen2.add(key);
+        seen2.add(key2);
         rampMisses.push(text6);
       }
     }
@@ -19474,9 +19474,9 @@ ${gsap}${manualAssets}`;
         var _a2, _b2;
         return (_b2 = (_a2 = GSAP_CDN[path]) != null ? _a2 : bootstrapCdn[path]) != null ? _b2 : `assets/${path}`;
       },
-      navHref: (key) => {
+      navHref: (key2) => {
         var _a2;
-        return (_a2 = hrefByNavKey.get(key)) != null ? _a2 : "#";
+        return (_a2 = hrefByNavKey.get(key2)) != null ? _a2 : "#";
       },
       partials
     };
@@ -19611,26 +19611,26 @@ ${scrollGuards}` : project.css;
     }
     return best;
   }
-  function rampByMixing(key, count2, anchor) {
+  function rampByMixing(key2, count2, anchor) {
     return Array.from({ length: count2 }, (_, i) => {
-      if (i === anchor) return key;
+      if (i === anchor) return key2;
       const t = count2 === 1 ? 0 : i / (count2 - 1);
       const tAnchor = count2 === 1 ? 0 : anchor / (count2 - 1);
-      if (i < anchor) return mixRgb(key, WHITE, tAnchor === 0 ? 0 : (tAnchor - t) / tAnchor);
-      return mixRgb(key, BLACK, tAnchor === 1 ? 0 : (t - tAnchor) / (1 - tAnchor));
+      if (i < anchor) return mixRgb(key2, WHITE, tAnchor === 0 ? 0 : (tAnchor - t) / tAnchor);
+      return mixRgb(key2, BLACK, tAnchor === 1 ? 0 : (t - tAnchor) / (1 - tAnchor));
     });
   }
-  function rampByOklch(key, ladder, anchor, chromaCurve, torsion, neutralChroma) {
+  function rampByOklch(key2, ladder, anchor, chromaCurve, torsion, neutralChroma) {
     const count2 = ladder.length;
     const tOf = (i) => count2 === 1 ? 0.5 : i / (count2 - 1);
     const tAnchor = tOf(anchor);
     const anchorEnvelope = Math.max(chromaEnvelope(tAnchor, chromaCurve), 0.15);
-    const keyChroma = neutralChroma === null ? key.c : key.c * neutralChroma;
+    const keyChroma = neutralChroma === null ? key2.c : key2.c * neutralChroma;
     return ladder.map((l, i) => {
-      if (i === anchor && neutralChroma === null) return { l, c: key.c, h: key.h };
+      if (i === anchor && neutralChroma === null) return { l, c: key2.c, h: key2.h };
       const t = tOf(i);
       const chroma = keyChroma * (chromaEnvelope(t, chromaCurve) / anchorEnvelope);
-      const hue = key.h + torsion * (t - tAnchor);
+      const hue = key2.h + torsion * (t - tAnchor);
       return clampToGamut({ l, c: Math.min(chroma, maxChroma(l, hue)), h: hue });
     });
   }
@@ -19662,8 +19662,8 @@ ${scrollGuards}` : project.css;
     }
     const keyRgb = parseHex(spec.keyHex);
     if (!keyRgb) warnings.push({ message: `"${spec.keyHex}" is not a valid hex \u2014 used #808080 instead.` });
-    const key = keyRgb != null ? keyRgb : { r: 0.5, g: 0.5, b: 0.5 };
-    const keyOklch = (_b = hexToOklch(formatHex(key))) != null ? _b : { l: 0.5, c: 0, h: 0 };
+    const key2 = keyRgb != null ? keyRgb : { r: 0.5, g: 0.5, b: 0.5 };
+    const keyOklch = (_b = hexToOklch(formatHex(key2))) != null ? _b : { l: 0.5, c: 0, h: 0 };
     const anchor = indexOfStep(safeSteps, spec.anchorStep);
     if (safeSteps[anchor] !== spec.anchorStep) {
       warnings.push({
@@ -19690,7 +19690,7 @@ ${scrollGuards}` : project.css;
     const torsion = (_c = spec.hueTorsion) != null ? _c : settings.hueTorsion === "auto" ? autoHueTorsion(keyOklch.h) : settings.hueTorsion;
     let colors;
     if (settings.formula === "mix") {
-      colors = rampByMixing(key, safeSteps.length, anchor);
+      colors = rampByMixing(key2, safeSteps.length, anchor);
       if (neutral) {
         colors[0] = WHITE;
         colors[colors.length - 1] = BLACK;
@@ -19718,7 +19718,7 @@ ${scrollGuards}` : project.css;
       id: spec.id,
       label: sanitizeLabel(spec.label),
       prefix,
-      keyHex: formatHex(key),
+      keyHex: formatHex(key2),
       anchorStep: safeSteps[anchor],
       neutral,
       swatches: buildSwatches(colors, safeSteps, prefix, { main: anchor, light: lightIndex, dark: darkIndex }),
@@ -19771,9 +19771,9 @@ ${scrollGuards}` : project.css;
       case "rename-duplicates": {
         const seen2 = /* @__PURE__ */ new Map();
         for (const spec of spectra) {
-          const key = spec.label.trim().toLowerCase();
-          const taken = (_b = seen2.get(key)) != null ? _b : 0;
-          seen2.set(key, taken + 1);
+          const key2 = spec.label.trim().toLowerCase();
+          const taken = (_b = seen2.get(key2)) != null ? _b : 0;
+          seen2.set(key2, taken + 1);
           if (taken > 0) spec.label = `${spec.label.trim()} ${taken + 1}`;
         }
         return __spreadProps(__spreadValues({}, settings), { spectra });
@@ -19826,13 +19826,13 @@ ${scrollGuards}` : project.css;
       chroma = 0.16;
       hue = random() * 360;
     } else {
-      lightness = keys.reduce((sum, key) => sum + key.l, 0) / keys.length;
-      chroma = keys.reduce((sum, key) => sum + key.c, 0) / keys.length;
+      lightness = keys.reduce((sum, key2) => sum + key2.l, 0) / keys.length;
+      chroma = keys.reduce((sum, key2) => sum + key2.c, 0) / keys.length;
       const base2 = keys[0].h;
       const candidates = HARMONY_OFFSETS.map((offset) => (base2 + offset) % 360).filter(
-        (candidate) => keys.every((key) => hueDistance(candidate, key.h) >= MIN_HUE_SEPARATION)
+        (candidate) => keys.every((key2) => hueDistance(candidate, key2.h) >= MIN_HUE_SEPARATION)
       );
-      hue = candidates.length > 0 ? candidates[Math.floor(random() * candidates.length) % candidates.length] : widestGapHue(keys.map((key) => key.h));
+      hue = candidates.length > 0 ? candidates[Math.floor(random() * candidates.length) % candidates.length] : widestGapHue(keys.map((key2) => key2.h));
     }
     const fitted = Math.min(chroma, maxChroma(lightness, hue) * 0.95);
     const keyHex = oklchToHex({ l: lightness, c: fitted, h: hue });
@@ -19886,19 +19886,19 @@ ${scrollGuards}` : project.css;
       const main = spectrum.swatches.findIndex((s) => s.isMain);
       const light = spectrum.swatches.findIndex((s) => s.isLight);
       const dark = spectrum.swatches.findIndex((s) => s.isDark);
-      const key = spectrum.label.toLowerCase();
+      const key2 = spectrum.label.toLowerCase();
       roles.push({
-        name: `accent/${key}/base`,
+        name: `accent/${key2}/base`,
         light: pathOf2(spectrum, stepAt(spectrum, main)),
         dark: pathOf2(spectrum, stepAt(spectrum, light === -1 ? main : light))
       });
       roles.push({
-        name: `accent/${key}/hover`,
+        name: `accent/${key2}/hover`,
         light: pathOf2(spectrum, stepAt(spectrum, dark === -1 ? main : dark)),
         dark: pathOf2(spectrum, stepAt(spectrum, main))
       });
       roles.push({
-        name: `accent/${key}/subtle`,
+        name: `accent/${key2}/subtle`,
         light: pathOf2(spectrum, stepAt(spectrum, 1)),
         dark: pathOf2(spectrum, stepAt(spectrum, spectrum.swatches.length - 2))
       });
@@ -20425,8 +20425,8 @@ ${scrollGuards}` : project.css;
     return Array.isArray(value2) ? value2 : [];
   };
   var styleIdOf2 = (node, property) => {
-    const key = property === "fills" ? "fillStyleId" : property === "strokes" ? "strokeStyleId" : "effectStyleId";
-    const value2 = node[key];
+    const key2 = property === "fills" ? "fillStyleId" : property === "strokes" ? "strokeStyleId" : "effectStyleId";
+    const value2 = node[key2];
     return typeof value2 === "string" ? value2 : "";
   };
   var nodeLevelBindings = (node, property) => {
@@ -20467,8 +20467,8 @@ ${scrollGuards}` : project.css;
     };
     const notePair = (a, b, text6) => {
       if (walk3.neighbours.size >= MAX_ADJACENT_PAIRS) return;
-      const key = pairKey(a, b, text6);
-      if (!walk3.neighbours.has(key)) walk3.neighbours.set(key, { a, b, text: text6 });
+      const key2 = pairKey(a, b, text6);
+      if (!walk3.neighbours.has(key2)) walk3.neighbours.set(key2, { a, b, text: text6 });
     };
     const noteStyle = (styleId2) => {
       var _a2;
@@ -20948,12 +20948,12 @@ ${scrollGuards}` : project.css;
     const neutral = sorted.every(isNeutral);
     const translucent = !sorted.some(isOpaque);
     const range2 = hueRange(sorted);
-    let key = familyKey(label3);
+    let key2 = familyKey(label3);
     let suffix = 2;
-    while (usedKeys.has(key)) key = `${familyKey(label3)}-${suffix++}`;
-    usedKeys.add(key);
+    while (usedKeys.has(key2)) key2 = `${familyKey(label3)}-${suffix++}`;
+    usedKeys.add(key2);
     return {
-      key,
+      key: key2,
       label: label3,
       family,
       source,
@@ -20983,10 +20983,10 @@ ${scrollGuards}` : project.css;
         continue;
       }
       const where2 = (_a = stop.group) != null ? _a : stop.family;
-      const key = familyKey(where2);
-      const entry = (_b = named.get(key)) != null ? _b : { label: where2, family: stop.family, stops: [] };
+      const key2 = familyKey(where2);
+      const entry = (_b = named.get(key2)) != null ? _b : { label: where2, family: stop.family, stops: [] };
       entry.stops.push(stop);
-      named.set(key, entry);
+      named.set(key2, entry);
     }
     for (const { label: label3, family, stops: group2 } of named.values()) {
       if (looksLikeRamp(group2)) spectra.push(makeSpectrum(group2, "named", label3, family, usedKeys));
@@ -21321,11 +21321,11 @@ ${scrollGuards}` : project.css;
   function packSnapshot(snapshot) {
     const paints2 = {};
     for (const place2 of snapshot.paints) {
-      const key = channelKey([place2[4], place2[5], place2[6], place2[7]]);
+      const key2 = channelKey([place2[4], place2[5], place2[6], place2[7]]);
       const packed = place2[8] === 1 ? [place2[0], place2[1], place2[2], place2[3], 1] : [place2[0], place2[1], place2[2], place2[3]];
-      const group2 = paints2[key];
+      const group2 = paints2[key2];
       if (group2) group2.push(packed);
-      else paints2[key] = [packed];
+      else paints2[key2] = [packed];
     }
     return { version: 3, values: snapshot.values, names: snapshot.names, styles: snapshot.styles, paints: paints2 };
   }
@@ -21336,8 +21336,8 @@ ${scrollGuards}` : project.css;
     if (raw.version !== 3) throw new Error(`the undo snapshot has version ${String(raw.version)}, which this build cannot read`);
     const packed = parsed;
     const paints2 = [];
-    for (const [key, group2] of Object.entries(packed.paints)) {
-      const channels = key.split(",").map(Number);
+    for (const [key2, group2] of Object.entries(packed.paints)) {
+      const channels = key2.split(",").map(Number);
       for (const place2 of group2) {
         paints2.push([place2[0], place2[1], place2[2], place2[3], channels[0], channels[1], channels[2], channels[3], (_a = place2[4]) != null ? _a : 0]);
       }
@@ -21383,10 +21383,10 @@ ${scrollGuards}` : project.css;
   function foldRenames(existing, applied) {
     const next = __spreadValues({}, existing);
     for (const { from, to } of applied) {
-      for (const [key, value2] of Object.entries(next)) if (value2 === from) next[key] = to;
+      for (const [key2, value2] of Object.entries(next)) if (value2 === from) next[key2] = to;
       if (from !== to) next[from] = to;
     }
-    for (const [key, value2] of Object.entries(next)) if (key === value2) delete next[key];
+    for (const [key2, value2] of Object.entries(next)) if (key2 === value2) delete next[key2];
     return next;
   }
   function writeRenameMap(map) {
@@ -21444,8 +21444,8 @@ ${scrollGuards}` : project.css;
     for (const entry of entries) {
       const address = splitSiteId(entry.site.id);
       if (!address) continue;
-      const key = looseSiteId(hexOf(entry.from), entry.from.a);
-      if (!byColor.has(key)) byColor.set(key, address.variableId);
+      const key2 = looseSiteId(hexOf(entry.from), entry.from.a);
+      if (!byColor.has(key2)) byColor.set(key2, address.variableId);
     }
     return byColor;
   }
@@ -22007,7 +22007,7 @@ ${scrollGuards}` : project.css;
     clearSnapshot();
     const restored = new Set(((_c = snapshot.names) != null ? _c : []).map((entry) => entry.n));
     const map = readRenameMap();
-    for (const key of Object.keys(map)) if (restored.has(key)) delete map[key];
+    for (const key2 of Object.keys(map)) if (restored.has(key2)) delete map[key2];
     writeRenameMap(map);
     return { values, names, styles, paints: paints2, warnings };
   }
@@ -22510,15 +22510,15 @@ ${scrollGuards}` : project.css;
     const order = [];
     const seen2 = /* @__PURE__ */ new Map();
     for (const entry of entries) {
-      const key = `${toHex(entry.from)}|${entry.from.a}|${toHex(entry.to)}|${entry.to.a}`;
-      const found = seen2.get(key);
+      const key2 = `${toHex(entry.from)}|${entry.from.a}|${toHex(entry.to)}|${entry.to.a}`;
+      const found = seen2.get(key2);
       if (found) found.count++;
       else {
-        seen2.set(key, { entry, count: 1 });
-        order.push(key);
+        seen2.set(key2, { entry, count: 1 });
+        order.push(key2);
       }
     }
-    const folded = order.map((key) => seen2.get(key));
+    const folded = order.map((key2) => seen2.get(key2));
     return { entries: folded.map((item) => item.entry), counts: folded.map((item) => item.count) };
   }
   function groupEntries(plan) {
@@ -22530,19 +22530,19 @@ ${scrollGuards}` : project.css;
     const order = [];
     const grouped = /* @__PURE__ */ new Map();
     for (const entry of moving) {
-      const key = (_a = entry.fromFamily) != null ? _a : "Ungrouped";
-      const group2 = grouped.get(key);
+      const key2 = (_a = entry.fromFamily) != null ? _a : "Ungrouped";
+      const group2 = grouped.get(key2);
       if (group2) group2.push(entry);
       else {
-        grouped.set(key, [entry]);
-        order.push(key);
+        grouped.set(key2, [entry]);
+        order.push(key2);
       }
     }
-    return order.map((key) => {
-      const target = targetByFamily.get(key);
-      const folded = foldRepeats(inReadingOrder(grouped.get(key)));
+    return order.map((key2) => {
+      const target = targetByFamily.get(key2);
+      const folded = foldRepeats(inReadingOrder(grouped.get(key2)));
       return {
-        title: target ? `${key}  \u2192  ${target}` : key,
+        title: target ? `${key2}  \u2192  ${target}` : key2,
         entries: folded.entries,
         counts: folded.counts
       };
@@ -22566,10 +22566,10 @@ ${scrollGuards}` : project.css;
       if (variable) old.set(id, variable);
     }
     const imported = /* @__PURE__ */ new Map();
-    for (const key of keys) {
+    for (const key2 of keys) {
       if (pauseDue()) await checkpoint();
-      const variable = await figma.variables.importVariableByKeyAsync(key).catch(() => null);
-      if (variable) imported.set(key, variable);
+      const variable = await figma.variables.importVariableByKeyAsync(key2).catch(() => null);
+      if (variable) imported.set(key2, variable);
     }
     const collections = /* @__PURE__ */ new Map();
     for (const variable of old.values()) {
@@ -22693,8 +22693,8 @@ ${scrollGuards}` : project.css;
         divergent.push(variableId);
         continue;
       }
-      const key = [...distinct][0];
-      byVariable.set(variableId, { key, toName: (_d = names.get(key)) != null ? _d : null });
+      const key2 = [...distinct][0];
+      byVariable.set(variableId, { key: key2, toName: (_d = names.get(key2)) != null ? _d : null });
     }
     return { byVariable, divergent };
   }
@@ -22773,24 +22773,24 @@ ${scrollGuards}` : project.css;
     const importedIds = /* @__PURE__ */ new Set();
     const keys = new Set([...byVariable.values()].map((target) => target.key));
     let fetched = 0;
-    for (const key of keys) {
+    for (const key2 of keys) {
       fetched++;
       if (pauseDue()) {
         progress2 == null ? void 0 : progress2(`importing library tokens\u2026 ${fetched}/${keys.size}`);
         await checkpoint();
       }
-      const variable = await figma.variables.importVariableByKeyAsync(key).catch(() => null);
+      const variable = await figma.variables.importVariableByKeyAsync(key2).catch(() => null);
       if (variable) {
-        importedByKey.set(key, variable);
+        importedByKey.set(key2, variable);
         importedIds.add(variable.id);
       }
     }
     if (importedByKey.size < keys.size) {
       warnings.push(`${keys.size - importedByKey.size} library token(s) could not be imported and keep their bindings`);
     }
-    const valueOfKey = async (key) => {
+    const valueOfKey = async (key2) => {
       var _a;
-      const variable = importedByKey.get(key);
+      const variable = importedByKey.get(key2);
       if (!variable) return null;
       const collection = await figma.variables.getVariableCollectionByIdAsync(variable.variableCollectionId).catch(() => null);
       const mode = (_a = collection == null ? void 0 : collection.defaultModeId) != null ? _a : Object.keys(variable.valuesByMode)[0];
@@ -23062,12 +23062,12 @@ ${scrollGuards}` : project.css;
   async function executeOps(ops, undo, progress2) {
     const counts = emptyCounts();
     const importedByKey = /* @__PURE__ */ new Map();
-    const importOf = async (key) => {
+    const importOf = async (key2) => {
       var _a;
-      if (!importedByKey.has(key)) {
-        importedByKey.set(key, await figma.variables.importVariableByKeyAsync(key).catch(() => null));
+      if (!importedByKey.has(key2)) {
+        importedByKey.set(key2, await figma.variables.importVariableByKeyAsync(key2).catch(() => null));
       }
-      return (_a = importedByKey.get(key)) != null ? _a : null;
+      return (_a = importedByKey.get(key2)) != null ? _a : null;
     };
     for (const [index2, op] of ops.entries()) {
       if (pauseDue()) {
@@ -23170,9 +23170,9 @@ ${scrollGuards}` : project.css;
       const a = byId.get(pair2.a);
       const b = byId.get(pair2.b);
       if (!a || !b) continue;
-      const key = pair2.a < pair2.b ? `${pair2.a}|${pair2.b}` : `${pair2.b}|${pair2.a}`;
-      if (seen2.has(key)) continue;
-      seen2.add(key);
+      const key2 = pair2.a < pair2.b ? `${pair2.a}|${pair2.b}` : `${pair2.b}|${pair2.a}`;
+      if (seen2.has(key2)) continue;
+      seen2.add(key2);
       checked++;
       const before = contrastRatio(a.from, b.from);
       const after = contrastRatio(a.to, b.to);
@@ -23222,7 +23222,7 @@ ${scrollGuards}` : project.css;
       step: parsed.step
     };
   }
-  var joinName = (prefix, key) => prefix === "" ? key : `${prefix}/${key}`;
+  var joinName = (prefix, key2) => prefix === "" ? key2 : `${prefix}/${key2}`;
   function readJsonNode(node, prefix, out, warnings) {
     if (typeof node === "string") {
       const swatch = swatchFrom(node, prefix);
@@ -23244,9 +23244,9 @@ ${scrollGuards}` : project.css;
       return;
     }
     if (!isRecord(node)) return;
-    const valueKey = VALUE_KEYS.find((key) => typeof node[key] === "string");
+    const valueKey = VALUE_KEYS.find((key2) => typeof node[key2] === "string");
     if (valueKey) {
-      const nameKey2 = NAME_KEYS.find((key) => typeof node[key] === "string");
+      const nameKey2 = NAME_KEYS.find((key2) => typeof node[key2] === "string");
       const name = nameKey2 ? String(node[nameKey2]) : prefix;
       const swatch = swatchFrom(String(node[valueKey]), name);
       if (swatch) {
@@ -23258,9 +23258,9 @@ ${scrollGuards}` : project.css;
       }
       return;
     }
-    for (const [key, value2] of Object.entries(node)) {
-      if (key.startsWith("$") && key !== "$value") continue;
-      readJsonNode(value2, joinName(prefix, key), out, warnings);
+    for (const [key2, value2] of Object.entries(node)) {
+      if (key2.startsWith("$") && key2 !== "$value") continue;
+      readJsonNode(value2, joinName(prefix, key2), out, warnings);
     }
   }
   function cleanName(text6) {
@@ -23290,12 +23290,12 @@ ${scrollGuards}` : project.css;
     const kept2 = [];
     let dropped = 0;
     for (const swatch of swatches) {
-      const key = `${swatch.hex}|${swatch.alpha.toFixed(4)}|${swatch.name.toLowerCase()}`;
-      if (seen2.has(key)) {
+      const key2 = `${swatch.hex}|${swatch.alpha.toFixed(4)}|${swatch.name.toLowerCase()}`;
+      if (seen2.has(key2)) {
         dropped++;
         continue;
       }
-      seen2.add(key);
+      seen2.add(key2);
       kept2.push(swatch);
     }
     if (dropped > 0) warnings.push(`${dropped} duplicate ${dropped === 1 ? "row" : "rows"} dropped`);
@@ -23356,10 +23356,10 @@ ${scrollGuards}` : project.css;
     var _a;
     const groups = /* @__PURE__ */ new Map();
     for (const site of sites) {
-      const key = (_a = site.modeId) != null ? _a : NO_MODE;
-      const group2 = groups.get(key);
+      const key2 = (_a = site.modeId) != null ? _a : NO_MODE;
+      const group2 = groups.get(key2);
       if (group2) group2.push(site);
-      else groups.set(key, [site]);
+      else groups.set(key2, [site]);
     }
     return groups;
   }
@@ -23405,9 +23405,9 @@ ${scrollGuards}` : project.css;
     const families = [];
     const identical = /* @__PURE__ */ new Map();
     for (const candidate of palette.candidates) {
-      const key = colorKey(candidate.rgba);
-      const held = identical.get(key);
-      if (!held || held.familyLabel === null && candidate.familyLabel !== null) identical.set(key, candidate);
+      const key2 = colorKey(candidate.rgba);
+      const held = identical.get(key2);
+      if (!held || held.familyLabel === null && candidate.familyLabel !== null) identical.set(key2, candidate);
     }
     const identityOf = (color) => {
       const channels = [color.r, color.g, color.b].map((channel2) => channel2 * 255);
@@ -23518,10 +23518,10 @@ ${scrollGuards}` : project.css;
     var _a;
     const byMode = /* @__PURE__ */ new Map();
     for (const entry of entries) {
-      const key = `${(_a = entry.site.modeId) != null ? _a : NO_MODE}|${colorKey(entry.to)}`;
-      const group2 = byMode.get(key);
+      const key2 = `${(_a = entry.site.modeId) != null ? _a : NO_MODE}|${colorKey(entry.to)}`;
+      const group2 = byMode.get(key2);
       if (group2) group2.push(entry);
-      else byMode.set(key, [entry]);
+      else byMode.set(key2, [entry]);
     }
     for (const group2 of byMode.values()) {
       if (group2.length < 2) continue;
@@ -23534,10 +23534,10 @@ ${scrollGuards}` : project.css;
     const byVariable = /* @__PURE__ */ new Map();
     for (const entry of entries) {
       if (entry.site.kind !== "variable" || entry.site.modeId === null) continue;
-      const key = entry.site.name;
-      const group2 = byVariable.get(key);
+      const key2 = entry.site.name;
+      const group2 = byVariable.get(key2);
       if (group2) group2.push(entry);
-      else byVariable.set(key, [entry]);
+      else byVariable.set(key2, [entry]);
     }
     for (const [name, group2] of byVariable) {
       const families = new Set(group2.map((entry) => {
@@ -23554,10 +23554,10 @@ ${scrollGuards}` : project.css;
     const byColor = /* @__PURE__ */ new Map();
     for (const entry of entries) {
       if (entry.from.a < 0.999 || entry.flags.includes("excluded")) continue;
-      const key = `${(_a = entry.site.modeId) != null ? _a : NO_MODE}|${colorKey(entry.from)}`;
-      const group2 = byColor.get(key);
+      const key2 = `${(_a = entry.site.modeId) != null ? _a : NO_MODE}|${colorKey(entry.from)}`;
+      const group2 = byColor.get(key2);
       if (group2) group2.push(entry);
-      else byColor.set(key, [entry]);
+      else byColor.set(key2, [entry]);
     }
     for (const group2 of byColor.values()) {
       const landings = new Set(group2.map((entry) => colorKey(entry.to)));
@@ -23586,14 +23586,14 @@ ${scrollGuards}` : project.css;
     );
     const perEntity = /* @__PURE__ */ new Map();
     for (const entry of eligible) {
-      const key = (_a = entry.site.groupId) != null ? _a : entry.site.id;
-      const chosen = perEntity.get(key);
+      const key2 = (_a = entry.site.groupId) != null ? _a : entry.site.id;
+      const chosen = perEntity.get(key2);
       if (!chosen) {
-        perEntity.set(key, entry);
+        perEntity.set(key2, entry);
         continue;
       }
       if (primaryModeId && entry.site.modeId === primaryModeId && chosen.site.modeId !== primaryModeId) {
-        perEntity.set(key, entry);
+        perEntity.set(key2, entry);
       }
     }
     const candidates = [...perEntity.values()];
@@ -24056,9 +24056,9 @@ ${scrollGuards}` : project.css;
       const rgb = parseHex(entry.hex);
       if (!rgb) continue;
       const alpha = (_a = entry.alpha) != null ? _a : 1;
-      const key = `${entry.hex.toUpperCase()}|${alpha.toFixed(3)}`;
+      const key2 = `${entry.hex.toUpperCase()}|${alpha.toFixed(3)}`;
       const parsed = parseTokenName(entry.name);
-      const existing = at.get(key);
+      const existing = at.get(key2);
       if (existing !== void 0) {
         duplicates++;
         const held = swatches[existing];
@@ -24072,7 +24072,7 @@ ${scrollGuards}` : project.css;
         }
         continue;
       }
-      at.set(key, swatches.length);
+      at.set(key2, swatches.length);
       swatches.push({
         hex: entry.hex.toUpperCase(),
         alpha,
@@ -24163,12 +24163,12 @@ ${scrollGuards}` : project.css;
     const mode = (_a = collection == null ? void 0 : collection.defaultModeId) != null ? _a : Object.keys(variable.valuesByMode)[0];
     return mode === void 0 ? void 0 : variable.valuesByMode[mode];
   };
-  async function swatchesFromLibrary(key, modeName, progress2) {
+  async function swatchesFromLibrary(key2, modeName, progress2) {
     var _a, _b;
     const warnings = [];
     let published;
     try {
-      published = await figma.teamLibrary.getVariablesInLibraryCollectionAsync(key);
+      published = await figma.teamLibrary.getVariablesInLibraryCollectionAsync(key2);
     } catch (error) {
       return { swatches: [], warnings: [`that collection could not be read: ${String(error.message)}`] };
     }
@@ -24554,50 +24554,50 @@ ${renderSections(sections)}
   };
   function validateParams(specs, raw) {
     const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    for (const key of Object.keys(input)) {
-      if (!(key in specs)) {
-        throw new ParamError(`unknown param "${key}" \u2014 accepted: ${Object.keys(specs).join(", ") || "(none)"}`);
+    for (const key2 of Object.keys(input)) {
+      if (!(key2 in specs)) {
+        throw new ParamError(`unknown param "${key2}" \u2014 accepted: ${Object.keys(specs).join(", ") || "(none)"}`);
       }
     }
     const out = {};
-    for (const [key, spec] of Object.entries(specs)) {
-      const value2 = input[key];
+    for (const [key2, spec] of Object.entries(specs)) {
+      const value2 = input[key2];
       if (value2 === void 0 || value2 === null) {
-        if (spec.required) throw new ParamError(`missing required param "${key}" (${spec.type})`);
-        if (spec.default !== void 0) out[key] = spec.default;
+        if (spec.required) throw new ParamError(`missing required param "${key2}" (${spec.type})`);
+        if (spec.default !== void 0) out[key2] = spec.default;
         continue;
       }
-      out[key] = coerce(key, spec, value2);
+      out[key2] = coerce(key2, spec, value2);
     }
     return out;
   }
-  function coerce(key, spec, value2) {
+  function coerce(key2, spec, value2) {
     switch (spec.type) {
       case "string": {
-        if (typeof value2 !== "string") throw new ParamError(`param "${key}" must be a string`);
+        if (typeof value2 !== "string") throw new ParamError(`param "${key2}" must be a string`);
         if (spec.enum && !spec.enum.includes(value2)) {
-          throw new ParamError(`param "${key}" must be one of: ${spec.enum.join(", ")}`);
+          throw new ParamError(`param "${key2}" must be one of: ${spec.enum.join(", ")}`);
         }
         return value2;
       }
       case "number": {
         const num2 = typeof value2 === "string" ? Number(value2) : value2;
         if (typeof num2 !== "number" || !Number.isFinite(num2)) {
-          throw new ParamError(`param "${key}" must be a number`);
+          throw new ParamError(`param "${key2}" must be a number`);
         }
-        if (spec.min !== void 0 && num2 < spec.min) throw new ParamError(`param "${key}" must be >= ${spec.min}`);
-        if (spec.max !== void 0 && num2 > spec.max) throw new ParamError(`param "${key}" must be <= ${spec.max}`);
+        if (spec.min !== void 0 && num2 < spec.min) throw new ParamError(`param "${key2}" must be >= ${spec.min}`);
+        if (spec.max !== void 0 && num2 > spec.max) throw new ParamError(`param "${key2}" must be <= ${spec.max}`);
         return num2;
       }
       case "boolean": {
         if (typeof value2 === "boolean") return value2;
         if (value2 === "true") return true;
         if (value2 === "false") return false;
-        throw new ParamError(`param "${key}" must be a boolean`);
+        throw new ParamError(`param "${key2}" must be a boolean`);
       }
       case "string[]": {
         if (!Array.isArray(value2) || value2.some((entry) => typeof entry !== "string")) {
-          throw new ParamError(`param "${key}" must be an array of strings`);
+          throw new ParamError(`param "${key2}" must be an array of strings`);
         }
         return value2;
       }
@@ -24605,7 +24605,7 @@ ${renderSections(sections)}
       // asked for the tree is the only thing that knows its shape, so it does its own checking
       // and reports failures per entry instead of losing the whole batch to one bad row.
       case "json": {
-        if (typeof value2 !== "object") throw new ParamError(`param "${key}" must be a JSON object or array`);
+        if (typeof value2 !== "object") throw new ParamError(`param "${key2}" must be a JSON object or array`);
         return value2;
       }
     }
@@ -24640,9 +24640,9 @@ ${renderSections(sections)}
         return null;
       }
       const known2 = [...TRANSFORM_NUMBERS, ...TRANSFORM_FLAGS, "type"];
-      const unknown2 = Object.keys(object2).filter((key) => !known2.includes(key));
+      const unknown2 = Object.keys(object2).filter((key2) => !known2.includes(key2));
       if (unknown2.length > 0) {
-        problems.push(`${at}: unknown field ${unknown2.map((key) => `"${key}"`).join(", ")} \u2014 accepted: ${known2.join(", ")}`);
+        problems.push(`${at}: unknown field ${unknown2.map((key2) => `"${key2}"`).join(", ")} \u2014 accepted: ${known2.join(", ")}`);
         return null;
       }
       if (object2.type !== void 0 && object2.type !== "FIXED_ORDER") {
@@ -24651,19 +24651,19 @@ ${renderSections(sections)}
       }
       const fields3 = {};
       let ok = true;
-      for (const key of TRANSFORM_NUMBERS) {
-        if (object2[key] === void 0) continue;
-        if (!isFiniteNumber(object2[key])) {
-          problems.push(`${at}.${key} must be a number (${key === "translateZ" ? "pixels" : "degrees"})`);
+      for (const key2 of TRANSFORM_NUMBERS) {
+        if (object2[key2] === void 0) continue;
+        if (!isFiniteNumber(object2[key2])) {
+          problems.push(`${at}.${key2} must be a number (${key2 === "translateZ" ? "pixels" : "degrees"})`);
           ok = false;
-        } else fields3[key] = object2[key];
+        } else fields3[key2] = object2[key2];
       }
-      for (const key of TRANSFORM_FLAGS) {
-        if (object2[key] === void 0) continue;
-        if (typeof object2[key] !== "boolean") {
-          problems.push(`${at}.${key} must be a boolean`);
+      for (const key2 of TRANSFORM_FLAGS) {
+        if (object2[key2] === void 0) continue;
+        if (typeof object2[key2] !== "boolean") {
+          problems.push(`${at}.${key2} must be a boolean`);
           ok = false;
-        } else fields3[key] = object2[key];
+        } else fields3[key2] = object2[key2];
       }
       if (!ok) return null;
       if (Object.keys(fields3).length === 0) {
@@ -24691,9 +24691,9 @@ ${renderSections(sections)}
       return null;
     }
     const known = ["perspective", ...SCENE_FLAGS];
-    const unknown = Object.keys(object2).filter((key) => !known.includes(key));
+    const unknown = Object.keys(object2).filter((key2) => !known.includes(key2));
     if (unknown.length > 0) {
-      problems.push(`${at}: unknown field ${unknown.map((key) => `"${key}"`).join(", ")} \u2014 accepted: ${known.join(", ")}`);
+      problems.push(`${at}: unknown field ${unknown.map((key2) => `"${key2}"`).join(", ")} \u2014 accepted: ${known.join(", ")}`);
       return null;
     }
     const fields2 = {};
@@ -24704,13 +24704,13 @@ ${renderSections(sections)}
       }
       fields2.perspective = object2.perspective;
     }
-    for (const key of SCENE_FLAGS) {
-      if (object2[key] === void 0) continue;
-      if (typeof object2[key] !== "boolean") {
-        problems.push(`${at}.${key} must be a boolean`);
+    for (const key2 of SCENE_FLAGS) {
+      if (object2[key2] === void 0) continue;
+      if (typeof object2[key2] !== "boolean") {
+        problems.push(`${at}.${key2} must be a boolean`);
         return null;
       }
-      fields2[key] = object2[key];
+      fields2[key2] = object2[key2];
     }
     if (Object.keys(fields2).length === 0) {
       problems.push(`${at} names nothing to change \u2014 give perspective or preserve3d, or "none" to clear it`);
@@ -24725,9 +24725,9 @@ ${renderSections(sections)}
       if (value2.kind !== "transform") throw new Error("transform3d takes a transform");
       const held2 = before;
       const base = (held2 == null ? void 0 : held2.type) === "FIXED_ORDER" ? held2 : {};
-      const number2 = (key) => {
+      const number2 = (key2) => {
         var _a2;
-        return (_a2 = value2.fields[key]) != null ? _a2 : isFiniteNumber(base[key]) ? base[key] : 0;
+        return (_a2 = value2.fields[key2]) != null ? _a2 : isFiniteNumber(base[key2]) ? base[key2] : 0;
       };
       const next2 = {
         type: "FIXED_ORDER",
@@ -24737,9 +24737,9 @@ ${renderSections(sections)}
         rotateZ: number2("rotateZ")
       };
       const flagsFrom = held2 && held2.type !== "NONE" ? held2 : {};
-      for (const key of TRANSFORM_FLAGS) {
-        const flag2 = (_a = value2.fields[key]) != null ? _a : flagsFrom[key];
-        if (typeof flag2 === "boolean") next2[key] = flag2;
+      for (const key2 of TRANSFORM_FLAGS) {
+        const flag2 = (_a = value2.fields[key2]) != null ? _a : flagsFrom[key2];
+        if (typeof flag2 === "boolean") next2[key2] = flag2;
       }
       return next2;
     }
@@ -24768,8 +24768,8 @@ ${renderSections(sections)}
     if (transform && (transform.type === "FIXED_ORDER" || transform.type === "FREEFORM")) {
       const read = {};
       if (transform.type === "FREEFORM") read.type = "FREEFORM";
-      for (const key of TRANSFORM_NUMBERS) {
-        if (isFiniteNumber(transform[key]) && round12(transform[key]) !== 0) read[key] = round12(transform[key]);
+      for (const key2 of TRANSFORM_NUMBERS) {
+        if (isFiniteNumber(transform[key2]) && round12(transform[key2]) !== 0) read[key2] = round12(transform[key2]);
       }
       if (transform.backfaceVisible === false) read.backfaceVisible = false;
       if (transform.visible === false) read.visible = false;
@@ -25004,7 +25004,7 @@ ${renderSections(sections)}
     if (typeof raw !== "object" || raw === null) return null;
     const one = raw;
     if (typeof one.node !== "string" || one.node === "") return null;
-    const extra = Object.keys(one).filter((key) => !["node", "magnet", "at"].includes(key));
+    const extra = Object.keys(one).filter((key2) => !["node", "magnet", "at"].includes(key2));
     if (extra.length > 0 || one.at !== void 0 && one.magnet !== void 0) return null;
     if (one.at !== void 0) {
       if (!isPoint(one.at)) return null;
@@ -25020,7 +25020,7 @@ ${renderSections(sections)}
     }
     const spec = raw;
     const known = ["start", "end", "line", "startCap", "endCap", "label"];
-    const extra = Object.keys(spec).filter((key) => !known.includes(key));
+    const extra = Object.keys(spec).filter((key2) => !known.includes(key2));
     if (extra.length > 0) return { problem: `takes ${known.join(", ")} \u2014 not ${extra.join(", ")}` };
     const values = {};
     if (spec.label !== void 0) {
@@ -25033,12 +25033,12 @@ ${renderSections(sections)}
         ];
       }
     }
-    for (const [key, property] of [["start", "connectorStart"], ["end", "connectorEnd"]]) {
-      if (spec[key] === void 0) continue;
-      const end = endpoint(spec[key]);
+    for (const [key2, property] of [["start", "connectorStart"], ["end", "connectorEnd"]]) {
+      if (spec[key2] === void 0) continue;
+      const end = endpoint(spec[key2]);
       if (!end) {
         return {
-          problem: `${key} must be a node id, { node, magnet: ${MAGNETS.join("|")} }, { node, at: [x, y] } or a canvas point [x, y]`
+          problem: `${key2} must be a node id, { node, magnet: ${MAGNETS.join("|")} }, { node, at: [x, y] } or a canvas point [x, y]`
         };
       }
       values[property] = end;
@@ -25048,10 +25048,10 @@ ${renderSections(sections)}
       if (!CONNECTOR_LINES.includes(line)) return { problem: `line must be one of: ${CONNECTOR_LINES.join(", ")}` };
       values.connectorLineType = line;
     }
-    for (const [key, property] of [["startCap", "connectorStartStrokeCap"], ["endCap", "connectorEndStrokeCap"]]) {
-      if (spec[key] === void 0) continue;
-      const cap = String(spec[key]).toUpperCase();
-      if (!CONNECTOR_CAPS.includes(cap)) return { problem: `${key} must be one of: ${CONNECTOR_CAPS.join(", ")}` };
+    for (const [key2, property] of [["startCap", "connectorStartStrokeCap"], ["endCap", "connectorEndStrokeCap"]]) {
+      if (spec[key2] === void 0) continue;
+      const cap = String(spec[key2]).toUpperCase();
+      if (!CONNECTOR_CAPS.includes(cap)) return { problem: `${key2} must be one of: ${CONNECTOR_CAPS.join(", ")}` };
       values[property] = cap;
     }
     if (Object.keys(values).length === 0) return { problem: "names nothing to change" };
@@ -25098,13 +25098,13 @@ ${renderSections(sections)}
     }
     const spec = raw;
     const known = ["rows", "columns", "cells", "columnWidths", "rowHeights", "moveRows", "moveColumns"];
-    const extra = Object.keys(spec).filter((key) => !known.includes(key));
+    const extra = Object.keys(spec).filter((key2) => !known.includes(key2));
     if (extra.length > 0) return { problem: `takes ${known.join(", ")} \u2014 not ${extra.join(", ")}` };
     if (Object.keys(spec).length === 0) return { problem: "names nothing to change" };
-    for (const key of ["rows", "columns"]) {
-      const n = spec[key];
+    for (const key2 of ["rows", "columns"]) {
+      const n = spec[key2];
       if (n !== void 0 && (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 100)) {
-        return { problem: `${key} must be a whole number from 1 to 100` };
+        return { problem: `${key2} must be a whole number from 1 to 100` };
       }
     }
     if (spec.cells !== void 0) {
@@ -25117,18 +25117,18 @@ ${renderSections(sections)}
         return { problem: `cells has a row of ${widest} and the table ${spec.columns} columns` };
       }
     }
-    for (const key of ["columnWidths", "rowHeights"]) {
-      const list2 = spec[key];
+    for (const key2 of ["columnWidths", "rowHeights"]) {
+      const list2 = spec[key2];
       if (list2 === void 0) continue;
       if (!Array.isArray(list2) || !list2.every((n) => n === null || typeof n === "number" && n >= 0.01)) {
-        return { problem: `${key} must be a list of sizes (>= 0.01), null to leave one as it is` };
+        return { problem: `${key2} must be a list of sizes (>= 0.01), null to leave one as it is` };
       }
     }
-    for (const key of ["moveRows", "moveColumns"]) {
-      const list2 = spec[key];
+    for (const key2 of ["moveRows", "moveColumns"]) {
+      const list2 = spec[key2];
       if (list2 === void 0) continue;
       const ok = Array.isArray(list2) && list2.every((pair2) => Array.isArray(pair2) && pair2.length === 2 && pair2.every((n) => Number.isInteger(n) && n >= 0));
-      if (!ok) return { problem: `${key} must be a list of [from, to] index pairs` };
+      if (!ok) return { problem: `${key2} must be a list of [from, to] index pairs` };
     }
     return { value: spec };
   }
@@ -25176,7 +25176,7 @@ ${renderSections(sections)}
       return { problem: "must be a style word or { style, duration, curve, after }" };
     }
     const one = spec;
-    const extra = Object.keys(one).filter((key) => !["style", "duration", "curve", "after"].includes(key));
+    const extra = Object.keys(one).filter((key2) => !["style", "duration", "curve", "after"].includes(key2));
     if (extra.length > 0) return { problem: `takes style, duration, curve, after \u2014 not ${extra.join(", ")}` };
     const style = String((_a = one.style) != null ? _a : "").toUpperCase();
     if (!TRANSITION_STYLES.includes(style)) return { problem: `style must be one of: ${TRANSITION_STYLES.join(", ")}` };
@@ -25277,7 +25277,7 @@ ${renderSections(sections)}
     }
     const spec = raw;
     const known = ["style", "offset", "thickness", "color", "skipInk"];
-    const extra = Object.keys(spec).filter((key) => !known.includes(key));
+    const extra = Object.keys(spec).filter((key2) => !known.includes(key2));
     if (extra.length > 0) return { problem: `takes ${known.join(", ")} \u2014 not ${extra.join(", ")}` };
     if (Object.keys(spec).length === 0) return { problem: "names nothing to change" };
     const values = {};
@@ -25286,10 +25286,10 @@ ${renderSections(sections)}
       if (!STYLES.includes(style)) return { problem: `style must be one of: ${STYLES.join(", ")}` };
       values.textDecorationStyle = style;
     }
-    for (const [key, property] of [["offset", "textDecorationOffset"], ["thickness", "textDecorationThickness"]]) {
-      if (spec[key] === void 0) continue;
-      const value2 = measured(spec[key]);
-      if (!value2) return { problem: `${key} must be pixels, a percentage like "10%", or "AUTO"` };
+    for (const [key2, property] of [["offset", "textDecorationOffset"], ["thickness", "textDecorationThickness"]]) {
+      if (spec[key2] === void 0) continue;
+      const value2 = measured(spec[key2]);
+      if (!value2) return { problem: `${key2} must be pixels, a percentage like "10%", or "AUTO"` };
       values[property] = value2;
     }
     if (spec.color !== void 0) {
@@ -25313,9 +25313,9 @@ ${renderSections(sections)}
     const out = {};
     const style = source.textDecorationStyle;
     if (typeof style === "string" && style !== "SOLID") out.style = style;
-    for (const [key, property] of [["offset", "textDecorationOffset"], ["thickness", "textDecorationThickness"]]) {
+    for (const [key2, property] of [["offset", "textDecorationOffset"], ["thickness", "textDecorationThickness"]]) {
       const value2 = source[property];
-      if (value2 && typeof value2 === "object" && value2.unit !== "AUTO") out[key] = measureWords(value2);
+      if (value2 && typeof value2 === "object" && value2.unit !== "AUTO") out[key2] = measureWords(value2);
     }
     const colour = source.textDecorationColor;
     if (colour && typeof colour === "object" && colour.value && colour.value !== "AUTO") {
@@ -25344,7 +25344,7 @@ ${renderSections(sections)}
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { problem: "must be { type, count, offset, unit, axis }" };
     const spec = raw;
     const known = ["type", "count", "offset", "unit", "axis"];
-    const extra = Object.keys(spec).filter((key) => !known.includes(key));
+    const extra = Object.keys(spec).filter((key2) => !known.includes(key2));
     if (extra.length > 0) return { problem: `takes ${known.join(", ")} \u2014 not ${extra.join(", ")}` };
     const kind = String((_a = spec.type) != null ? _a : "LINEAR").toUpperCase();
     if (kind !== "LINEAR" && kind !== "RADIAL") return { problem: "type must be LINEAR or RADIAL" };
@@ -25398,9 +25398,9 @@ ${renderSections(sections)}
       fail2(`${where2}.family must be a string`);
       return null;
     }
-    for (const key of Object.keys(value2)) {
-      if (!FONT_KEYS.includes(key)) {
-        fail2(`${where2}: unknown key "${key}" \u2014 accepted: ${FONT_KEYS.join(", ")}`);
+    for (const key2 of Object.keys(value2)) {
+      if (!FONT_KEYS.includes(key2)) {
+        fail2(`${where2}: unknown key "${key2}" \u2014 accepted: ${FONT_KEYS.join(", ")}`);
         return null;
       }
     }
@@ -25736,11 +25736,11 @@ ${renderSections(sections)}
     mainComponent: "swap",
     backgrounds: "fill"
   };
-  function unknownProperty(where2, key) {
+  function unknownProperty(where2, key2) {
     var _a;
-    const meant = (_a = FIGMA_NAMES[key]) != null ? _a : [...KNOWN].find((known) => known.toLowerCase() === key.toLowerCase());
-    if (meant !== void 0) return `${where2}: unknown property "${key}" \u2014 here it is "${meant}"`;
-    return `${where2}: unknown property "${key}" \u2014 accepted: ${[...KNOWN].join(", ")}`;
+    const meant = (_a = FIGMA_NAMES[key2]) != null ? _a : [...KNOWN].find((known) => known.toLowerCase() === key2.toLowerCase());
+    if (meant !== void 0) return `${where2}: unknown property "${key2}" \u2014 here it is "${meant}"`;
+    return `${where2}: unknown property "${key2}" \u2014 accepted: ${[...KNOWN].join(", ")}`;
   }
   function dependsOnChildren(step2) {
     return step2.step === "assign" && step2.property === "numberOfFixedChildren";
@@ -25778,32 +25778,32 @@ ${renderSections(sections)}
       return { steps, problems: [`${where2} must be an object of properties`] };
     }
     const props = raw;
-    for (const key of Object.keys(props)) {
-      if (!KNOWN.has(key)) {
-        problems.push(unknownProperty(where2, key));
+    for (const key2 of Object.keys(props)) {
+      if (!KNOWN.has(key2)) {
+        problems.push(unknownProperty(where2, key2));
       }
     }
     const fail2 = (message) => problems.push(`${where2}.${message}`);
-    const number2 = (key, min, max) => {
-      const value2 = props[key];
+    const number2 = (key2, min, max) => {
+      const value2 = props[key2];
       if (typeof value2 !== "number" || !Number.isFinite(value2)) {
-        fail2(`${key} must be a number`);
+        fail2(`${key2} must be a number`);
         return null;
       }
       if (min !== void 0 && value2 < min) {
-        fail2(`${key} must be >= ${min}`);
+        fail2(`${key2} must be >= ${min}`);
         return null;
       }
       if (max !== void 0 && value2 > max) {
-        fail2(`${key} must be <= ${max}`);
+        fail2(`${key2} must be <= ${max}`);
         return null;
       }
       return value2;
     };
     let labelLast = null;
-    for (const key of ORDER) {
-      if (!(key in props)) continue;
-      switch (key) {
+    for (const key2 of ORDER) {
+      if (!(key2 in props)) continue;
+      switch (key2) {
         case "name": {
           if (typeof props.name !== "string" || props.name.trim() === "") fail2("name must be a non-empty string");
           else steps.push({ step: "assign", property: "name", value: props.name });
@@ -25812,8 +25812,8 @@ ${renderSections(sections)}
         case "visible":
         case "locked":
         case "clipsContent": {
-          if (typeof props[key] !== "boolean") fail2(`${key} must be a boolean`);
-          else steps.push({ step: "assign", property: key, value: props[key] });
+          if (typeof props[key2] !== "boolean") fail2(`${key2} must be a boolean`);
+          else steps.push({ step: "assign", property: key2, value: props[key2] });
           break;
         }
         case "opacity": {
@@ -25829,14 +25829,14 @@ ${renderSections(sections)}
         case "transform3d":
         case "transformOrigin":
         case "scene3d": {
-          const value2 = plan3d(key, props[key], where2, problems);
-          if (value2) steps.push({ step: "space3d", property: key, value: value2 });
+          const value2 = plan3d(key2, props[key2], where2, problems);
+          if (value2) steps.push({ step: "space3d", property: key2, value: value2 });
           break;
         }
         case "x":
         case "y": {
-          const value2 = number2(key);
-          if (value2 !== null) steps.push({ step: "assign", property: key, value: value2 });
+          const value2 = number2(key2);
+          if (value2 !== null) steps.push({ step: "assign", property: key2, value: value2 });
           break;
         }
         case "width":
@@ -25857,10 +25857,10 @@ ${renderSections(sections)}
         case "maxWidth":
         case "minHeight":
         case "maxHeight": {
-          if (props[key] === null) steps.push({ step: "bound", property: key, value: null });
+          if (props[key2] === null) steps.push({ step: "bound", property: key2, value: null });
           else {
-            const size = number2(key, 0);
-            if (size !== null) steps.push({ step: "bound", property: key, value: size });
+            const size = number2(key2, 0);
+            if (size !== null) steps.push({ step: "bound", property: key2, value: size });
           }
           break;
         }
@@ -25957,10 +25957,10 @@ ${renderSections(sections)}
         case "wide":
         case "authorVisible":
         case "skipped": {
-          if (typeof props[key] !== "boolean") fail2(`${key} must be true or false`);
+          if (typeof props[key2] !== "boolean") fail2(`${key2} must be true or false`);
           else {
-            const property = key === "wide" ? "isWideWidth" : key === "skipped" ? "isSkippedSlide" : key;
-            steps.push({ step: "assign", property, value: props[key] });
+            const property = key2 === "wide" ? "isWideWidth" : key2 === "skipped" ? "isSkippedSlide" : key2;
+            steps.push({ step: "assign", property, value: props[key2] });
           }
           break;
         }
@@ -26017,8 +26017,8 @@ ${renderSections(sections)}
         case "expanded":
         case "contentsHidden":
         case "exposed": {
-          if (typeof props[key] !== "boolean") fail2(`${key} must be true or false`);
-          else steps.push({ step: "assign", property: (_b = FIGMA_FLAG_NAMES[key]) != null ? _b : key, value: props[key] });
+          if (typeof props[key2] !== "boolean") fail2(`${key2} must be true or false`);
+          else steps.push({ step: "assign", property: (_b = FIGMA_FLAG_NAMES[key2]) != null ? _b : key2, value: props[key2] });
           break;
         }
         case "aspectLock": {
@@ -26029,16 +26029,16 @@ ${renderSections(sections)}
         case "maskType":
         case "booleanOperation":
         case "handleMirroring": {
-          const allowed = SHAPE_ENUMS[key];
-          const value2 = typeof props[key] === "string" ? normaliseEnum(props[key]) : props[key];
-          if (typeof value2 !== "string" || !allowed.includes(value2)) fail2(`${key} must be one of: ${allowed.join(", ")}`);
-          else steps.push({ step: "assign", property: key, value: value2 });
+          const allowed = SHAPE_ENUMS[key2];
+          const value2 = typeof props[key2] === "string" ? normaliseEnum(props[key2]) : props[key2];
+          if (typeof value2 !== "string" || !allowed.includes(value2)) fail2(`${key2} must be one of: ${allowed.join(", ")}`);
+          else steps.push({ step: "assign", property: key2, value: value2 });
           break;
         }
         case "cornerSmoothing":
         case "innerRadius": {
-          const value2 = number2(key, 0, 1);
-          if (value2 !== null) steps.push({ step: "assign", property: key, value: value2 });
+          const value2 = number2(key2, 0, 1);
+          if (value2 !== null) steps.push({ step: "assign", property: key2, value: value2 });
           break;
         }
         case "strokeMiterLimit": {
@@ -26230,10 +26230,10 @@ ${renderSections(sections)}
         case "textCase":
         case "textDecoration":
         case "leadingTrim": {
-          const allowed = BLEND_FREE_ENUMS[key];
-          const value2 = props[key];
-          if (typeof value2 !== "string" || !allowed.includes(value2)) fail2(`${key} must be one of: ${allowed.join(", ")}`);
-          else steps.push({ step: "assign", property: FIGMA_TEXT_NAMES[key], value: value2 });
+          const allowed = BLEND_FREE_ENUMS[key2];
+          const value2 = props[key2];
+          if (typeof value2 !== "string" || !allowed.includes(value2)) fail2(`${key2} must be one of: ${allowed.join(", ")}`);
+          else steps.push({ step: "assign", property: FIGMA_TEXT_NAMES[key2], value: value2 });
           break;
         }
         case "text": {
@@ -26244,15 +26244,15 @@ ${renderSections(sections)}
         case "paragraphSpacing":
         case "paragraphIndent":
         case "listSpacing": {
-          const value2 = number2(key, 0);
-          if (value2 !== null) steps.push({ step: "assign", property: key, value: value2 });
+          const value2 = number2(key2, 0);
+          if (value2 !== null) steps.push({ step: "assign", property: key2, value: value2 });
           break;
         }
         case "hangingPunctuation":
         case "hangingList":
         case "autoRename": {
-          if (typeof props[key] !== "boolean") fail2(`${key} must be true or false`);
-          else steps.push({ step: "assign", property: key, value: props[key] });
+          if (typeof props[key2] !== "boolean") fail2(`${key2} must be true or false`);
+          else steps.push({ step: "assign", property: key2, value: props[key2] });
           break;
         }
         case "truncate": {
@@ -26351,9 +26351,9 @@ ${renderSections(sections)}
         }
         case "fill":
         case "stroke": {
-          const ref = normalisePaint(props[key]);
-          if (paintProblem(ref)) fail2(`${key}: ${paintProblem(ref)}`);
-          else steps.push({ step: "paint", property: key === "fill" ? "fills" : "strokes", ref });
+          const ref = normalisePaint(props[key2]);
+          if (paintProblem(ref)) fail2(`${key2}: ${paintProblem(ref)}`);
+          else steps.push({ step: "paint", property: key2 === "fill" ? "fills" : "strokes", ref });
           break;
         }
         case "runs": {
@@ -26396,15 +26396,15 @@ ${renderSections(sections)}
         case "textStyle":
         case "effectStyle":
         case "gridStyle": {
-          const value2 = props[key];
+          const value2 = props[key2];
           if (value2 !== null && (typeof value2 !== "string" || value2.trim() === "")) {
-            fail2(`${key} must be a style name, id or key \u2014 or null to detach`);
+            fail2(`${key2} must be a style name, id or key \u2014 or null to detach`);
             break;
           }
           steps.push({
             step: "style",
-            kind: STYLE_SLOTS[key],
-            slot: key,
+            kind: STYLE_SLOTS[key2],
+            slot: key2,
             ref: value2 === null ? null : value2.trim()
           });
           break;
@@ -26537,10 +26537,10 @@ ${renderSections(sections)}
         case "strokeCap":
         case "strokeJoin":
         case "blendMode": {
-          const allowed = key === "strokeAlign" ? STROKE_ALIGN : key === "strokeCap" ? STROKE_CAP : key === "strokeJoin" ? STROKE_JOIN : BLEND_MODES;
-          const value2 = props[key];
-          if (typeof value2 !== "string" || !allowed.includes(value2)) fail2(`${key} must be one of: ${allowed.join(", ")}`);
-          else steps.push({ step: "assign", property: key, value: value2 });
+          const allowed = key2 === "strokeAlign" ? STROKE_ALIGN : key2 === "strokeCap" ? STROKE_CAP : key2 === "strokeJoin" ? STROKE_JOIN : BLEND_MODES;
+          const value2 = props[key2];
+          if (typeof value2 !== "string" || !allowed.includes(value2)) fail2(`${key2} must be one of: ${allowed.join(", ")}`);
+          else steps.push({ step: "assign", property: key2, value: value2 });
           break;
         }
         case "strokeDashes": {
@@ -26712,8 +26712,8 @@ ${renderSections(sections)}
         continue;
       }
       const link = entry;
-      for (const key of Object.keys(link)) {
-        if (!LINK_KEYS.includes(key)) fail2(`unknown key "${key}" \u2014 accepted: ${LINK_KEYS.join(", ")}`);
+      for (const key2 of Object.keys(link)) {
+        if (!LINK_KEYS.includes(key2)) fail2(`unknown key "${key2}" \u2014 accepted: ${LINK_KEYS.join(", ")}`);
       }
       const trigger = planTrigger(link, fail2);
       if (!trigger) continue;
@@ -26860,7 +26860,7 @@ ${renderSections(sections)}
     }
     if (type === "ON_KEY_DOWN") {
       const keys = link.keys;
-      if (!Array.isArray(keys) || keys.length === 0 || keys.some((key) => typeof key !== "number" || !Number.isInteger(key))) {
+      if (!Array.isArray(keys) || keys.length === 0 || keys.some((key2) => typeof key2 !== "number" || !Number.isInteger(key2))) {
         fail2("keyDown needs keys: an array of key codes, e.g. [13] for Enter");
         return null;
       }
@@ -27063,8 +27063,8 @@ ${renderSections(sections)}
     var _a, _b, _c;
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return "must be { start?, end?, inner? }";
     const arc = raw;
-    for (const key of Object.keys(arc)) {
-      if (!["start", "end", "inner"].includes(key)) return `: unknown key "${key}" \u2014 accepted: start, end, inner`;
+    for (const key2 of Object.keys(arc)) {
+      if (!["start", "end", "inner"].includes(key2)) return `: unknown key "${key2}" \u2014 accepted: start, end, inner`;
     }
     const start = (_a = arc.start) != null ? _a : 0;
     const end = (_b = arc.end) != null ? _b : 360;
@@ -27092,10 +27092,10 @@ ${renderSections(sections)}
       const at = `[${index2}]`;
       const spec = typeof one === "string" ? { format: one } : one;
       if (typeof spec !== "object" || spec === null || Array.isArray(spec)) return `${at} must be a format or { format, \u2026 }`;
-      for (const key of Object.keys(spec)) if (!EXPORT_KEYS.includes(key)) return `${at}: unknown key "${key}" \u2014 accepted: ${EXPORT_KEYS.join(", ")}`;
+      for (const key2 of Object.keys(spec)) if (!EXPORT_KEYS.includes(key2)) return `${at}: unknown key "${key2}" \u2014 accepted: ${EXPORT_KEYS.join(", ")}`;
       const format = typeof spec.format === "string" ? spec.format.toUpperCase().replace("JPEG", "JPG") : "";
       if (!EXPORT_FORMATS.includes(format)) return `${at}.format must be one of: ${EXPORT_FORMATS.join(", ")}`;
-      const sizing = ["scale", "width", "height"].filter((key) => spec[key] !== void 0);
+      const sizing = ["scale", "width", "height"].filter((key2) => spec[key2] !== void 0);
       if (sizing.length > 1) return `${at}: give one of scale, width or height, not ${sizing.join(" and ")}`;
       if (sizing.length === 1 && (format === "SVG" || format === "PDF")) return `${at}: a ${format} is vector \u2014 it takes no ${sizing[0]}`;
       const amount = sizing.length === 1 ? spec[sizing[0]] : void 0;
@@ -27110,8 +27110,8 @@ ${renderSections(sections)}
       }
       const preset = { format };
       if (amount !== void 0) preset.constraint = { type: sizing[0].toUpperCase(), value: amount };
-      for (const key of ["suffix", "contentsOnly", "useAbsoluteBounds", "colorProfile", "svgOutlineText", "svgIdAttribute", "svgSimplifyStroke"]) {
-        if (spec[key] !== void 0) preset[key] = spec[key];
+      for (const key2 of ["suffix", "contentsOnly", "useAbsoluteBounds", "colorProfile", "svgOutlineText", "svgIdAttribute", "svgSimplifyStroke"]) {
+        if (spec[key2] !== void 0) preset[key2] = spec[key2];
       }
       out.push(preset);
     }
@@ -27132,8 +27132,8 @@ ${renderSections(sections)}
       const out = { format: setting.format };
       const constraint = bag.constraint;
       if (constraint && !(constraint.type === "SCALE" && constraint.value === 1)) out[constraint.type.toLowerCase()] = constraint.value;
-      for (const [key, fallback] of Object.entries(EXPORT_DEFAULTS)) {
-        if (bag[key] !== void 0 && bag[key] !== fallback) out[key] = bag[key];
+      for (const [key2, fallback] of Object.entries(EXPORT_DEFAULTS)) {
+        if (bag[key2] !== void 0 && bag[key2] !== fallback) out[key2] = bag[key2];
       }
       return Object.keys(out).length === 1 ? setting.format : out;
     });
@@ -27252,8 +27252,8 @@ ${renderSections(sections)}
         continue;
       }
       const run = entry;
-      for (const key of Object.keys(run)) {
-        if (!RUN_KEYS.includes(key)) fail2(`unknown key "${key}" \u2014 accepted: ${RUN_KEYS.join(", ")}`);
+      for (const key2 of Object.keys(run)) {
+        if (!RUN_KEYS.includes(key2)) fail2(`unknown key "${key2}" \u2014 accepted: ${RUN_KEYS.join(", ")}`);
       }
       const hasRange = run.from !== void 0 || run.to !== void 0;
       if (run.match !== void 0 && hasRange) {
@@ -27278,8 +27278,8 @@ ${renderSections(sections)}
         }
       }
       let bad = false;
-      const check = (key, ok, message) => {
-        if (run[key] !== void 0 && !ok) {
+      const check = (key2, ok, message) => {
+        if (run[key2] !== void 0 && !ok) {
           fail2(message);
           bad = true;
         }
@@ -27318,8 +27318,8 @@ ${renderSections(sections)}
         `textWrap must be one of: ${BLEND_FREE_ENUMS.textWrap.join(", ")}`
       );
       check("link", typeof run.link === "string" || run.link === null, "link must be a URL, or null to remove one");
-      for (const key of ["textStyle", "fillStyle"]) {
-        check(key, typeof run[key] === "string" && run[key].trim() !== "", `${key} must be a style name or id`);
+      for (const key2 of ["textStyle", "fillStyle"]) {
+        check(key2, typeof run[key2] === "string" && run[key2].trim() !== "", `${key2} must be a style name or id`);
       }
       check("list", typeof run.list === "string" && LIST_TYPES.includes(run.list), `list must be one of: ${LIST_TYPES.join(", ")}`);
       if (run.decoration !== void 0) {
@@ -27335,8 +27335,8 @@ ${renderSections(sections)}
         const ok = typeof bind === "object" && bind !== null && !Array.isArray(bind) && Object.keys(bind).length > 0 && Object.entries(bind).every(([field, ref]) => field in RANGE_BINDABLE && (typeof ref === "string" && ref.trim() !== "" || ref === null));
         check("bind", ok, `bind must be { field: "variable" | null } with fields from: ${Object.keys(RANGE_BINDABLE).join(", ")}`);
       }
-      for (const key of ["listSpacing", "paragraphSpacing", "paragraphIndent"]) {
-        check(key, typeof run[key] === "number" && Number.isFinite(run[key]) && run[key] >= 0, `${key} must be a number of pixels >= 0`);
+      for (const key2 of ["listSpacing", "paragraphSpacing", "paragraphIndent"]) {
+        check(key2, typeof run[key2] === "number" && Number.isFinite(run[key2]) && run[key2] >= 0, `${key2} must be a number of pixels >= 0`);
       }
       if (run.fill !== void 0) {
         const problem = paintProblem(normalisePaint(run.fill));
@@ -27346,7 +27346,7 @@ ${renderSections(sections)}
         }
       }
       if (bad) continue;
-      const styling = Object.keys(run).filter((key) => !["from", "to", "match"].includes(key));
+      const styling = Object.keys(run).filter((key2) => !["from", "to", "match"].includes(key2));
       if (styling.length === 0) {
         fail2("a run that sets nothing styles nothing \u2014 say what should change");
         continue;
@@ -27671,9 +27671,9 @@ ${renderSections(sections)}
       problems.push(`${at}.shader must be { setting, in?, index? } \u2014 setting is the shader setting's name or id`);
       return null;
     }
-    for (const key of Object.keys(spec)) {
-      if (!["setting", "in", "index"].includes(key)) {
-        problems.push(`${at}.shader.${key} is not accepted \u2014 the keys are setting, in, index`);
+    for (const key2 of Object.keys(spec)) {
+      if (!["setting", "in", "index"].includes(key2)) {
+        problems.push(`${at}.shader.${key2} is not accepted \u2014 the keys are setting, in, index`);
         return null;
       }
     }
@@ -27792,9 +27792,9 @@ ${renderSections(sections)}
         continue;
       }
       const spec = entry;
-      for (const key of Object.keys(spec)) {
-        if (!["style", "duration", "offset", "props"].includes(key)) {
-          fail2(`unknown key "${key}" \u2014 accepted: style, duration, offset, props`);
+      for (const key2 of Object.keys(spec)) {
+        if (!["style", "duration", "offset", "props"].includes(key2)) {
+          fail2(`unknown key "${key2}" \u2014 accepted: style, duration, offset, props`);
         }
       }
       if (typeof spec.style !== "string" || spec.style.trim() === "") {
@@ -27908,9 +27908,9 @@ ${renderSections(sections)}
         return null;
       }
       const settings = spec.dynamic;
-      for (const key of Object.keys(settings)) {
-        if (!["frequency", "wiggle", "smoothen"].includes(key)) {
-          problems.push(`${where2}.dynamic: unknown key "${key}" \u2014 accepted: frequency, wiggle, smoothen`);
+      for (const key2 of Object.keys(settings)) {
+        if (!["frequency", "wiggle", "smoothen"].includes(key2)) {
+          problems.push(`${where2}.dynamic: unknown key "${key2}" \u2014 accepted: frequency, wiggle, smoothen`);
           return null;
         }
       }
@@ -27984,9 +27984,9 @@ ${renderSections(sections)}
       return null;
     }
     const spec = raw;
-    for (const key of Object.keys(spec)) {
-      if (!["vertices", "segments", "regions"].includes(key)) {
-        problems.push(`${where2}: unknown key "${key}" \u2014 accepted: vertices, segments, regions`);
+    for (const key2 of Object.keys(spec)) {
+      if (!["vertices", "segments", "regions"].includes(key2)) {
+        problems.push(`${where2}: unknown key "${key2}" \u2014 accepted: vertices, segments, regions`);
       }
     }
     if (!Array.isArray(spec.vertices) || spec.vertices.length < 2) {
@@ -28149,14 +28149,14 @@ ${renderSections(sections)}
       }
       const tokens = [];
       const spec = Object.fromEntries(
-        Object.entries(entry).map(([key, value2]) => {
-          const field = GRID_TOKEN_FIELDS[key];
+        Object.entries(entry).map(([key2, value2]) => {
+          const field = GRID_TOKEN_FIELDS[key2];
           const named = typeof value2 === "object" && value2 !== null && typeof value2.variable === "string";
           if (field && named) {
             tokens.push({ field, variable: value2.variable });
-            return [key, key === "gutter" || key === "margin" ? 0 : 1];
+            return [key2, key2 === "gutter" || key2 === "margin" ? 0 : 1];
           }
-          return [key, value2];
+          return [key2, value2];
         })
       );
       const before = grids.length;
@@ -28201,9 +28201,9 @@ ${renderSections(sections)}
         fail2(`${vertical ? "columns" : "rows"} must be a whole number of at least 1`);
         continue;
       }
-      for (const key of Object.keys(spec)) {
-        if (!["columns", "rows", "gutter", "margin", "width", "height", "align", "color", "opacity", "visible"].includes(key)) {
-          fail2(`unknown key "${key}" \u2014 accepted: columns/rows, gutter, margin, width/height, align, color, opacity, visible`);
+      for (const key2 of Object.keys(spec)) {
+        if (!["columns", "rows", "gutter", "margin", "width", "height", "align", "color", "opacity", "visible"].includes(key2)) {
+          fail2(`unknown key "${key2}" \u2014 accepted: columns/rows, gutter, margin, width/height, align, color, opacity, visible`);
         }
       }
       const gutter2 = spec.gutter === void 0 ? 0 : spec.gutter;
@@ -28257,8 +28257,8 @@ ${renderSections(sections)}
     const value2 = raw;
     const layout = {};
     const fail2 = (message) => problems.push(`${where2}.${message}`);
-    for (const key of Object.keys(value2)) {
-      if (!LAYOUT_KEYS.includes(key)) fail2(`unknown key "${key}" \u2014 accepted: ${LAYOUT_KEYS.join(", ")}`);
+    for (const key2 of Object.keys(value2)) {
+      if (!LAYOUT_KEYS.includes(key2)) fail2(`unknown key "${key2}" \u2014 accepted: ${LAYOUT_KEYS.join(", ")}`);
     }
     if (value2.mode !== void 0) {
       if (typeof value2.mode !== "string" || !LAYOUT_MODES.includes(value2.mode)) fail2(`mode must be one of: ${LAYOUT_MODES.join(", ")}`);
@@ -28275,7 +28275,7 @@ ${renderSections(sections)}
         layout.padding = value2.padding;
       } else if (typeof value2.padding === "object" && value2.padding !== null && !Array.isArray(value2.padding)) {
         const sides = value2.padding;
-        const stray = Object.keys(sides).filter((key) => !["top", "right", "bottom", "left"].includes(key));
+        const stray = Object.keys(sides).filter((key2) => !["top", "right", "bottom", "left"].includes(key2));
         const numbers = ["top", "right", "bottom", "left"].map((side) => {
           var _a2;
           return (_a2 = sides[side]) != null ? _a2 : 0;
@@ -28330,39 +28330,39 @@ ${renderSections(sections)}
       if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) fail2(`${gap} must be a number >= 0`);
       else layout[gap] = amount;
     }
-    for (const [key, axis] of [["rowSizes", "rows"], ["columnSizes", "columns"]]) {
-      if (value2[key] === void 0) continue;
-      const list2 = value2[key];
+    for (const [key2, axis] of [["rowSizes", "rows"], ["columnSizes", "columns"]]) {
+      if (value2[key2] === void 0) continue;
+      const list2 = value2[key2];
       if (!Array.isArray(list2) || list2.length === 0) {
-        fail2(`${key} must be a non-empty list of tracks \u2014 pixels, "1fr" or "hug"`);
+        fail2(`${key2} must be a non-empty list of tracks \u2014 pixels, "1fr" or "hug"`);
         continue;
       }
       const bad = list2.findIndex((one) => parseGridTrack(one) === null);
       if (bad !== -1) {
-        fail2(`${key}[${bad}] must be a number of pixels, "<n>fr" or "hug" \u2014 got ${JSON.stringify(list2[bad])}`);
+        fail2(`${key2}[${bad}] must be a number of pixels, "<n>fr" or "hug" \u2014 got ${JSON.stringify(list2[bad])}`);
         continue;
       }
       const count2 = layout[axis];
       if (count2 !== void 0 && count2 !== list2.length) {
-        fail2(`${key} has ${list2.length} track(s) but ${axis} is ${count2}`);
+        fail2(`${key2} has ${list2.length} track(s) but ${axis} is ${count2}`);
         continue;
       }
-      layout[key] = list2;
+      layout[key2] = list2;
     }
     if (value2.positioning !== void 0) {
       if (value2.positioning !== "MANUAL" && value2.positioning !== "ROW_AUTO_FLOW") {
         fail2("positioning must be MANUAL or ROW_AUTO_FLOW");
       } else layout.positioning = value2.positioning;
     }
-    for (const key of ["moveRows", "moveColumns"]) {
-      if (value2[key] === void 0) continue;
-      const move = value2[key];
+    for (const key2 of ["moveRows", "moveColumns"]) {
+      if (value2[key2] === void 0) continue;
+      const move = value2[key2];
       const from = move && typeof move === "object" ? move.from : void 0;
       const to = move && typeof move === "object" ? move.to : void 0;
       const index2 = (n) => typeof n === "number" && Number.isInteger(n) && n >= 0;
       if (!Array.isArray(from) || from.length === 0 || !from.every(index2) || !index2(to)) {
-        fail2(`${key} must be { from: [track indices], to: insertion index }`);
-      } else layout[key] = { from, to };
+        fail2(`${key2} must be { from: [track indices], to: insertion index }`);
+      } else layout[key2] = { from, to };
     }
     if (value2.sizing !== void 0) {
       if (typeof value2.sizing !== "object" || value2.sizing === null) fail2("sizing must be { horizontal, vertical }");
@@ -28377,7 +28377,7 @@ ${renderSections(sections)}
         }
       }
     }
-    const saysMore = Object.keys(layout).some((key) => key !== "sizing");
+    const saysMore = Object.keys(layout).some((key2) => key2 !== "sizing");
     const _a = layout, { sizing: _sizing } = _a, rest = __objRest(_a, ["sizing"]);
     return { step: saysMore ? { step: "layout", layout: rest } : null, layout };
   }
@@ -28405,8 +28405,8 @@ ${renderSections(sections)}
     const channels = SPACE_CHANNELS[value2.space];
     if (!channels) return null;
     const record3 = __spreadValues({}, value2);
-    if (!channels.every((key) => typeof record3[key] === "number" && Number.isFinite(record3[key]))) return null;
-    const extra = Object.keys(record3).filter((key) => key !== "space" && key !== "alpha" && !channels.includes(key));
+    if (!channels.every((key2) => typeof record3[key2] === "number" && Number.isFinite(record3[key2]))) return null;
+    const extra = Object.keys(record3).filter((key2) => key2 !== "space" && key2 !== "alpha" && !channels.includes(key2));
     if (extra.length > 0) return null;
     if (record3.alpha !== void 0 && (typeof record3.alpha !== "number" || record3.alpha < 0 || record3.alpha > 1)) return null;
     const [first, second, third] = channels;
@@ -28628,9 +28628,9 @@ ${renderSections(sections)}
     if (typeof entry.shader !== "string" || entry.shader.trim() === "") {
       return "shader must be the id SHADER_LIST gives";
     }
-    for (const key of Object.keys(entry)) {
-      if (!["shader", "properties", "opacity", "visible"].includes(key)) {
-        return `unknown key "${key}" \u2014 accepted: shader, properties, opacity, visible`;
+    for (const key2 of Object.keys(entry)) {
+      if (!["shader", "properties", "opacity", "visible"].includes(key2)) {
+        return `unknown key "${key2}" \u2014 accepted: shader, properties, opacity, visible`;
       }
     }
     if (entry.properties !== void 0 && (typeof entry.properties !== "object" || entry.properties === null || Array.isArray(entry.properties))) {
@@ -28645,9 +28645,9 @@ ${renderSections(sections)}
   function gradientProblem(entry) {
     const kind = typeof entry.gradient === "string" ? normaliseEnum(entry.gradient) : "";
     if (!GRADIENTS2.includes(kind)) return `gradient must be one of: ${GRADIENTS2.join(", ")}`;
-    for (const key of Object.keys(entry)) {
-      if (!["gradient", "stops", "angle", "from", "to", "opacity"].includes(key)) {
-        return `unknown key "${key}" \u2014 accepted: gradient, stops, angle, from, to, opacity`;
+    for (const key2 of Object.keys(entry)) {
+      if (!["gradient", "stops", "angle", "from", "to", "opacity"].includes(key2)) {
+        return `unknown key "${key2}" \u2014 accepted: gradient, stops, angle, from, to, opacity`;
       }
     }
     if (!Array.isArray(entry.stops) || entry.stops.length < 2) {
@@ -28694,7 +28694,7 @@ ${renderSections(sections)}
   }
   function patternProblem(entry) {
     const known = ["pattern", "tile", "scale", "spacing", "align", "opacity"];
-    const extra = Object.keys(entry).filter((key) => !known.includes(key));
+    const extra = Object.keys(entry).filter((key2) => !known.includes(key2));
     if (extra.length > 0) return `a pattern takes ${known.join(", ")} \u2014 not ${extra.join(", ")}`;
     if (typeof entry.pattern !== "string" || entry.pattern.trim() === "") return "pattern must be the id of the node to tile";
     if (entry.tile !== void 0 && (typeof entry.tile !== "string" || !PATTERN_TILES.includes(entry.tile))) {
@@ -28719,7 +28719,7 @@ ${renderSections(sections)}
     }
     const source = video;
     if (source.url !== void 0) return "video cannot come from a url \u2014 Figma takes the bytes only; send { bytes } as base64";
-    const named = ["hash", "bytes"].filter((key) => source[key] !== void 0);
+    const named = ["hash", "bytes"].filter((key2) => source[key2] !== void 0);
     if (named.length !== 1) return named.length === 0 ? "video must name hash or bytes" : "video names hash and bytes \u2014 pick one";
     if (typeof source[named[0]] !== "string" || source[named[0]] === "") {
       return `video.${named[0]} must be a non-empty string`;
@@ -28754,7 +28754,7 @@ ${renderSections(sections)}
       return "image must be { hash }, { url } or { bytes } \u2014 bytes being base64";
     }
     const source = image;
-    const named = ["hash", "url", "bytes"].filter((key) => source[key] !== void 0);
+    const named = ["hash", "url", "bytes"].filter((key2) => source[key2] !== void 0);
     if (named.length === 0) return "image must name one of hash, url or bytes";
     if (named.length > 1) return `image names ${named.join(" and ")} \u2014 pick one`;
     if (typeof source[named[0]] !== "string" || source[named[0]] === "") {
@@ -28790,7 +28790,7 @@ ${renderSections(sections)}
         return colour2 ? { r: colour2.r, g: colour2.g, b: colour2.b, a: colour2.a } : null;
       }
       const raw = input;
-      if (["r", "g", "b"].every((key) => typeof raw[key] === "number")) {
+      if (["r", "g", "b"].every((key2) => typeof raw[key2] === "number")) {
         return {
           r: clamp013(raw.r),
           g: clamp013(raw.g),
@@ -29135,7 +29135,7 @@ ${renderSections(sections)}
       return opacity === void 0 ? colour : `${colour} @${opacity}`;
     }
     if (type === "IMAGE" || type === "VIDEO") {
-      const key = type === "IMAGE" ? "image" : "video";
+      const key2 = type === "IMAGE" ? "image" : "video";
       const hash = type === "IMAGE" ? paint.imageHash : paint.videoHash;
       if (typeof hash !== "string" || hash === "") return type;
       const filters = Object.fromEntries(
@@ -29143,7 +29143,7 @@ ${renderSections(sections)}
       );
       const mode = paint.scaleMode;
       return __spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues(__spreadValues({
-        [key]: { hash }
+        [key2]: { hash }
       }, typeof mode === "string" && mode !== "FILL" ? { scaleMode: mode } : {}), opacity === void 0 ? {} : { opacity }), Object.keys(filters).length > 0 ? { filters } : {}), typeof paint.rotation === "number" && paint.rotation !== 0 ? { rotation: paint.rotation } : {}), type === "IMAGE" && mode === "TILE" && typeof paint.scalingFactor === "number" && paint.scalingFactor !== 1 ? { tile: round14(paint.scalingFactor) } : {}), type === "IMAGE" && mode === "CROP" && Array.isArray(paint.imageTransform) ? { crop: paint.imageTransform.map((row) => row.map((value2) => Math.round(value2 * 1e6) / 1e6)) } : {});
     }
     if (type.startsWith("GRADIENT_")) {
@@ -29637,8 +29637,8 @@ ${renderSections(sections)}
   // src/agent/paints.ts
   var borrowedNames = /* @__PURE__ */ new Map();
   function borrowedSettingName(paintId, settingId) {
-    const key = `${paintId}|${settingId}`;
-    if (borrowedNames.has(key)) return borrowedNames.get(key);
+    const key2 = `${paintId}|${settingId}`;
+    if (borrowedNames.has(key2)) return borrowedNames.get(key2);
     let found;
     try {
       let budget = 4e3;
@@ -29670,7 +29670,7 @@ ${renderSections(sections)}
       }
     } catch (e) {
     }
-    if (found) borrowedNames.set(key, found);
+    if (found) borrowedNames.set(key2, found);
     return found;
   }
   function animatedShaderProperties(node, collection, index2) {
@@ -29724,7 +29724,7 @@ ${renderSections(sections)}
       return __spreadValues({ token: (_a = variable == null ? void 0 : variable.name) != null ? _a : record3.id, id: record3.id }, (variable == null ? void 0 : variable.key) ? { key: variable.key } : {});
     }
     const out = {};
-    for (const [key, item] of Object.entries(record3)) out[key] = await nameAliasesWithin(item);
+    for (const [key2, item] of Object.entries(record3)) out[key2] = await nameAliasesWithin(item);
     return out;
   }
   async function describeShader(shader, definitions, animated) {
@@ -30265,8 +30265,8 @@ ${renderSections(sections)}
   };
   function stateEntryOf(props) {
     if (!props) return null;
-    for (const [key, value2] of Object.entries(props)) {
-      if (/state/i.test(key)) return { key, value: value2 };
+    for (const [key2, value2] of Object.entries(props)) {
+      if (/state/i.test(key2)) return { key: key2, value: value2 };
     }
     return null;
   }
@@ -30289,7 +30289,7 @@ ${renderSections(sections)}
       const siblingProps = sibling.variantProperties;
       if (!siblingProps) continue;
       const sameElsewhere = Object.entries((_c = self.variantProperties) != null ? _c : {}).every(
-        ([key, value2]) => key === ownState.key || siblingProps[key] === value2
+        ([key2, value2]) => key2 === ownState.key || siblingProps[key2] === value2
       );
       if (!sameElsewhere) continue;
       const siblingValue = siblingProps[ownState.key];
@@ -30510,9 +30510,9 @@ ${renderSections(sections)}
         if (!references) continue;
         for (const field of REFERENCE_FIELDS) {
           if (references[field] !== propertyKey2) continue;
-          const key = `${path}\0${field}`;
-          if (seen2.has(key)) continue;
-          seen2.add(key);
+          const key2 = `${path}\0${field}`;
+          if (seen2.has(key2)) continue;
+          seen2.add(key2);
           targets.push(__spreadValues({
             nodeId: node.id,
             path,
@@ -30552,11 +30552,11 @@ ${renderSections(sections)}
       axes.push({ name, default: defaultValue, options: options_ });
     }
     const referenceMembers = members.length > 0 ? members : [set];
-    const properties = entries.filter(([, spec]) => spec.type !== "VARIANT").map(([key, spec]) => __spreadProps(__spreadValues(__spreadValues({
-      name: key,
+    const properties = entries.filter(([, spec]) => spec.type !== "VARIANT").map(([key2, spec]) => __spreadProps(__spreadValues(__spreadValues({
+      name: key2,
       type: spec.type
     }, spec.defaultValue !== void 0 ? { defaultValue: spec.defaultValue } : {}), spec.preferredValues ? { preferredValues: spec.preferredValues } : {}), {
-      targets: targetsAcross(referenceMembers, defaultVariant, key)
+      targets: targetsAcross(referenceMembers, defaultVariant, key2)
     }));
     return __spreadValues(__spreadValues(__spreadValues(__spreadProps(__spreadValues(__spreadProps(__spreadValues(__spreadValues(__spreadProps(__spreadValues({
       id: set.id,
@@ -30765,8 +30765,8 @@ ${scripts}`, "");
     }
   }
   function fingerprintOf(params) {
-    const keys = Object.keys(params).filter((key) => key !== "cursor" && key !== "budgetMs" && params[key] !== void 0).sort();
-    return JSON.stringify(keys.map((key) => [key, params[key]]));
+    const keys = Object.keys(params).filter((key2) => key2 !== "cursor" && key2 !== "budgetMs" && params[key2] !== void 0).sort();
+    return JSON.stringify(keys.map((key2) => [key2, params[key2]]));
   }
   async function resolveSweepRoots(params) {
     if (typeof params.nodeId === "string" && params.nodeId !== "") {
@@ -32015,8 +32015,8 @@ ${scripts}`, "");
     const keys = Object.keys(defined);
     for (const [asked, value2] of Object.entries(wanted)) {
       const exact = keys.includes(asked) ? [asked] : [];
-      const byName = exact.length > 0 ? exact : keys.filter((key2) => humanPropertyName(key2) === asked);
-      const matches2 = byName.length > 0 ? byName : keys.filter((key2) => humanPropertyName(key2).toLowerCase() === asked.toLowerCase());
+      const byName = exact.length > 0 ? exact : keys.filter((key3) => humanPropertyName(key3) === asked);
+      const matches2 = byName.length > 0 ? byName : keys.filter((key3) => humanPropertyName(key3).toLowerCase() === asked.toLowerCase());
       if (matches2.length === 0) {
         const available = keys.map(humanPropertyName).join(", ");
         problems.push(`"${asked}" is not a property here \u2014 this instance has: ${available || "(none)"}`);
@@ -32026,26 +32026,26 @@ ${scripts}`, "");
         problems.push(`"${asked}" matches ${matches2.length} properties (${matches2.join(", ")}) \u2014 name one in full`);
         continue;
       }
-      const key = matches2[0];
-      const type = defined[key].type;
+      const key2 = matches2[0];
+      const type = defined[key2].type;
       if (typeof value2 === "object" && value2 !== null && typeof value2.variable === "string") {
         if (type !== "BOOLEAN" && type !== "TEXT") {
-          problems.push(`${humanPropertyName(key)} is a ${type.toLowerCase()} property \u2014 only text and boolean properties follow a variable`);
+          problems.push(`${humanPropertyName(key2)} is a ${type.toLowerCase()} property \u2014 only text and boolean properties follow a variable`);
           continue;
         }
-        resolved[key] = { variable: value2.variable };
+        resolved[key2] = { variable: value2.variable };
         continue;
       }
       if (type === "BOOLEAN") {
         if (typeof value2 !== "boolean") {
-          problems.push(`${humanPropertyName(key)} is a boolean property, and ${JSON.stringify(value2)} is not a boolean`);
+          problems.push(`${humanPropertyName(key2)} is a boolean property, and ${JSON.stringify(value2)} is not a boolean`);
           continue;
         }
       } else if (typeof value2 !== "string") {
-        problems.push(`${humanPropertyName(key)} is a ${type.toLowerCase()} property, so its value must be a string`);
+        problems.push(`${humanPropertyName(key2)} is a ${type.toLowerCase()} property, so its value must be a string`);
         continue;
       }
-      resolved[key] = value2;
+      resolved[key2] = value2;
     }
     return { resolved, problems };
   }
@@ -32194,9 +32194,9 @@ ${scripts}`, "");
   function slotProblem(raw) {
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return "must be an object";
     const spec = raw;
-    for (const key of Object.keys(spec)) {
-      if (!["stretchChildOnInsert", "displayEmptyByDefault", "minChildren", "maxChildren", "allowPreferredValuesOnly"].includes(key)) {
-        return `unknown key "${key}" \u2014 accepted: stretchChildOnInsert, displayEmptyByDefault, minChildren, maxChildren, allowPreferredValuesOnly`;
+    for (const key2 of Object.keys(spec)) {
+      if (!["stretchChildOnInsert", "displayEmptyByDefault", "minChildren", "maxChildren", "allowPreferredValuesOnly"].includes(key2)) {
+        return `unknown key "${key2}" \u2014 accepted: stretchChildOnInsert, displayEmptyByDefault, minChildren, maxChildren, allowPreferredValuesOnly`;
       }
     }
     for (const flag2 of ["stretchChildOnInsert", "displayEmptyByDefault", "allowPreferredValuesOnly"]) {
@@ -32219,11 +32219,11 @@ ${scripts}`, "");
       return plan;
     }
     const spec = raw;
-    const list2 = (key) => {
-      const value2 = spec[key];
+    const list2 = (key2) => {
+      const value2 = spec[key2];
       if (value2 === void 0) return null;
       if (!Array.isArray(value2)) {
-        plan.problems.push(`${key} must be an array`);
+        plan.problems.push(`${key2} must be an array`);
         return null;
       }
       return value2;
@@ -32487,10 +32487,10 @@ ${scripts}`, "");
   var LOADED_FONTS = /* @__PURE__ */ new Set();
   async function ensureFont(font) {
     var _a, _b;
-    const key = `${font.family}|${(_a = font.style) != null ? _a : ""}|${JSON.stringify((_b = font.variationSettings) != null ? _b : null)}`;
-    if (LOADED_FONTS.has(key)) return;
+    const key2 = `${font.family}|${(_a = font.style) != null ? _a : ""}|${JSON.stringify((_b = font.variationSettings) != null ? _b : null)}`;
+    if (LOADED_FONTS.has(key2)) return;
     await figma.loadFontAsync(font);
-    LOADED_FONTS.add(key);
+    LOADED_FONTS.add(key2);
   }
   async function keptByStyle(node, slot, same4) {
     if (!same4) return null;
@@ -32513,21 +32513,21 @@ ${scripts}`, "");
   function manualTrackFields(tracks) {
     const out = [];
     if (!tracks) return out;
-    for (const [key, value2] of Object.entries(tracks)) {
+    for (const [key2, value2] of Object.entries(tracks)) {
       if (value2 === void 0 || value2 === null) continue;
-      if (key === "fills" || key === "strokes") {
+      if (key2 === "fills" || key2 === "strokes") {
         for (const index2 of Object.keys(value2)) {
-          out.push({ name: `${key}[${index2}]`, field: { type: "INDEXED_ITEM", collection: key, index: Number(index2) } });
+          out.push({ name: `${key2}[${index2}]`, field: { type: "INDEXED_ITEM", collection: key2, index: Number(index2) } });
         }
-      } else if (key === "effects") {
+      } else if (key2 === "effects") {
         for (const [index2, fields2] of Object.entries(value2)) {
           for (const field of Object.keys(fields2 != null ? fields2 : {})) {
             if (field === "properties") continue;
             out.push({ name: `effects[${index2}].${field}`, field: { type: "INDEXED_ITEM", collection: "effects", index: Number(index2), field } });
           }
         }
-      } else if (key !== "properties") {
-        out.push({ name: key, field: { type: "PROPERTY", name: key } });
+      } else if (key2 !== "properties") {
+        out.push({ name: key2, field: { type: "PROPERTY", name: key2 } });
       }
     }
     return out;
@@ -32991,43 +32991,43 @@ ${scripts}`, "");
         const defined = instance.componentProperties;
         const { resolved, problems } = resolveProperties(step2.properties, defined);
         const before = {};
-        for (const key of Object.keys(resolved)) before[humanPropertyName(key)] = (_m = defined[key]) == null ? void 0 : _m.value;
+        for (const key2 of Object.keys(resolved)) before[humanPropertyName(key2)] = (_m = defined[key2]) == null ? void 0 : _m.value;
         const values = {};
-        for (const [key, value2] of Object.entries(resolved)) {
+        for (const [key2, value2] of Object.entries(resolved)) {
           if (typeof value2 !== "object") {
-            values[key] = value2;
+            values[key2] = value2;
             continue;
           }
           try {
             const variable = await resolveVariableRef(value2.variable).catch(() => null);
             if (variable) {
-              const wants = defined[key].type === "BOOLEAN" ? "BOOLEAN" : "STRING";
-              if (variable.resolvedType !== wants) throw new Error(`"${variable.name}" is a ${variable.resolvedType}, and ${humanPropertyName(key)} wants a ${wants}`);
-              values[key] = figma.variables.createVariableAlias(variable);
+              const wants = defined[key2].type === "BOOLEAN" ? "BOOLEAN" : "STRING";
+              if (variable.resolvedType !== wants) throw new Error(`"${variable.name}" is a ${variable.resolvedType}, and ${humanPropertyName(key2)} wants a ${wants}`);
+              values[key2] = figma.variables.createVariableAlias(variable);
             } else if (/^VariableID:/.test(value2.variable)) {
-              values[key] = await figma.variables.createVariableAliasByIdAsync(value2.variable);
+              values[key2] = await figma.variables.createVariableAliasByIdAsync(value2.variable);
             } else throw new Error(`no variable "${value2.variable}"`);
           } catch (error) {
-            problems.push(`${humanPropertyName(key)}: ${String((error == null ? void 0 : error.message) || error)}`);
+            problems.push(`${humanPropertyName(key2)}: ${String((error == null ? void 0 : error.message) || error)}`);
           }
         }
         if (!dry && Object.keys(values).length > 0) {
           try {
             instance.setProperties(values);
           } catch (e) {
-            for (const [key, value2] of Object.entries(values)) {
+            for (const [key2, value2] of Object.entries(values)) {
               try {
-                instance.setProperties({ [key]: value2 });
+                instance.setProperties({ [key2]: value2 });
               } catch (one) {
-                problems.push(`${humanPropertyName(key)}: ${String((one == null ? void 0 : one.message) || one)}`);
+                problems.push(`${humanPropertyName(key2)}: ${String((one == null ? void 0 : one.message) || one)}`);
               }
             }
           }
         }
         const now = dry ? null : byHumanName(instance.componentProperties);
         const after = {};
-        for (const [key, value2] of Object.entries(resolved)) {
-          const name = humanPropertyName(key);
+        for (const [key2, value2] of Object.entries(resolved)) {
+          const name = humanPropertyName(key2);
           after[name] = now && name in now ? now[name] : typeof value2 === "object" ? `var:${value2.variable}` : value2;
         }
         return __spreadValues({
@@ -33058,11 +33058,11 @@ ${scripts}`, "");
       }
       case "data": {
         const before = {};
-        for (const key of Object.keys(step2.data)) {
-          const held = node.getPluginData(key);
-          if (held !== "") before[key] = held;
+        for (const key2 of Object.keys(step2.data)) {
+          const held = node.getPluginData(key2);
+          if (held !== "") before[key2] = held;
         }
-        if (!dry) for (const [key, value2] of Object.entries(step2.data)) node.setPluginData(key, value2 != null ? value2 : "");
+        if (!dry) for (const [key2, value2] of Object.entries(step2.data)) node.setPluginData(key2, value2 != null ? value2 : "");
         return { property: "data", before, after: step2.data };
       }
       case "effects": {
@@ -33266,8 +33266,8 @@ ${scripts}`, "");
         const before = {};
         for (const [namespace, entries] of Object.entries(step2.data)) {
           before[namespace] = {};
-          for (const key of Object.keys(entries)) before[namespace][key] = node.getSharedPluginData(namespace, key);
-          if (!dry) for (const [key, value2] of Object.entries(entries)) node.setSharedPluginData(namespace, key, value2 != null ? value2 : "");
+          for (const key2 of Object.keys(entries)) before[namespace][key2] = node.getSharedPluginData(namespace, key2);
+          if (!dry) for (const [key2, value2] of Object.entries(entries)) node.setSharedPluginData(namespace, key2, value2 != null ? value2 : "");
         }
         return { property: "sharedData", before, after: step2.data };
       }
@@ -33764,8 +33764,8 @@ ${scripts}`, "");
   }
   function byHumanName(properties) {
     const out = {};
-    for (const [key, entry] of Object.entries(properties)) {
-      out[humanPropertyName(key)] = entry == null ? void 0 : entry.value;
+    for (const [key2, entry] of Object.entries(properties)) {
+      out[humanPropertyName(key2)] = entry == null ? void 0 : entry.value;
     }
     return out;
   }
@@ -33828,17 +33828,17 @@ ${scripts}`, "");
     const wanted = SUBLAYER_STEPS.has(step2.step) || step2.step === "assign" && !(step2.property in node) && step2.property in text6;
     if (!wanted) return null;
     return new Proxy(text6, {
-      get(target, key) {
-        if (key === "type") return "TEXT";
-        if (key === "parent") return node;
-        const value2 = Reflect.get(target, key);
+      get(target, key2) {
+        if (key2 === "type") return "TEXT";
+        if (key2 === "parent") return node;
+        const value2 = Reflect.get(target, key2);
         return typeof value2 === "function" ? value2.bind(target) : value2;
       },
-      set(target, key, value2) {
-        return Reflect.set(target, key, value2);
+      set(target, key2, value2) {
+        return Reflect.set(target, key2, value2);
       },
-      has(target, key) {
-        return key === "type" || Reflect.has(target, key);
+      has(target, key2) {
+        return key2 === "type" || Reflect.has(target, key2);
       }
     });
   }
@@ -33931,9 +33931,9 @@ ${scripts}`, "");
     for (let index2 = 0; index2 < node.characters.length; index2++) {
       const font = node.getRangeFontName(index2, index2 + 1);
       if (font === figma.mixed) continue;
-      const key = `${font.family}|${font.style}`;
-      if (fonts.has(key)) continue;
-      fonts.add(key);
+      const key2 = `${font.family}|${font.style}`;
+      if (fonts.has(key2)) continue;
+      fonts.add(key2);
       wanted.push(font);
     }
     await Promise.all(wanted.map((font) => ensureFont(font)));
@@ -34157,9 +34157,9 @@ ${scripts}`, "");
   }
   var MAX_ANIMATION_PROPS = 5;
   var styleWords = null;
-  function animationStyleWord(key) {
+  function animationStyleWord(key2) {
     var _a;
-    if (!key) return null;
+    if (!key2) return null;
     if (!styleWords) {
       styleWords = /* @__PURE__ */ new Map();
       try {
@@ -34170,7 +34170,7 @@ ${scripts}`, "");
       } catch (e) {
       }
     }
-    return (_a = styleWords.get(key)) != null ? _a : null;
+    return (_a = styleWords.get(key2)) != null ? _a : null;
   }
   function describeShaderPaints(value2, tracks) {
     var _a;
@@ -34383,7 +34383,7 @@ ${scripts}`, "");
             "`path` reached the plugin unread \u2014 the bridge turns it into bytes before the call is sent. This bridge predates video.place: restart it from the plugin's current build (or pass `bytes`)."
           );
         }
-        const sources = ["bytes", "hash"].filter((key) => typeof params[key] === "string" && params[key] !== "");
+        const sources = ["bytes", "hash"].filter((key2) => typeof params[key2] === "string" && params[key2] !== "");
         if (sources.length !== 1) throw new ParamError("name exactly one of path, bytes or hash");
         const mode = (_a = params.fills) != null ? _a : "picture";
         const scaleMode = params.scaleMode;
@@ -34773,7 +34773,7 @@ ${scripts}`, "");
             const entry = raw != null ? raw : {};
             const node = await resolveScene(entry.node);
             const before = [...node.exportSettings].map(summarize);
-            const actions = ["set", "add", "clear"].filter((key) => entry[key] !== void 0);
+            const actions = ["set", "add", "clear"].filter((key2) => entry[key2] !== void 0);
             if (actions.length !== 1) throw new Error(`${where2}: name exactly one of set, add, clear`);
             let next;
             if (entry.clear !== void 0) {
@@ -34928,15 +34928,15 @@ ${scripts}`, "");
     var _a;
     const byShape = /* @__PURE__ */ new Map();
     for (const entry of entries) {
-      const key = JSON.stringify(entry.style);
-      const known = byShape.get(key);
+      const key2 = JSON.stringify(entry.style);
+      const known = byShape.get(key2);
       const sample = String((_a = single(entry.node.characters)) != null ? _a : "").slice(0, 48);
       if (known) {
         known.uses += 1;
         if (known.nodes.length < NODES_PER_STYLE) known.nodes.push({ id: entry.node.id, name: entry.node.name });
         continue;
       }
-      byShape.set(key, __spreadProps(__spreadValues({}, entry.style), {
+      byShape.set(key2, __spreadProps(__spreadValues({}, entry.style), {
         uses: 1,
         nodes: [{ id: entry.node.id, name: entry.node.name }],
         sample
@@ -35060,7 +35060,7 @@ ${scripts}`, "");
       if (uniform) return first;
     }
     const out = {};
-    for (const [key, entry] of present) out[key] = entry;
+    for (const [key2, entry] of present) out[key2] = entry;
     return out;
   }
   function plain(raw) {
@@ -35148,10 +35148,10 @@ ${scripts}`, "");
     if (space) Object.assign(out, space);
     if (((_m = out.scene3d) == null ? void 0 : _m.preserve3d) === true) {
       const dead = [];
-      for (const key of ["opacity", "blendMode", "effects"]) {
-        if (out[key] === void 0) continue;
-        delete out[key];
-        dead.push(key);
+      for (const key2 of ["opacity", "blendMode", "effects"]) {
+        if (out[key2] === void 0) continue;
+        delete out[key2];
+        dead.push(key2);
       }
       if (source.clipsContent === true) dead.push("clip");
       if (dead.length > 0) out.notRendered = dead;
@@ -35282,13 +35282,13 @@ ${scripts}`, "");
   function empty(value2) {
     return value2 === null || value2 === void 0 || Array.isArray(value2) && value2.length === 0 || isObj(value2) && Object.keys(value2).length === 0;
   }
-  function compactJson(value2, key = "") {
+  function compactJson(value2, key2 = "") {
     if (Array.isArray(value2)) return value2.map((item) => compactJson(item));
     if (!isObj(value2)) return value2;
     if (typeof value2.token === "string" && "value" in value2 && Object.keys(value2).length === 2) return { token: value2.token };
     const out = {};
     for (const [field, child] of Object.entries(value2)) {
-      if (key === "layout") {
+      if (key2 === "layout") {
         if (field in LAYOUT_DEFAULTS && child === LAYOUT_DEFAULTS[field]) continue;
         if (field === "padding" && zeroPadding(child)) continue;
       }
@@ -37569,11 +37569,11 @@ ${lines.join("\n")}
         else if (params.set !== void 0) {
           if (!params.set || typeof params.set !== "object" || Array.isArray(params.set)) throw new Error('"set" must be an object of fields to pin');
           const raw = __spreadValues({}, params.set);
-          const unset = Object.keys(raw).filter((key) => raw[key] === null);
+          const unset = Object.keys(raw).filter((key2) => raw[key2] === null);
           const { config, problems } = normalizeFileTokenConfig(Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== null)));
           if (problems.length > 0) throw new Error(`nothing was written: ${problems.join("; ")}`);
           const merged = __spreadValues(__spreadValues({}, before != null ? before : {}), config);
-          for (const key of unset) delete merged[key];
+          for (const key2 of unset) delete merged[key2];
           if (merged.mapping) {
             const overruled = MAPPING_SUPERSEDES.filter((field) => field in config);
             if (overruled.length > 0) throw new Error(`nothing was written: this file's mapping decides ${overruled.join(", ")} \u2014 set it inside "mapping", or unpin the mapping with { "mapping": null }`);
@@ -37622,6 +37622,68 @@ ${lines.join("\n")}
       }
     }
   ];
+
+  // src/native-notices.ts
+  var key = "allcrewChannel.v1.uiLocale";
+  function createNoticeLocale() {
+    let saved = null;
+    let preferred = "en";
+    let loading;
+    return {
+      get russian() {
+        return (saved != null ? saved : preferred) === "ru";
+      },
+      async read(storage, fallback) {
+        if (fallback === "ru" || fallback === "en") preferred = fallback;
+        loading != null ? loading : loading = storage.getAsync(key).then((value2) => {
+          if (saved === null && (value2 === "ru" || value2 === "en")) saved = value2;
+        }, () => {
+        });
+        await loading;
+        return saved;
+      },
+      async select(storage, locale) {
+        saved = locale;
+        await storage.setAsync(key, locale);
+      }
+    };
+  }
+  var nativeLocale = createNoticeLocale();
+  function quickProblem(problem) {
+    if (!nativeLocale.russian) return problem;
+    switch (problem) {
+      case "parameters must be JSON text":
+        return "\u041F\u0435\u0440\u0435\u0434\u0430\u0439\u0442\u0435 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u044B \u043A\u0430\u043A \u0442\u0435\u043A\u0441\u0442 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 JSON";
+      case 'parameters must be a JSON object, like {"name": "Card"}':
+        return '\u041F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u044B \u0434\u043E\u043B\u0436\u043D\u044B \u0431\u044B\u0442\u044C \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u043C JSON, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 {"name": "Card"}';
+      case '"type" is the command itself \u2014 leave it out of the parameters':
+        return '\u041F\u043E\u043B\u0435 "type" \u0437\u0430\u0434\u0430\u0451\u0442 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u2014 \u0443\u0431\u0435\u0440\u0438\u0442\u0435 \u0435\u0433\u043E \u0438\u0437 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u043E\u0432';
+      default:
+        return problem.startsWith("not JSON: ") ? `\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 JSON: ${problem.slice(10)}` : problem;
+    }
+  }
+  function russianRebind(c) {
+    const skipped = c.skipped.alphaMismatch + c.skipped.noTarget + c.skipped.divergent;
+    return `\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u044B\u0445: ${c.aliases + c.literalsBound} \xB7 \u0446\u0432\u0435\u0442\u043E\u0432 \u0441\u0442\u0438\u043B\u0435\u0439: ${c.styles} \xB7 \u043F\u0440\u0438\u0432\u044F\u0437\u043E\u043A \u043D\u0430 \u0445\u043E\u043B\u0441\u0442\u0435: ${c.nodes}` + (c.instanceOverrides ? ` (\u0432 \u044D\u043A\u0437\u0435\u043C\u043F\u043B\u044F\u0440\u0430\u0445: ${c.instanceOverrides})` : "") + (c.thirdParty ? ` \xB7 \u0438\u0437 \u0434\u0440\u0443\u0433\u0438\u0445 \u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A: ${c.thirdParty}` : "") + (skipped ? ` \xB7 \u0431\u0435\u0437 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439: ${skipped}` : "");
+  }
+  function groupNotice(operation) {
+    switch (operation) {
+      case "group":
+        return "\u0413\u0440\u0443\u043F\u043F\u0438\u0440\u043E\u0432\u043A\u0430";
+      case "flatten":
+        return "\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u0435 \u0432 \u0432\u0435\u043A\u0442\u043E\u0440";
+      case "union":
+        return "\u041E\u0431\u044A\u0435\u0434\u0438\u043D\u0435\u043D\u0438\u0435";
+      case "subtract":
+        return "\u0412\u044B\u0447\u0438\u0442\u0430\u043D\u0438\u0435";
+      case "intersect":
+        return "\u041F\u0435\u0440\u0435\u0441\u0435\u0447\u0435\u043D\u0438\u0435";
+      case "exclude":
+        return "\u0418\u0441\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435";
+      default:
+        return operation;
+    }
+  }
 
   // src/agent/board.ts
   var CHROME = {
@@ -38146,9 +38208,9 @@ ${lines.join("\n")}
       problems.push(`${where2}.at is for textPath, slide, slideRow and asset \u2014 not ${kind}`);
       return null;
     }
-    for (const key of Object.keys(spec)) {
-      if (!["kind", "of", "props", "children", "at"].includes(key)) {
-        problems.push(`${where2}: unknown key "${key}" \u2014 accepted: kind, of, props, children, at`);
+    for (const key2 of Object.keys(spec)) {
+      if (!["kind", "of", "props", "children", "at"].includes(key2)) {
+        problems.push(`${where2}: unknown key "${key2}" \u2014 accepted: kind, of, props, children, at`);
       }
     }
     const plan = planProps(spec.props, `${where2}.props`);
@@ -38451,8 +38513,8 @@ ${lines.join("\n")}
       if (typeof entry === "string" && entry !== "") return { node: entry };
       if (entry && typeof entry === "object" && typeof entry.node === "string" && entry.node !== "") {
         const row = entry;
-        for (const key of ["index", "x", "y"]) {
-          if (row[key] !== void 0 && (typeof row[key] !== "number" || !Number.isFinite(row[key]))) throw new Error(`nodes[${i}].${key} must be a number`);
+        for (const key2 of ["index", "x", "y"]) {
+          if (row[key2] !== void 0 && (typeof row[key2] !== "number" || !Number.isFinite(row[key2]))) throw new Error(`nodes[${i}].${key2} must be a number`);
         }
         if (row.parent !== void 0 && (typeof row.parent !== "string" || row.parent === "")) throw new Error(`nodes[${i}].parent must be a node id`);
         return row;
@@ -38976,9 +39038,9 @@ ${lines.join("\n")}
     return warnings;
   }
   function planDescribe(entry, where2) {
-    const text6 = (value2, key) => {
+    const text6 = (value2, key2) => {
       if (value2 === null) return "";
-      if (typeof value2 !== "string") throw new Error(`${where2}.${key} must be a string (null or "" clears it)`);
+      if (typeof value2 !== "string") throw new Error(`${where2}.${key2} must be a string (null or "" clears it)`);
       return value2;
     };
     const hasDescription = entry.description !== void 0;
@@ -39081,11 +39143,11 @@ ${lines.join("\n")}
     };
     const byId = await figma.getStyleByIdAsync(ref).catch(() => null);
     if (byId) return check(byId);
-    const key = (_b = (_a = /^S:([0-9a-f]{40}),/.exec(ref)) == null ? void 0 : _a[1]) != null ? _b : /^[0-9a-f]{40}$/.test(ref) ? ref : null;
-    if (key) {
-      const imported = await figma.importStyleByKeyAsync(key).catch(() => null);
+    const key2 = (_b = (_a = /^S:([0-9a-f]{40}),/.exec(ref)) == null ? void 0 : _a[1]) != null ? _b : /^[0-9a-f]{40}$/.test(ref) ? ref : null;
+    if (key2) {
+      const imported = await figma.importStyleByKeyAsync(key2).catch(() => null);
       if (imported) return check(imported);
-      throw new Error(`library style ${key} could not be imported \u2014 is its library enabled for this file and published?`);
+      throw new Error(`library style ${key2} could not be imported \u2014 is its library enabled for this file and published?`);
     }
     throw new Error(`no local ${kind.toLowerCase()} style "${ref}" \u2014 a library style needs its id or key (node.get reports textStyle.id), or "like" with a layer that has it`);
   }
@@ -39152,7 +39214,9 @@ ${lines.join("\n")}
         const failed2 = results.filter((entry) => !entry.ok);
         const changed2 = results.filter((entry) => entry.ok && entry.changed);
         if (!dryRun && changed2.length > 0) {
-          figma.notify(`Agent: ${changed2.length} variable value${changed2.length === 1 ? "" : "s"} updated`);
+          figma.notify(
+            nativeLocale.russian ? `\u0410\u0433\u0435\u043D\u0442: \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u043E \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0439 \u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u044B\u0445: ${changed2.length}` : `Agent: ${changed2.length} variable value${changed2.length === 1 ? "" : "s"} updated`
+          );
         }
         return {
           dryRun,
@@ -39220,7 +39284,9 @@ ${lines.join("\n")}
         const failed2 = results.filter((entry) => !entry.ok).length;
         const changed2 = results.filter((entry) => entry.ok && entry.changed).length;
         if (!dryRun && changed2 > 0) {
-          figma.notify(`Agent: ${changed2} variable${changed2 === 1 ? "" : "s"} updated`);
+          figma.notify(
+            nativeLocale.russian ? `\u0410\u0433\u0435\u043D\u0442: \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u043E \u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u044B\u0445: ${changed2}` : `Agent: ${changed2} variable${changed2 === 1 ? "" : "s"} updated`
+          );
         }
         return {
           dryRun,
@@ -39521,7 +39587,9 @@ ${lines.join("\n")}
         }
         const bound = results.filter((entry) => entry.ok);
         if (!dryRun && bound.length > 0) {
-          figma.notify(`Agent: ${bound.length} binding${bound.length === 1 ? "" : "s"} applied`);
+          figma.notify(
+            nativeLocale.russian ? `\u0410\u0433\u0435\u043D\u0442: \u043F\u0440\u0438\u043C\u0435\u043D\u0435\u043D\u043E \u043F\u0440\u0438\u0432\u044F\u0437\u043E\u043A: ${bound.length}` : `Agent: ${bound.length} binding${bound.length === 1 ? "" : "s"} applied`
+          );
         }
         return {
           dryRun,
@@ -41064,14 +41132,14 @@ ${lines.join("\n")}
     const type = reply.type;
     return typeof type === "string" ? type : null;
   }
-  function digestValue(value2, depth, budget, state, key = "") {
+  function digestValue(value2, depth, budget, state, key2 = "") {
     if (value2 === null || value2 === void 0) return value2 != null ? value2 : null;
     if (isFileEnvelope(value2)) {
       state.files++;
       return value2;
     }
     if (typeof value2 === "number" || typeof value2 === "boolean") return value2;
-    if (typeof value2 === "string") return digestString(value2, budget, state, key);
+    if (typeof value2 === "string") return digestString(value2, budget, state, key2);
     if (typeof value2 === "function" || typeof value2 === "symbol") return `[${typeof value2}]`;
     if (value2 instanceof Uint8Array) {
       state.truncated = true;
@@ -41081,7 +41149,7 @@ ${lines.join("\n")}
       if (depth >= MAX_DEPTH) {
         const small = smallEnoughToShow(value2);
         if (small !== null) return small;
-        return oversized(value2, { count: value2.length }, "nested too deep to quote", budget, state, key);
+        return oversized(value2, { count: value2.length }, "nested too deep to quote", budget, state, key2);
       }
       if (value2.length > MAX_ARRAY) {
         return oversized(
@@ -41090,17 +41158,17 @@ ${lines.join("\n")}
           `showing 3 of ${value2.length}`,
           budget,
           state,
-          key
+          key2
         );
       }
-      return value2.map((entry) => digestValue(entry, depth + 1, budget, state, key));
+      return value2.map((entry) => digestValue(entry, depth + 1, budget, state, key2));
     }
     const record3 = value2;
     const keys = Object.keys(record3);
     if (depth >= MAX_DEPTH) {
       const small = smallEnoughToShow(record3);
       if (small !== null) return small;
-      return oversized(record3, { keys: keys.length }, "nested too deep to quote", budget, state, key);
+      return oversized(record3, { keys: keys.length }, "nested too deep to quote", budget, state, key2);
     }
     if (keys.length > MAX_KEYS) {
       return oversized(
@@ -41109,7 +41177,7 @@ ${lines.join("\n")}
         `showing ${MAX_KEYS} key(s) of ${keys.length}`,
         budget,
         state,
-        key
+        key2
       );
     }
     const out = {};
@@ -41118,10 +41186,10 @@ ${lines.join("\n")}
     }
     return out;
   }
-  function oversized(value2, shape, note, budget, state, key) {
+  function oversized(value2, shape, note, budget, state, key2) {
     const json = safeJson(value2);
     if (json !== null && json.length >= MIN_SPILL_BYTES && state.files < budget.maxFiles && state.bytes + json.length <= budget.maxBytes) {
-      const name = fileNameFor(`${key || "reply"}.json`, state.names);
+      const name = fileNameFor(`${key2 || "reply"}.json`, state.names);
       if (name) {
         state.files++;
         state.bytes += json.length;
@@ -41153,10 +41221,10 @@ ${lines.join("\n")}
       return null;
     }
   }
-  function digestString(value2, budget, state, key) {
+  function digestString(value2, budget, state, key2) {
     if (value2.length <= budget.keep) return value2;
     if (state.files < budget.maxFiles && state.bytes + value2.length <= budget.maxBytes) {
-      const name = fileNameFor(key, state.names);
+      const name = fileNameFor(key2, state.names);
       if (name) {
         state.files++;
         state.bytes += value2.length;
@@ -41185,10 +41253,10 @@ ${lines.join("\n")}
     const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
     return (_a = MIME_BY_EXT[ext]) != null ? _a : "text/plain";
   }
-  function fileNameFor(key, taken) {
-    const dot = key.lastIndexOf(".");
-    const ext = dot > 0 ? key.slice(dot + 1).toLowerCase() : "";
-    const stem = dot > 0 ? key.slice(0, dot) : key;
+  function fileNameFor(key2, taken) {
+    const dot = key2.lastIndexOf(".");
+    const ext = dot > 0 ? key2.slice(dot + 1).toLowerCase() : "";
+    const stem = dot > 0 ? key2.slice(0, dot) : key2;
     const slug3 = stem.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).toLowerCase();
     const suffix = /^[a-z0-9]{1,8}$/.test(ext) ? ext : "txt";
     let candidate = `${slug3 || "reply"}.${suffix}`;
@@ -41296,8 +41364,8 @@ ${lines.join("\n")}
     const proto = Object.getPrototypeOf(value2);
     if (proto !== Object.prototype && proto !== null) return value2;
     const out = {};
-    for (const [key, entry] of Object.entries(value2)) {
-      out[key] = key === "secret" ? entry === void 0 || entry === null || entry === "" ? "" : "(hidden)" : redactSecrets(entry);
+    for (const [key2, entry] of Object.entries(value2)) {
+      out[key2] = key2 === "secret" ? entry === void 0 || entry === null || entry === "" ? "" : "(hidden)" : redactSecrets(entry);
     }
     return out;
   }
@@ -41441,7 +41509,7 @@ ${lines.join("\n")}
               `"${command}" needs ${missing.map((param) => param.name + (param.type ? `: ${param.type}` : "")).join(", ")}`
             );
           }
-          const ignored = def ? Object.keys(extra).filter((key) => !def.params.some((param) => !param.nested && param.name === key)) : [];
+          const ignored = def ? Object.keys(extra).filter((key2) => !def.params.some((param) => !param.nested && param.name === key2)) : [];
           const started = Date.now();
           const requestedTimeoutMs = params.timeoutMs;
           const remaining = timeLeft();
@@ -41619,9 +41687,9 @@ ${lines.join("\n")}
     if (entries.length > MODULE_LIMITS.stateFields) {
       fail2("state", `has ${entries.length} fields; limit is ${MODULE_LIMITS.stateFields}`);
     }
-    for (const [key, entry] of entries.slice(0, MODULE_LIMITS.stateFields)) {
-      const path = `state.${key}`;
-      if (!MODULE_SAFE_NAME_PATTERN.test(key) || dangerousKey(key)) {
+    for (const [key2, entry] of entries.slice(0, MODULE_LIMITS.stateFields)) {
+      const path = `state.${key2}`;
+      if (!MODULE_SAFE_NAME_PATTERN.test(key2) || dangerousKey(key2)) {
         fail2(path, "field name must start with a letter and contain only letters, digits, dashes or underscores");
         continue;
       }
@@ -41659,7 +41727,7 @@ ${lines.join("\n")}
         if (typeof min === "number" && entry.default < min) fail2(`${path}.default`, `must be >= ${min}`);
         if (typeof max === "number" && entry.default > max) fail2(`${path}.default`, `must be <= ${max}`);
       }
-      state[key] = __spreadValues(__spreadValues(__spreadValues(__spreadValues({
+      state[key2] = __spreadValues(__spreadValues(__spreadValues(__spreadValues({
         type,
         default: entry.default
       }, typeof entry.label === "string" ? { label: entry.label } : {}), entry.secret === true ? { secret: true } : {}), typeof min === "number" ? { min } : {}), typeof max === "number" ? { max } : {});
@@ -41707,8 +41775,8 @@ ${lines.join("\n")}
     const when = parseCondition(raw.when, `${path}.when`, new Set(Object.keys(context.state)), context);
     if (hasWhen && !when) return null;
     const conditional = when ? { when } : {};
-    for (const key of ["label", "hint", "placeholder", "language"]) {
-      if (raw[key] !== void 0 && typeof raw[key] !== "string") context.fail(`${path}.${key}`, "must be a string");
+    for (const key2 of ["label", "hint", "placeholder", "language"]) {
+      if (raw[key2] !== void 0 && typeof raw[key2] !== "string") context.fail(`${path}.${key2}`, "must be a string");
     }
     const bound = (expected) => {
       const bind = raw.bind;
@@ -41872,7 +41940,7 @@ ${lines.join("\n")}
       context.fail(`${path}.from`, "must read a declared state field or an earlier step result");
       return null;
     }
-    const operators = ["equals", "notEquals", "oneOf", "truthy", "exists"].filter((key) => raw[key] !== void 0);
+    const operators = ["equals", "notEquals", "oneOf", "truthy", "exists"].filter((key2) => raw[key2] !== void 0);
     if (operators.length !== 1) {
       context.fail(path, "must declare exactly one of equals, notEquals, oneOf, truthy or exists");
       return null;
@@ -41969,17 +42037,17 @@ ${lines.join("\n")}
           continue;
         }
         const params = (_a = entry.params) != null ? _a : {};
-        for (const [key, value2] of Object.entries(params)) {
-          if (dangerousKey(key)) {
-            context.fail(`${at}.params.${key}`, "unsafe object key");
+        for (const [key2, value2] of Object.entries(params)) {
+          if (dangerousKey(key2)) {
+            context.fail(`${at}.params.${key2}`, "unsafe object key");
             failed2 = true;
             continue;
           }
-          if (!command.params.some((param) => param.name === key)) {
-            context.fail(`${at}.params.${key}`, `"${entry.call}" does not read ${key}`);
+          if (!command.params.some((param) => param.name === key2)) {
+            context.fail(`${at}.params.${key2}`, `"${entry.call}" does not read ${key2}`);
             failed2 = true;
           }
-          if (!checkReference(value2, `${at}.params.${key}`, available, context)) failed2 = true;
+          if (!checkReference(value2, `${at}.params.${key2}`, available, context)) failed2 = true;
         }
         for (const param of command.params) {
           if (param.required && !(param.name in params)) {
@@ -42043,12 +42111,12 @@ ${lines.join("\n")}
       }
       return true;
     }
-    return Object.entries(value2).every(([key, entry]) => {
-      if (dangerousKey(key)) {
-        context.fail(`${path}.${key}`, "unsafe object key");
+    return Object.entries(value2).every(([key2, entry]) => {
+      if (dangerousKey(key2)) {
+        context.fail(`${path}.${key2}`, "unsafe object key");
         return false;
       }
-      return checkReference(entry, `${path}.${key}`, available, context);
+      return checkReference(entry, `${path}.${key2}`, available, context);
     });
   }
   var isReachable = (reference2, available) => {
@@ -42127,8 +42195,8 @@ ${lines.join("\n")}
       seen2.add(entry.name);
       if (entry.required !== void 0 && typeof entry.required !== "boolean") context.fail(`${at}.required`, "must be a boolean");
       if (entry.nested !== void 0 && typeof entry.nested !== "boolean") context.fail(`${at}.nested`, "must be a boolean");
-      for (const key of ["type", "shape", "note"]) {
-        if (entry[key] !== void 0 && typeof entry[key] !== "string") context.fail(`${at}.${key}`, "must be a string");
+      for (const key2 of ["type", "shape", "note"]) {
+        if (entry[key2] !== void 0 && typeof entry[key2] !== "string") context.fail(`${at}.${key2}`, "must be a string");
       }
       params.push(__spreadValues(__spreadValues(__spreadValues(__spreadValues({
         name: entry.name,
@@ -42198,13 +42266,13 @@ ${lines.join("\n")}
     ["constructor"]: true,
     ["prototype"]: true
   };
-  function dangerousKey(key) {
-    return UNSAFE_KEYS[key] === true;
+  function dangerousKey(key2) {
+    return UNSAFE_KEYS[key2] === true;
   }
   function rejectUnknown(raw, allowed, path, fail2) {
-    for (const key of Object.keys(raw)) {
-      if (!allowed.includes(key) || dangerousKey(key)) {
-        fail2(path ? `${path}.${key}` : key, dangerousKey(key) ? "unsafe object key" : "unknown property");
+    for (const key2 of Object.keys(raw)) {
+      if (!allowed.includes(key2) || dangerousKey(key2)) {
+        fail2(path ? `${path}.${key2}` : key2, dangerousKey(key2) ? "unsafe object key" : "unknown property");
       }
     }
   }
@@ -42670,19 +42738,19 @@ ${lines.join("\n")}
   var brief2 = (node) => ({ id: node.id, name: node.name, type: node.type });
   function apiSurface(path) {
     let at = figma;
-    for (const key of path.split(".").slice(1)) {
-      at = at && typeof at === "object" ? at[key] : void 0;
+    for (const key2 of path.split(".").slice(1)) {
+      at = at && typeof at === "object" ? at[key2] : void 0;
       if (!at || typeof at !== "object") throw new Error(`${path} is not an object in this Figma build`);
     }
     const methods = [];
     const properties = [];
     const seen2 = /* @__PURE__ */ new Set();
     for (let level = at; level && level !== Object.prototype; level = Object.getPrototypeOf(level)) {
-      for (const key of Object.getOwnPropertyNames(level)) {
-        if (seen2.has(key) || key === "constructor") continue;
-        seen2.add(key);
-        const descriptor = Object.getOwnPropertyDescriptor(level, key);
-        (descriptor && typeof descriptor.value === "function" ? methods : properties).push(key);
+      for (const key2 of Object.getOwnPropertyNames(level)) {
+        if (seen2.has(key2) || key2 === "constructor") continue;
+        seen2.add(key2);
+        const descriptor = Object.getOwnPropertyDescriptor(level, key2);
+        (descriptor && typeof descriptor.value === "function" ? methods : properties).push(key2);
       }
     }
     return { methods: methods.sort(), properties: properties.sort() };
@@ -42837,13 +42905,13 @@ ${lines.join("\n")}
         var _a, _b;
         need("buzz", "buzz.content.set");
         const node = await resolveSceneNode(String(params.nodeId));
-        const pick = (fields2, key) => {
-          const byIndex = /^\d+$/.test(key) ? fields2[Number(key)] : void 0;
+        const pick = (fields2, key2) => {
+          const byIndex = /^\d+$/.test(key2) ? fields2[Number(key2)] : void 0;
           const found = byIndex != null ? byIndex : fields2.find((field) => {
             var _a2;
-            return ((_a2 = field.node) == null ? void 0 : _a2.id) === key;
+            return ((_a2 = field.node) == null ? void 0 : _a2.id) === key2;
           });
-          if (!found) throw new Error(`no field "${key}" \u2014 there are ${fields2.length}; ask buzz.content for them`);
+          if (!found) throw new Error(`no field "${key2}" \u2014 there are ${fields2.length}; ask buzz.content for them`);
           return found;
         };
         const changed2 = [];
@@ -42851,27 +42919,27 @@ ${lines.join("\n")}
         const media = (_b = params.media) != null ? _b : {};
         if (Object.keys(texts).length + Object.keys(media).length === 0) throw new Error("send texts or media");
         const textFields = figma.buzz.getTextContent(node);
-        for (const [key, value2] of Object.entries(texts)) {
-          if (typeof value2 !== "string") throw new Error(`texts.${key} must be a string`);
-          const field = pick(textFields, key);
+        for (const [key2, value2] of Object.entries(texts)) {
+          if (typeof value2 !== "string") throw new Error(`texts.${key2} must be a string`);
+          const field = pick(textFields, key2);
           const before = field.value;
           if (field.node && field.node.fontName !== figma.mixed) await figma.loadFontAsync(field.node.fontName);
           else if (field.node) await Promise.all(fontsToLoad(field.node).map((font) => figma.loadFontAsync(font)));
           await field.setValueAsync(value2);
-          changed2.push({ text: key, before, after: value2 });
+          changed2.push({ text: key2, before, after: value2 });
         }
         const mediaFields = figma.buzz.getMediaContent(node);
-        for (const [key, value2] of Object.entries(media)) {
+        for (const [key2, value2] of Object.entries(media)) {
           const one = value2 != null ? value2 : {};
           const hash = typeof one.image === "string" ? one.image : typeof one.video === "string" ? one.video : null;
-          if (!hash) throw new Error(`media.${key} must be { image: hash } or { video: hash }`);
-          const field = pick(mediaFields, key);
+          if (!hash) throw new Error(`media.${key2} must be { image: hash } or { video: hash }`);
+          const field = pick(mediaFields, key2);
           const paint = typeof one.image === "string" ? { type: "IMAGE", imageHash: hash, scaleMode: "FILL" } : { type: "VIDEO", videoHash: hash, scaleMode: "FILL" };
           const before = field.hash;
           if (typeof field.setMediaAsync === "function") await field.setMediaAsync(paint);
           else if (field.node && "fills" in field.node) field.node.fills = [paint];
-          else throw new Error(`media.${key} has no layer to paint`);
-          changed2.push({ media: key, before, after: hash });
+          else throw new Error(`media.${key2} has no layer to paint`);
+          changed2.push({ media: key2, before, after: hash });
         }
         return { node: brief2(node), changed: changed2 };
       }
@@ -42988,25 +43056,25 @@ ${lines.join("\n")}
         const properties = {};
         const seen2 = /* @__PURE__ */ new Set();
         for (let at = node; at && at !== Object.prototype; at = Object.getPrototypeOf(at)) {
-          for (const key of Object.getOwnPropertyNames(at)) {
-            if (seen2.has(key) || key === "constructor") continue;
-            seen2.add(key);
-            const descriptor = Object.getOwnPropertyDescriptor(at, key);
+          for (const key2 of Object.getOwnPropertyNames(at)) {
+            if (seen2.has(key2) || key2 === "constructor") continue;
+            seen2.add(key2);
+            const descriptor = Object.getOwnPropertyDescriptor(at, key2);
             if (descriptor && typeof descriptor.value === "function") {
-              methods.push(key);
+              methods.push(key2);
               continue;
             }
             try {
-              const value2 = node[key];
-              if (typeof value2 === "function") methods.push(key);
-              else if (value2 === figma.mixed) properties[key] = "mixed";
-              else if (value2 === null || ["string", "number", "boolean", "undefined"].includes(typeof value2)) properties[key] = value2 != null ? value2 : null;
+              const value2 = node[key2];
+              if (typeof value2 === "function") methods.push(key2);
+              else if (value2 === figma.mixed) properties[key2] = "mixed";
+              else if (value2 === null || ["string", "number", "boolean", "undefined"].includes(typeof value2)) properties[key2] = value2 != null ? value2 : null;
               else {
                 const text6 = JSON.stringify(value2);
-                properties[key] = text6 !== void 0 && text6.length <= 2e3 ? JSON.parse(text6) : `(${Array.isArray(value2) ? `array of ${value2.length}` : typeof value2})`;
+                properties[key2] = text6 !== void 0 && text6.length <= 2e3 ? JSON.parse(text6) : `(${Array.isArray(value2) ? `array of ${value2.length}` : typeof value2})`;
               }
             } catch (error) {
-              properties[key] = { threw: String((error == null ? void 0 : error.message) || error) };
+              properties[key2] = { threw: String((error == null ? void 0 : error.message) || error) };
             }
           }
         }
@@ -43046,8 +43114,8 @@ ${lines.join("\n")}
   var messageKey = (id) => MSG + id;
   var receiptKey = (id, reader) => `${ACK}${id}:${reader}`;
   var decisionKey = (id) => DEC + id;
-  function receiptParts(key) {
-    const rest = key.slice(ACK.length);
+  function receiptParts(key2) {
+    const rest = key2.slice(ACK.length);
     const colon = rest.indexOf(":");
     return colon < 0 ? null : { id: rest.slice(0, colon), reader: rest.slice(colon + 1) };
   }
@@ -43098,18 +43166,18 @@ ${lines.join("\n")}
     const messages = [];
     const receipts = /* @__PURE__ */ new Map();
     const decisions = /* @__PURE__ */ new Map();
-    for (const [key, raw] of Object.entries(entries)) {
-      if (key.startsWith(MSG)) {
+    for (const [key2, raw] of Object.entries(entries)) {
+      if (key2.startsWith(MSG)) {
         const message = parse(raw);
-        if (isMessage(message) && message.id === key.slice(MSG.length)) messages.push(message);
-      } else if (key.startsWith(ACK)) {
-        const parts = receiptParts(key);
+        if (isMessage(message) && message.id === key2.slice(MSG.length)) messages.push(message);
+      } else if (key2.startsWith(ACK)) {
+        const parts = receiptParts(key2);
         const receipt = parse(raw);
         if (!parts || !isMessageId(parts.id) || !isAddress(parts.reader) || !isReceipt(receipt)) continue;
         if (!receipts.has(parts.id)) receipts.set(parts.id, /* @__PURE__ */ new Map());
         receipts.get(parts.id).set(parts.reader, receipt);
-      } else if (key.startsWith(DEC)) {
-        const id = key.slice(DEC.length);
+      } else if (key2.startsWith(DEC)) {
+        const id = key2.slice(DEC.length);
         const decision = parse(raw);
         if (isMessageId(id) && isDecision(decision)) decisions.set(id, decision);
       }
@@ -43190,27 +43258,27 @@ ${lines.join("\n")}
       }
       alive.add(message.id);
     }
-    for (const key of Object.keys(entries)) {
-      if (!key.startsWith(MAIL_PREFIX) || remove.has(key)) continue;
-      if (key.startsWith(MSG)) {
-        if (!alive.has(key.slice(MSG.length))) remove.add(key);
-      } else if (key.startsWith(ACK)) {
-        const parts = receiptParts(key);
-        if (!parts || !alive.has(parts.id)) remove.add(key);
-      } else if (key.startsWith(DEC)) {
-        if (!alive.has(key.slice(DEC.length))) remove.add(key);
-      } else remove.add(key);
+    for (const key2 of Object.keys(entries)) {
+      if (!key2.startsWith(MAIL_PREFIX) || remove.has(key2)) continue;
+      if (key2.startsWith(MSG)) {
+        if (!alive.has(key2.slice(MSG.length))) remove.add(key2);
+      } else if (key2.startsWith(ACK)) {
+        const parts = receiptParts(key2);
+        if (!parts || !alive.has(parts.id)) remove.add(key2);
+      } else if (key2.startsWith(DEC)) {
+        if (!alive.has(key2.slice(DEC.length))) remove.add(key2);
+      } else remove.add(key2);
     }
     let size = 0;
-    for (const [key, value2] of Object.entries(entries)) if (key.startsWith(MAIL_PREFIX) && !remove.has(key)) size += key.length + utf8Bytes3(value2);
+    for (const [key2, value2] of Object.entries(entries)) if (key2.startsWith(MAIL_PREFIX) && !remove.has(key2)) size += key2.length + utf8Bytes3(value2);
     let evicted = 0;
     for (const message of box2.messages) {
       if (size <= budget) break;
       if (!alive.has(message.id)) continue;
-      for (const key of [messageKey(message.id), decisionKey(message.id), ...[...(_d = (_c = box2.receipts.get(message.id)) == null ? void 0 : _c.keys()) != null ? _d : []].map((reader) => receiptKey(message.id, reader))]) {
-        if (key in entries && !remove.has(key)) {
-          size -= key.length + utf8Bytes3(entries[key]);
-          remove.add(key);
+      for (const key2 of [messageKey(message.id), decisionKey(message.id), ...[...(_d = (_c = box2.receipts.get(message.id)) == null ? void 0 : _c.keys()) != null ? _d : []].map((reader) => receiptKey(message.id, reader))]) {
+        if (key2 in entries && !remove.has(key2)) {
+          size -= key2.length + utf8Bytes3(entries[key2]);
+          remove.add(key2);
         }
       }
       alive.delete(message.id);
@@ -43256,8 +43324,8 @@ ${lines.join("\n")}
     if (!/^[A-Za-z0-9_.-]{3,}$/.test(namespace)) throw new Error("namespace must be at least 3 letters, digits, dots, dashes or underscores");
     return namespace;
   }
-  function refusedDataWrite(namespace, key) {
-    if (namespace === null && key.startsWith(MAIL_PREFIX)) {
+  function refusedDataWrite(namespace, key2) {
+    if (namespace === null && key2.startsWith(MAIL_PREFIX)) {
       return `"${MAIL_PREFIX}" keys are the file's mailbox \u2014 send, acknowledge and decide with inbox.send / inbox.ack, not raw plugin data`;
     }
     if (namespace === FILE_DOCS_NAMESPACE) {
@@ -43268,7 +43336,7 @@ ${lines.join("\n")}
   function entriesOf(node, namespace) {
     const entries = {};
     const keys = namespace ? node.getSharedPluginDataKeys(namespace) : node.getPluginDataKeys();
-    for (const key of keys) entries[key] = namespace ? node.getSharedPluginData(namespace, key) : node.getPluginData(key);
+    for (const key2 of keys) entries[key2] = namespace ? node.getSharedPluginData(namespace, key2) : node.getPluginData(key2);
     return entries;
   }
   var SEEN_LIMIT = 500;
@@ -43310,8 +43378,8 @@ ${lines.join("\n")}
     const timer = setInterval(() => {
       var _a;
       const now = entriesOf(figma.root, null);
-      for (const key of /* @__PURE__ */ new Set([...Object.keys(last), ...Object.keys(now)])) {
-        if (last[key] !== now[key]) record2({ at: Date.now(), via: "poll", nodeId: figma.root.id, key, value: ((_a = now[key]) != null ? _a : "").slice(0, 2e3) });
+      for (const key2 of /* @__PURE__ */ new Set([...Object.keys(last), ...Object.keys(now)])) {
+        if (last[key2] !== now[key2]) record2({ at: Date.now(), via: "poll", nodeId: figma.root.id, key: key2, value: ((_a = now[key2]) != null ? _a : "").slice(0, 2e3) });
       }
       last = now;
     }, pollMs);
@@ -43349,13 +43417,13 @@ ${lines.join("\n")}
       async run(params) {
         const node = await carrierOf(params.nodeId);
         const namespace = namespaceOf(params.namespace);
-        const key = String(params.key);
+        const key2 = String(params.key);
         const value2 = String(params.value);
-        const refused = refusedDataWrite(namespace, key);
+        const refused = refusedDataWrite(namespace, key2);
         if (refused) throw new Error(refused);
-        if (namespace) node.setSharedPluginData(namespace, key, value2);
-        else node.setPluginData(key, value2);
-        return __spreadProps(__spreadValues({ nodeId: node.id, key }, namespace ? { namespace } : {}), { bytes: value2.length, removed: value2 === "" });
+        if (namespace) node.setSharedPluginData(namespace, key2, value2);
+        else node.setPluginData(key2, value2);
+        return __spreadProps(__spreadValues({ nodeId: node.id, key: key2 }, namespace ? { namespace } : {}), { bytes: value2.length, removed: value2 === "" });
       }
     },
     {
@@ -43393,7 +43461,7 @@ ${lines.join("\n")}
   var writesUnlessDry = (keys) => (raw) => {
     const params = raw && typeof raw === "object" ? raw : {};
     if (params.dryRun === true) return false;
-    return keys.some((key) => params[key] !== void 0 && params[key] !== false);
+    return keys.some((key2) => params[key2] !== void 0 && params[key2] !== false);
   };
   var MIME = { md: "text/markdown", markdown: "text/markdown", json: "application/json", css: "text/css", html: "text/html", svg: "image/svg+xml", js: "text/javascript", mjs: "text/javascript", yaml: "text/yaml", yml: "text/yaml" };
   var mimeOf = (path) => {
@@ -43506,11 +43574,11 @@ ${lines.join("\n")}
         else if (params.set !== void 0) {
           if (!params.set || typeof params.set !== "object" || Array.isArray(params.set)) throw new Error('"set" must be an object of fields to pin');
           const raw = __spreadValues({}, params.set);
-          const unset = Object.keys(raw).filter((key) => raw[key] === null);
+          const unset = Object.keys(raw).filter((key2) => raw[key2] === null);
           const { config, problems } = normalizeFileDocsConfig(Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== null)));
           if (problems.length > 0) throw new Error(`nothing was written: ${problems.join("; ")}`);
           const merged = __spreadValues(__spreadValues({}, before != null ? before : {}), config);
-          for (const key of unset) delete merged[key];
+          for (const key2 of unset) delete merged[key2];
           next = Object.keys(merged).length > 0 ? merged : null;
         }
         const changed2 = JSON.stringify(before) !== JSON.stringify(next);
@@ -43618,8 +43686,8 @@ ${lines.join("\n")}
         problems.push(`${at}.match must be the words to flag`);
         continue;
       }
-      for (const key of Object.keys(rule)) {
-        if (!["match", "suggestions", "regex", "caseSensitive", "wholeWord", "color"].includes(key)) problems.push(`${at}: unknown key "${key}"`);
+      for (const key2 of Object.keys(rule)) {
+        if (!["match", "suggestions", "regex", "caseSensitive", "wholeWord", "color"].includes(key2)) problems.push(`${at}: unknown key "${key2}"`);
       }
       if (rule.suggestions !== void 0 && (!Array.isArray(rule.suggestions) || !rule.suggestions.every((one) => typeof one === "string"))) {
         problems.push(`${at}.suggestions must be a list of replacements`);
@@ -43894,7 +43962,7 @@ ${lines.join("\n")}
       props.padding = pad2;
       fixes.push("padding* \u2192 padding");
     }
-    for (const key of ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "paddingHorizontal", "paddingVertical"]) delete props[key];
+    for (const key2 of ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "paddingHorizontal", "paddingVertical"]) delete props[key2];
     for (const from of ["fills", "backgroundColor", "background", "color"]) {
       if (from in props && (from !== "color" || TEXTUAL.has(type))) move(from, "fill", paintOf(props[from]));
     }
@@ -43935,8 +44003,8 @@ ${lines.join("\n")}
         throw new Error(`${where2}.props must be an object`);
       }
       const props = __spreadValues({}, (_a = source.props) != null ? _a : {});
-      for (const key of ["layout", "layoutMode", "direction", "itemSpacing", "spacing", "padding", "fill", "fills", "name"]) {
-        if (key in source && key !== "type" && !(key in props)) props[key] = source[key];
+      for (const key2 of ["layout", "layoutMode", "direction", "itemSpacing", "spacing", "padding", "fill", "fills", "name"]) {
+        if (key2 in source && key2 !== "type" && !(key2 in props)) props[key2] = source[key2];
       }
       for (const fix of translateProps(type, props)) fixes.push(`${where2}.props.${fix}`);
       const lower = rawType.toLowerCase();
@@ -43960,7 +44028,7 @@ ${lines.join("\n")}
           children = [String(said)];
           fixes.push(`${where2}.props.text \u2192 children`);
         }
-        for (const key of ["text", "characters", "content", "value"]) delete props[key];
+        for (const key2 of ["text", "characters", "content", "value"]) delete props[key2];
         children = children.map((child, index2) => {
           if (typeof child === "number") return String(child);
           if (typeof child === "string") return child;
@@ -44052,8 +44120,8 @@ ${lines.join("\n")}
         let replaced;
         const home = node.parent;
         if (home) {
-          const key = builtKey(home.id, node.name);
-          const earlier = BUILT.get(key);
+          const key2 = builtKey(home.id, node.name);
+          const earlier = BUILT.get(key2);
           if (earlier && earlier !== node.id) {
             const old = await figma.getNodeByIdAsync(earlier);
             if (old && !old.removed && ((_a = old.parent) == null ? void 0 : _a.id) === home.id && old.name === node.name && "children" in home) {
@@ -44068,7 +44136,7 @@ ${lines.join("\n")}
               replaced = earlier;
             }
           }
-          BUILT.set(key, node.id);
+          BUILT.set(key2, node.id);
         }
         let bound;
         if (normalised.bindings.length > 0) {
@@ -44182,7 +44250,7 @@ ${lines.join("\n")}
   }
   function mailEntries() {
     const entries = {};
-    for (const key of figma.root.getPluginDataKeys()) if (key.startsWith(MAIL_PREFIX)) entries[key] = figma.root.getPluginData(key);
+    for (const key2 of figma.root.getPluginDataKeys()) if (key2.startsWith(MAIL_PREFIX)) entries[key2] = figma.root.getPluginData(key2);
     return entries;
   }
   function people() {
@@ -44232,7 +44300,7 @@ ${lines.join("\n")}
   }
   function pruneMail() {
     const plan = planPrune(mailEntries(), Date.now());
-    for (const key of plan.remove) figma.root.setPluginData(key, "");
+    for (const key2 of plan.remove) figma.root.setPluginData(key2, "");
     return plan;
   }
   var listeners = /* @__PURE__ */ new Set();
@@ -44240,7 +44308,7 @@ ${lines.join("\n")}
   var poller = 0;
   var pruner = 0;
   function keySignature() {
-    return figma.root.getPluginDataKeys().filter((key) => key.startsWith(MAIL_PREFIX)).sort().join("\n");
+    return figma.root.getPluginDataKeys().filter((key2) => key2.startsWith(MAIL_PREFIX)).sort().join("\n");
   }
   function changed() {
     signature = keySignature();
@@ -44624,9 +44692,9 @@ ${lines.join("\n")}
     }
     if (!props || typeof props !== "object") return void 0;
     const out = {};
-    for (const [key, entry] of Object.entries(props)) {
+    for (const [key2, entry] of Object.entries(props)) {
       const value2 = entry == null ? void 0 : entry.value;
-      if (typeof value2 === "string" || typeof value2 === "boolean") out[key] = value2;
+      if (typeof value2 === "string" || typeof value2 === "boolean") out[key2] = value2;
     }
     return Object.keys(out).length > 0 ? out : void 0;
   }
@@ -44718,16 +44786,16 @@ ${lines.join("\n")}
     const dropped = [];
     const current2 = (_a = readProperties(instance)) != null ? _a : {};
     const byBase = {};
-    for (const key of Object.keys(current2)) {
-      const hash = key.lastIndexOf("#");
-      byBase[hash > 0 ? key.slice(0, hash) : key] = key;
+    for (const key2 of Object.keys(current2)) {
+      const hash = key2.lastIndexOf("#");
+      byBase[hash > 0 ? key2.slice(0, hash) : key2] = key2;
     }
     const writes = {};
-    for (const [key, value2] of Object.entries(wanted)) {
-      const hash = key.lastIndexOf("#");
-      const target = key in current2 ? key : byBase[hash > 0 ? key.slice(0, hash) : key];
+    for (const [key2, value2] of Object.entries(wanted)) {
+      const hash = key2.lastIndexOf("#");
+      const target = key2 in current2 ? key2 : byBase[hash > 0 ? key2.slice(0, hash) : key2];
       if (!target) {
-        dropped.push(key);
+        dropped.push(key2);
         continue;
       }
       if (current2[target] === value2) kept2.push(target);
@@ -44738,12 +44806,12 @@ ${lines.join("\n")}
         instance.setProperties(writes);
         restored.push(...Object.keys(writes));
       } catch (e) {
-        for (const [key, value2] of Object.entries(writes)) {
+        for (const [key2, value2] of Object.entries(writes)) {
           try {
-            instance.setProperties({ [key]: value2 });
-            restored.push(key);
+            instance.setProperties({ [key2]: value2 });
+            restored.push(key2);
           } catch (e2) {
-            dropped.push(key);
+            dropped.push(key2);
           }
         }
       }
@@ -44889,7 +44957,7 @@ ${lines.join("\n")}
       if (vertical !== void 0 && !isMixed2(vertical)) replacement.layoutSizingVertical = vertical;
       fresh.x = instance.x;
       fresh.y = instance.y;
-      for (const key of instance.getPluginDataKeys()) fresh.setPluginData(key, instance.getPluginData(key));
+      for (const key2 of instance.getPluginDataKeys()) fresh.setPluginData(key2, instance.getPluginData(key2));
       if ("reactions" in instance && "setReactionsAsync" in fresh) {
         await fresh.setReactionsAsync(instance.reactions.slice());
       }
@@ -44942,11 +45010,11 @@ ${lines.join("\n")}
       note: "The sweep is not complete; call again with the same params plus `cursor`."
     });
   }
-  function countBy(rows, key) {
+  function countBy(rows, key2) {
     var _a;
     const counts = /* @__PURE__ */ new Map();
     for (const row of rows) {
-      const name = key(row);
+      const name = key2(row);
       if (name === null) continue;
       counts.set(name, ((_a = counts.get(name)) != null ? _a : 0) + 1);
     }
@@ -46767,8 +46835,8 @@ ${lines.join("\n")}
   function summarizeComponentProperties(raw) {
     if (!raw || typeof raw !== "object") return void 0;
     const out = {};
-    for (const [key, entry] of Object.entries(raw)) {
-      out[key] = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
+    for (const [key2, entry] of Object.entries(raw)) {
+      out[key2] = entry && typeof entry === "object" && "value" in entry ? entry.value : entry;
     }
     return Object.keys(out).length > 0 ? out : void 0;
   }
@@ -48579,14 +48647,14 @@ ${lines.join("\n")}
         }
       },
       async run(params) {
-        const key = params.collectionKey;
-        const entries = await figma.teamLibrary.getVariablesInLibraryCollectionAsync(key);
+        const key2 = params.collectionKey;
+        const entries = await figma.teamLibrary.getVariablesInLibraryCollectionAsync(key2);
         const offset = Math.min(Number(params.offset) || 0, entries.length);
         const capped = entries.slice(offset, offset + params.limit);
         if (params.values === false) {
           const done2 = offset + capped.length;
           return __spreadProps(__spreadValues({
-            collectionKey: key,
+            collectionKey: key2,
             total: entries.length,
             offset
           }, done2 < entries.length ? { nextOffset: done2 } : {}), {
@@ -48637,7 +48705,7 @@ ${lines.join("\n")}
         }
         const done = offset + read;
         return __spreadProps(__spreadValues(__spreadValues({
-          collectionKey: key,
+          collectionKey: key2,
           collectionName,
           modes,
           total: entries.length,
@@ -49243,9 +49311,9 @@ ${lines.join("\n")}
   }
   function copyKey(scope, text6, taken) {
     const slug3 = text6.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 32) || "text";
-    let key = `${scope}.${slug3}`;
-    for (let n = 2; key in taken && taken[key] !== text6; n++) key = `${scope}.${slug3}_${n}`;
-    return key;
+    let key2 = `${scope}.${slug3}`;
+    for (let n = 2; key2 in taken && taken[key2] !== text6; n++) key2 = `${scope}.${slug3}_${n}`;
+    return key2;
   }
   function textsInside(node) {
     var _a;
@@ -49314,9 +49382,9 @@ ${pad2})}`;
         context.props.set(prop, JSON.stringify(node.characters));
         body = `{${prop}}`;
       } else {
-        const key = copyKey(context.scope, node.characters, context.copy);
-        context.copy[key] = node.characters;
-        body = `{t('${key}')}`;
+        const key2 = copyKey(context.scope, node.characters, context.copy);
+        context.copy[key2] = node.characters;
+        body = `{t('${key2}')}`;
       }
       const base = toClassName(node.id);
       const runs = (_f = context.segments) == null ? void 0 : _f.get(base);
@@ -49415,8 +49483,8 @@ ${pad2}</${tag}>`;
     }
     return axes;
   }
-  function variantClass(key) {
-    return `v-${key.replace(/[^A-Za-z0-9]+/g, "-").toLowerCase().replace(/^-+|-+$/g, "")}`;
+  function variantClass(key2) {
+    return `v-${key2.replace(/[^A-Za-z0-9]+/g, "-").toLowerCase().replace(/^-+|-+$/g, "")}`;
   }
   function pairOrExplain(left, right) {
     const pairs = /* @__PURE__ */ new Map();
@@ -49448,15 +49516,15 @@ ${pad2}</${tag}>`;
     const unmatched = [];
     const [first, ...rest] = variants;
     const union = clone(first.node);
-    const belongs = (id, key) => {
+    const belongs = (id, key2) => {
       var _a;
       const seen2 = (_a = membership.get(id)) != null ? _a : /* @__PURE__ */ new Set();
-      seen2.add(key);
+      seen2.add(key2);
       membership.set(id, seen2);
     };
-    const claimAll = (node, key) => {
-      belongs(node.id, key);
-      for (const child of childrenOf3(node)) claimAll(child, key);
+    const claimAll = (node, key2) => {
+      belongs(node.id, key2);
+      for (const child of childrenOf3(node)) claimAll(child, key2);
     };
     claimAll(union, first.key);
     maps.set(first.key, /* @__PURE__ */ new Map());
@@ -49875,8 +49943,8 @@ ${motion.css}`);
     var _a, _b, _c, _d, _e, _f;
     if (node.type === "instance-ref") {
       const name = componentName2(node.componentSetName || node.name);
-      const key = (_a = node.componentId) != null ? _a : name;
-      const held = (_c = into.get(key)) != null ? _c : {
+      const key2 = (_a = node.componentId) != null ? _a : name;
+      const held = (_c = into.get(key2)) != null ? _c : {
         name,
         masterId: (_b = node.componentId) != null ? _b : void 0,
         body: null,
@@ -49896,7 +49964,7 @@ ${motion.css}`);
         held.types.set(prop, value2.type);
         held.rawNames.set(prop, stripPropSuffix(raw));
       }
-      into.set(key, held);
+      into.set(key2, held);
       if (!node.restyled) return;
     }
     for (const child of (_f = node.children) != null ? _f : []) collectComponents3(child, into);
@@ -49909,7 +49977,7 @@ ${motion.css}`);
       assets: assetsByNodeId,
       declares
     });
-    const laid = component.body && component.variants.size > 1 ? alignVariants([...component.variants].map(([key, node]) => ({ key, node }))) : null;
+    const laid = component.body && component.variants.size > 1 ? alignVariants([...component.variants].map(([key2, node]) => ({ key: key2, node }))) : null;
     const bodyNode = laid ? laid.union : component.body;
     const asContainer = bodyNode ? __spreadProps(__spreadValues({}, bodyNode), { type: "container" }) : null;
     const motion = asContainer ? await emitMotion([asContainer], sceneNodesById, motionByNodeId) : { css: "", js: "", gaps: [] };
@@ -49919,23 +49987,23 @@ ${motion.css}`);
     let variantCss = "";
     if (component.body) {
       const first = [...component.variants.keys()][0];
-      for (const [key, instance] of component.variants) {
-        if (key === first || key === "") continue;
-        const pairs = laid ? laid.maps.get(key) : pairOrExplain(component.body, instance).pairs;
+      for (const [key2, instance] of component.variants) {
+        if (key2 === first || key2 === "") continue;
+        const pairs = laid ? laid.maps.get(key2) : pairOrExplain(component.body, instance).pairs;
         if (!pairs) {
           const { why } = pairOrExplain(component.body, instance);
-          variantGaps.push(`${component.name} ${key}: ${why != null ? why : "built differently"} \u2014 this one needs its own markup`);
+          variantGaps.push(`${component.name} ${key2}: ${why != null ? why : "built differently"} \u2014 this one needs its own markup`);
           continue;
         }
         const own2 = await emitCss([__spreadProps(__spreadValues({}, instance), { type: "container" })], sceneNodesById, variableNamesById, {
           preamble: false
         });
-        const scope = variantClass(key);
-        variantClasses.push(`${JSON.stringify(key)}: styles[${JSON.stringify(scope)}]`);
+        const scope = variantClass(key2);
+        variantClasses.push(`${JSON.stringify(key2)}: styles[${JSON.stringify(scope)}]`);
         const order = laid && bodyNode ? orderRules(bodyNode, instance, pairs, scope) : "";
         variantCss += `
 
-/* ${key} */
+/* ${key2} */
 ${scopeVariantCss(own2, pairs, scope, baseCss)}${order === "" ? "" : `
 
 ${order}`}`;
@@ -50252,7 +50320,7 @@ createRoot(document.getElementById('root')!).render(
       const pkg = JSON.parse(out["package.json"]);
       pkg.name = "figma-make-app";
       if (pkg.scripts) {
-        for (const key of Object.keys(pkg.scripts)) if (key.startsWith("figma:")) delete pkg.scripts[key];
+        for (const key2 of Object.keys(pkg.scripts)) if (key2.startsWith("figma:")) delete pkg.scripts[key2];
       }
       if (pkg.devDependencies) delete pkg.devDependencies["@figma/code-connect"];
       out["package.json"] = `${JSON.stringify(pkg, null, 2)}
@@ -50369,7 +50437,7 @@ figma make deploy --build-dir dist
     "widget"
   ]);
   var SUMMARIES = /* @__PURE__ */ new Set(["network", "brush", "shader"]);
-  var isSummary = (key, value2) => SUMMARIES.has(key) && (key !== "network" || typeof value2 === "string");
+  var isSummary = (key2, value2) => SUMMARIES.has(key2) && (key2 !== "network" || typeof value2 === "string");
   var unplaced = (value2) => Array.isArray(value2) && value2.length === 2 && value2.every((row) => Array.isArray(row) && row.length === 3) ? value2.map((row) => [row[0], row[1], 0]) : value2;
   var NOT_SENT = /* @__PURE__ */ new Set(["x", "y"]);
   function sendable(props) {
@@ -50377,18 +50445,18 @@ figma make deploy --build-dir dist
     const dropped = [];
     const notValues = [];
     const candidate = {};
-    for (const [key, value2] of Object.entries(props)) {
-      if (NOT_PROPERTIES.has(key) || NOT_SENT.has(key)) continue;
-      if ((key === "width" || key === "height") && value2 === 0) continue;
+    for (const [key2, value2] of Object.entries(props)) {
+      if (NOT_PROPERTIES.has(key2) || NOT_SENT.has(key2)) continue;
+      if ((key2 === "width" || key2 === "height") && value2 === 0) continue;
       if (value2 === "mixed") {
-        notValues.push(key);
+        notValues.push(key2);
         continue;
       }
-      if (isSummary(key, value2)) {
-        notValues.push(`${key} (summary)`);
+      if (isSummary(key2, value2)) {
+        notValues.push(`${key2} (summary)`);
         continue;
       }
-      candidate[key] = key === "transform" ? unplaced(value2) : value2;
+      candidate[key2] = key2 === "transform" ? unplaced(value2) : value2;
     }
     let plan = planProps(candidate);
     let guard = 0;
@@ -50396,16 +50464,16 @@ figma make deploy --build-dir dist
       const blamed = /* @__PURE__ */ new Set();
       for (const problem of plan.problems) {
         const named = /(?:unknown property |^|[\s.])"?([A-Za-z][A-Za-z0-9]*)"?(?::| must| is not| cannot)/.exec(problem);
-        const key = (_b = (_a = /unknown property "([^"]+)"/.exec(problem)) == null ? void 0 : _a[1]) != null ? _b : named == null ? void 0 : named[1];
-        if (key && key in candidate) blamed.add(key);
+        const key2 = (_b = (_a = /unknown property "([^"]+)"/.exec(problem)) == null ? void 0 : _a[1]) != null ? _b : named == null ? void 0 : named[1];
+        if (key2 && key2 in candidate) blamed.add(key2);
       }
       if (blamed.size === 0) {
         for (const problem of plan.problems) dropped.push({ property: "(reading)", why: problem });
         return { props: {}, dropped, notValues };
       }
-      for (const key of blamed) {
-        dropped.push({ property: key, was: candidate[key], why: plan.problems.find((one) => one.includes(key)) });
-        delete candidate[key];
+      for (const key2 of blamed) {
+        dropped.push({ property: key2, was: candidate[key2], why: plan.problems.find((one) => one.includes(key2)) });
+        delete candidate[key2];
       }
       plan = planProps(candidate);
     }
@@ -50436,16 +50504,16 @@ figma make deploy --build-dir dist
     const same4 = [];
     const diverged = [];
     const keys = /* @__PURE__ */ new Set([...Object.keys(before), ...Object.keys(after)]);
-    const shaped = [...keys].some((key) => before[key] !== void 0 && isSummary(key, before[key]));
-    for (const key of keys) {
-      if (NOT_PROPERTIES.has(key) || ignore.has(key)) continue;
-      if (isSummary(key, before[key])) continue;
-      if (shaped && (key === "width" || key === "height")) continue;
-      if (key === "x" || key === "y") continue;
-      const left = JSON.stringify((_a = key === "transform" ? unplaced(before[key]) : before[key]) != null ? _a : null);
-      const right = JSON.stringify((_b = key === "transform" ? unplaced(after[key]) : after[key]) != null ? _b : null);
-      if (left === right) same4.push(key);
-      else diverged.push({ property: key, was: (_c = before[key]) != null ? _c : null, became: (_d = after[key]) != null ? _d : null });
+    const shaped = [...keys].some((key2) => before[key2] !== void 0 && isSummary(key2, before[key2]));
+    for (const key2 of keys) {
+      if (NOT_PROPERTIES.has(key2) || ignore.has(key2)) continue;
+      if (isSummary(key2, before[key2])) continue;
+      if (shaped && (key2 === "width" || key2 === "height")) continue;
+      if (key2 === "x" || key2 === "y") continue;
+      const left = JSON.stringify((_a = key2 === "transform" ? unplaced(before[key2]) : before[key2]) != null ? _a : null);
+      const right = JSON.stringify((_b = key2 === "transform" ? unplaced(after[key2]) : after[key2]) != null ? _b : null);
+      if (left === right) same4.push(key2);
+      else diverged.push({ property: key2, was: (_c = before[key2]) != null ? _c : null, became: (_d = after[key2]) != null ? _d : null });
     }
     return { same: same4.sort(), diverged };
   }
@@ -51238,12 +51306,12 @@ figma make deploy --build-dir dist
   function resolveParams(step2, scope) {
     var _a;
     const params = {};
-    for (const [key, value2] of Object.entries((_a = step2.params) != null ? _a : {})) {
+    for (const [key2, value2] of Object.entries((_a = step2.params) != null ? _a : {})) {
       const resolved = resolveValue(value2, scope);
       if (typeof resolved === "object" && resolved !== null && MISSING_PATH in resolved) {
-        return { error: `nothing to read at "${resolved[MISSING_PATH]}" for ${key}` };
+        return { error: `nothing to read at "${resolved[MISSING_PATH]}" for ${key2}` };
       }
-      params[key] = resolved;
+      params[key2] = resolved;
     }
     return { params };
   }
@@ -51263,10 +51331,10 @@ figma make deploy --build-dir dist
       return found === MISSING ? { [MISSING_PATH]: record3.from } : found;
     }
     const out = {};
-    for (const [key, entry] of Object.entries(record3)) {
+    for (const [key2, entry] of Object.entries(record3)) {
       const resolved = resolveValue(entry, scope);
       if (typeof resolved === "object" && resolved !== null && MISSING_PATH in resolved) return resolved;
-      out[key] = resolved;
+      out[key2] = resolved;
     }
     return out;
   }
@@ -51319,10 +51387,10 @@ figma make deploy --build-dir dist
   var remapPalette = null;
   async function resolveRemapSource(source) {
     if (source.kind === "selection") return readRemapSource(source);
-    const key = JSON.stringify(source);
-    if (remapPalette && remapPalette.key === key) return remapPalette.palette;
+    const key2 = JSON.stringify(source);
+    if (remapPalette && remapPalette.key === key2) return remapPalette.palette;
     const palette = await readRemapSource(source);
-    remapPalette = { key, palette };
+    remapPalette = { key: key2, palette };
     return palette;
   }
   async function readRemapSource(source) {
@@ -51699,15 +51767,15 @@ figma make deploy --build-dir dist
     const catalog = /* @__PURE__ */ new Map();
     for (const root2 of roots) {
       for (const entry of await extractStrings(root2)) {
-        const key = translationKey(entry.msgctxt, entry.msgid);
-        const existing = catalog.get(key);
+        const key2 = translationKey(entry.msgctxt, entry.msgid);
+        const existing = catalog.get(key2);
         if (existing) {
           existing.references.push(...entry.references);
           existing.nodeIds.push(...entry.nodeIds);
           if (!existing.comment.includes(entry.comment)) existing.comment += `; ${entry.comment}`;
           continue;
         }
-        catalog.set(key, entry);
+        catalog.set(key2, entry);
       }
     }
     return [...catalog.values()];
@@ -51740,7 +51808,7 @@ figma make deploy --build-dir dist
       probe = figma.createText();
       probe.name = "[allcrew-channel] font probe";
       probe.visible = false;
-      for (const [key, fontName] of fonts) {
+      for (const [key2, fontName] of fonts) {
         try {
           await figma.loadFontAsync(fontName);
           probe.fontName = fontName;
@@ -51748,7 +51816,7 @@ figma make deploy --build-dir dist
           const segment = probe.getStyledTextSegments(["fontWeight", "fontStyle"])[0];
           const weight = segment ? segment.fontWeight : probe.fontWeight;
           if (typeof weight === "number" && isFinite(weight) && weight > 0) {
-            facts.set(key, { weight, italic: segment ? segment.fontStyle === "ITALIC" : false });
+            facts.set(key2, { weight, italic: segment ? segment.fontStyle === "ITALIC" : false });
           }
         } catch (e) {
         }
@@ -51779,10 +51847,10 @@ figma make deploy --build-dir dist
       }
     };
     for (const v of local.variables) for (const value2 of Object.values(v.valuesByMode)) walk3(value2);
-    const key = [...outside].sort().join("|");
-    if ((aliasTargetsCache == null ? void 0 : aliasTargetsCache.key) === key) return aliasTargetsCache.targets;
+    const key2 = [...outside].sort().join("|");
+    if ((aliasTargetsCache == null ? void 0 : aliasTargetsCache.key) === key2) return aliasTargetsCache.targets;
     const targets = await readAliasTargets(local, { lookupMs: 2e3, budgetMs: 6e3 }).catch(() => ({ collections: [], variables: [] }));
-    aliasTargetsCache = { key, targets };
+    aliasTargetsCache = { key: key2, targets };
     return targets;
   }
   async function mappingAnswer(collection, draft, suggest = false, file) {
@@ -52245,6 +52313,7 @@ figma make deploy --build-dir dist
     panelShown = resolve2;
   });
   setPanelUp(false);
+  if (figma.mode !== "textreview") void nativeLocale.read(figma.clientStorage);
   if (figma.mode === "textreview") {
     startTextReview();
   } else if (figma.mode === "codegen") {
@@ -52300,12 +52369,12 @@ figma make deploy --build-dir dist
     const fallback = setTimeout(() => {
       if (!queried) openPanel();
     }, 1e3);
-    figma.parameters.on("input", ({ key, query, result }) => {
+    figma.parameters.on("input", ({ key: key2, query, result }) => {
       queried = true;
-      if (key === "command") result.setSuggestions(suggestCommands(UI_COMMANDS, query));
+      if (key2 === "command") result.setSuggestions(suggestCommands(UI_COMMANDS, query));
       else {
         const parsed = parseQuickParams(query);
-        if ("problem" in parsed) result.setError(parsed.problem);
+        if ("problem" in parsed) result.setError(quickProblem(parsed.problem));
         else result.setSuggestions([]);
       }
     });
@@ -52324,13 +52393,17 @@ figma make deploy --build-dir dist
   }
   async function runQuickAction(command, raw) {
     const known = UI_COMMANDS.find((one) => one.name === command);
+    await nativeLocale.read(figma.clientStorage);
     const parsed = parseQuickParams(raw);
     if (!known || known.access === "deny") {
-      figma.notify(`No command ${command}`, { error: true });
+      figma.notify(
+        nativeLocale.russian ? `\u041D\u0435\u0442 \u043A\u043E\u043C\u0430\u043D\u0434\u044B ${command}` : `No command ${command}`,
+        { error: true }
+      );
       return;
     }
     if ("problem" in parsed) {
-      figma.notify(parsed.problem, { error: true });
+      figma.notify(quickProblem(parsed.problem), { error: true });
       return;
     }
     recordEvent({ kind: "QUICK_ACTION", data: { command, params: parsed.params } });
@@ -52374,8 +52447,8 @@ figma make deploy --build-dir dist
   async function gatesFor() {
     try {
       const stored = await figma.clientStorage.getAsync(GATES_KEY);
-      for (const key of [figma.fileKey, stampedFileId()]) {
-        const gates2 = storedGatesFor(stored, key);
+      for (const key2 of [figma.fileKey, stampedFileId()]) {
+        const gates2 = storedGatesFor(stored, key2);
         if (gates2.read || gates2.write) return gates2;
       }
     } catch (e) {
@@ -52384,9 +52457,9 @@ figma make deploy --build-dir dist
   }
   async function agentFileContents() {
     const out = {};
-    const count2 = async (key, read) => {
+    const count2 = async (key2, read) => {
       try {
-        out[key] = (await read()).length;
+        out[key2] = (await read()).length;
       } catch (e) {
       }
     };
@@ -52512,7 +52585,7 @@ figma make deploy --build-dir dist
   function propertyKey(owner, asked) {
     var _a, _b, _c;
     const keys = Object.keys(definitionsOf(owner));
-    return (_c = (_b = (_a = keys.find((key) => key === asked)) != null ? _a : keys.find((key) => humanPropertyName(key) === asked)) != null ? _b : keys.find((key) => humanPropertyName(key).toLowerCase() === asked.toLowerCase())) != null ? _c : null;
+    return (_c = (_b = (_a = keys.find((key2) => key2 === asked)) != null ? _a : keys.find((key2) => humanPropertyName(key2) === asked)) != null ? _b : keys.find((key2) => humanPropertyName(key2).toLowerCase() === asked.toLowerCase())) != null ? _c : null;
   }
   var noSuchProperty = (owner, asked) => {
     const available = Object.keys(definitionsOf(owner)).map(humanPropertyName).join(", ");
@@ -52725,7 +52798,7 @@ figma make deploy --build-dir dist
       return value2;
     };
     const props = __spreadValues({}, (_a = spec.props) != null ? _a : {});
-    for (const key of ["fill", "stroke"]) if (key in props) props[key] = (_b = paint(props[key])) != null ? _b : null;
+    for (const key2 of ["fill", "stroke"]) if (key2 in props) props[key2] = (_b = paint(props[key2])) != null ? _b : null;
     return __spreadValues(__spreadProps(__spreadValues({}, spec), {
       props
     }), Array.isArray(spec.children) ? { children: spec.children.map((child) => withImages(child, resolve2)) } : {});
@@ -52761,7 +52834,7 @@ figma make deploy --build-dir dist
       }
       return value2;
     };
-    return Object.fromEntries(Object.entries(props).map(([key, value2]) => [key, blank(value2)]));
+    return Object.fromEntries(Object.entries(props).map(([key2, value2]) => [key2, blank(value2)]));
   }
   var specTrace = null;
   function traceSpec(step2, node) {
@@ -52821,7 +52894,7 @@ figma make deploy --build-dir dist
         return null;
       }
       for (const entry of built.dropped) dropped.push(__spreadProps(__spreadValues({}, entry), { property: `${one.name}.${entry.property}` }));
-      for (const key of built.notValues) notValues.push(`${one.name}.${key}`);
+      for (const key2 of built.notValues) notValues.push(`${one.name}.${key2}`);
       if (!placedByParent) {
         built.spec.props = __spreadProps(__spreadValues({}, (_a = built.spec.props) != null ? _a : {}), { x: Math.round(one.x * 100) / 100, y: Math.round(one.y * 100) / 100 });
       }
@@ -52981,7 +53054,7 @@ figma make deploy --build-dir dist
     const keys = typeof node.getPluginDataKeys === "function" ? node.getPluginDataKeys() : [];
     if (keys.length > 0) {
       const data = {};
-      for (const key of keys) data[key] = node.getPluginData(key);
+      for (const key2 of keys) data[key2] = node.getPluginData(key2);
       props.data = data;
     }
     const linked = node;
@@ -52999,10 +53072,10 @@ figma make deploy --build-dir dist
       props.component = (_e = owner == null ? void 0 : owner.name) != null ? _e : "(unavailable)";
       const settings = {};
       const slots = [];
-      for (const [key, entry] of Object.entries(
+      for (const [key2, entry] of Object.entries(
         node.componentProperties
       )) {
-        const name = humanPropertyName(key);
+        const name = humanPropertyName(key2);
         if ((entry == null ? void 0 : entry.type) === "SLOT" || (entry == null ? void 0 : entry.value) === void 0) {
           slots.push(name);
           continue;
@@ -53307,7 +53380,9 @@ figma make deploy --build-dir dist
         capabilities,
         modules: describeModules(userModules)
       });
-      figma.notify(`${result.replaced ? "Updated" : "Installed"} "${result.module.name}"`);
+      figma.notify(
+        nativeLocale.russian ? `${result.replaced ? "\u041E\u0431\u043D\u043E\u0432\u043B\u0451\u043D" : "\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D"} \u043C\u043E\u0434\u0443\u043B\u044C \xAB${result.module.name}\xBB` : `${result.replaced ? "Updated" : "Installed"} "${result.module.name}"`
+      );
       return __spreadProps(__spreadValues({
         id: result.module.id,
         version: result.module.version,
@@ -53332,7 +53407,9 @@ figma make deploy --build-dir dist
     async remove(id) {
       await removeUserModule(id);
       postToUi({ type: "MODULE_REMOVED", id, modules: describeModules(userModules) });
-      figma.notify(`Removed "${id}"`);
+      figma.notify(
+        nativeLocale.russian ? `\u0423\u0434\u0430\u043B\u0451\u043D \u043C\u043E\u0434\u0443\u043B\u044C \xAB${id}\xBB` : `Removed "${id}"`
+      );
       return { id, removed: true };
     },
     export(id, includeState) {
@@ -53556,6 +53633,15 @@ figma make deploy --build-dir dist
   async function handleUiMessage(msg) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E, _F, _G, _H, _I, _J, _K, _L, _M, _N, _O, _P, _Q, _R, _S, _T, _U, _V, _W, _X, _Y, _Z, __, _$, _aa, _ba, _ca, _da, _ea, _fa, _ga, _ha, _ia, _ja, _ka, _la, _ma, _na, _oa, _pa, _qa, _ra, _sa;
     switch (msg.type) {
+      case "get-ui-locale": {
+        const locale = await nativeLocale.read(figma.clientStorage, msg.preferred);
+        postToUi({ type: "ui-locale", locale });
+        break;
+      }
+      case "set-ui-locale": {
+        if (msg.locale === "ru" || msg.locale === "en") await nativeLocale.select(figma.clientStorage, msg.locale);
+        break;
+      }
       /* ---- design-tokens target ---- */
       case "SCAN_TOKENS": {
         try {
@@ -53655,11 +53741,13 @@ figma make deploy --build-dir dist
       case "GENERATE_TYPOGRAPHY": {
         try {
           const report2 = await generateTypographyVariables(await loadExportOptions());
-          figma.notify(`Created ${report2.created} variables \xB7 bound ${report2.bound} field(s)` + (report2.failed ? ` \xB7 ${report2.failed} failed` : ""));
+          figma.notify(
+            nativeLocale.russian ? `\u0421\u043E\u0437\u0434\u0430\u043D\u043E \u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u044B\u0445: ${report2.created} \xB7 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u043E \u043F\u043E\u043B\u0435\u0439: ${report2.bound}` + (report2.failed ? ` \xB7 \u043E\u0448\u0438\u0431\u043E\u043A: ${report2.failed}` : "") : `Created ${report2.created} variables \xB7 bound ${report2.bound} field(s)` + (report2.failed ? ` \xB7 ${report2.failed} failed` : "")
+          );
           postToUi({ type: "TYPOGRAPHY_GENERATED", report: report2 });
         } catch (err) {
           const message = String((err == null ? void 0 : err.message) || err);
-          figma.notify("Generate failed: " + message);
+          figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u044B\u0435: " : "Generate failed: ") + message);
           postToUi({ type: "TYPOGRAPHY_ERROR", message });
         }
         break;
@@ -53703,14 +53791,14 @@ figma make deploy --build-dir dist
           const report2 = await applyPalette(generatePalette(settings), options);
           await figma.clientStorage.setAsync(PALETTE_SETTINGS_KEY, settings);
           const parts = [];
-          if (options.variables) parts.push(`${report2.created} new \xB7 ${report2.updated} updated variables`);
-          if (report2.themeRoles) parts.push(`${report2.themeRoles} theme roles`);
-          if (report2.swatches) parts.push(`${report2.swatches} swatches`);
-          figma.notify(parts.join(" \xB7 ") || "Nothing selected to generate");
+          if (options.variables) parts.push(nativeLocale.russian ? `\u041F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u044B\u0445 \u0441\u043E\u0437\u0434\u0430\u043D\u043E: ${report2.created} \xB7 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u043E: ${report2.updated}` : `${report2.created} new \xB7 ${report2.updated} updated variables`);
+          if (report2.themeRoles) parts.push(nativeLocale.russian ? `\u0420\u043E\u043B\u0435\u0439 \u0442\u0435\u043C\u044B: ${report2.themeRoles}` : `${report2.themeRoles} theme roles`);
+          if (report2.swatches) parts.push(nativeLocale.russian ? `\u041E\u0431\u0440\u0430\u0437\u0446\u043E\u0432: ${report2.swatches}` : `${report2.swatches} swatches`);
+          figma.notify(parts.join(" \xB7 ") || (nativeLocale.russian ? "\u0414\u043B\u044F \u0433\u0435\u043D\u0435\u0440\u0430\u0446\u0438\u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0432\u044B\u0431\u0440\u0430\u043D\u043E" : "Nothing selected to generate"));
           postToUi({ type: "PALETTE_APPLIED", report: report2 });
         } catch (err) {
           const message = String((err == null ? void 0 : err.message) || err);
-          figma.notify("Palette failed: " + message);
+          figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043F\u0430\u043B\u0438\u0442\u0440\u0443: " : "Palette failed: ") + message);
           postToUi({ type: "PALETTE_ERROR", message });
         }
         break;
@@ -53762,15 +53850,15 @@ figma make deploy --build-dir dist
           remapInventory = null;
           figma.notify(
             [
-              report2.values ? `${report2.values} values` : "",
-              report2.styles ? `${report2.styles} styles` : "",
-              report2.paints ? `${report2.paints} painted places` : ""
-            ].filter(Boolean).join(" \xB7 ") || "Nothing to replace"
+              report2.values ? nativeLocale.russian ? `\u0417\u043D\u0430\u0447\u0435\u043D\u0438\u0439: ${report2.values}` : `${report2.values} values` : "",
+              report2.styles ? nativeLocale.russian ? `\u0421\u0442\u0438\u043B\u0435\u0439: ${report2.styles}` : `${report2.styles} styles` : "",
+              report2.paints ? nativeLocale.russian ? `\u0417\u0430\u043B\u0438\u0432\u043E\u043A: ${report2.paints}` : `${report2.paints} painted places` : ""
+            ].filter(Boolean).join(" \xB7 ") || (nativeLocale.russian ? "\u041D\u0435\u0447\u0435\u0433\u043E \u0437\u0430\u043C\u0435\u043D\u044F\u0442\u044C" : "Nothing to replace")
           );
           postToUi({ type: "REMAP_DIRECT_APPLIED", report: report2, canRevert: hasRemapSnapshot() });
         } catch (err) {
           const message = String((err == null ? void 0 : err.message) || err);
-          figma.notify("Color replacement failed: " + message, { error: true });
+          figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u043C\u0435\u043D\u0438\u0442\u044C \u0446\u0432\u0435\u0442\u0430: " : "Color replacement failed: ") + message, { error: true });
           postToUi({ type: "REMAP_DIRECT_ERROR", message });
         }
         break;
@@ -53826,10 +53914,10 @@ figma make deploy --build-dir dist
           remapInventory = null;
           figma.notify(
             [
-              report2.values ? `${report2.values} values` : "",
-              report2.renamed ? `${report2.renamed} renamed` : "",
-              report2.legacy ? `${report2.legacy} parked in legacy/` : ""
-            ].filter(Boolean).join(" \xB7 ") || "Nothing to write"
+              report2.values ? nativeLocale.russian ? `\u0417\u043D\u0430\u0447\u0435\u043D\u0438\u0439: ${report2.values}` : `${report2.values} values` : "",
+              report2.renamed ? nativeLocale.russian ? `\u041F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u043D\u043E: ${report2.renamed}` : `${report2.renamed} renamed` : "",
+              report2.legacy ? nativeLocale.russian ? `\u041F\u0435\u0440\u0435\u043D\u0435\u0441\u0435\u043D\u043E \u0432 legacy/: ${report2.legacy}` : `${report2.legacy} parked in legacy/` : ""
+            ].filter(Boolean).join(" \xB7 ") || (nativeLocale.russian ? "\u041D\u0435\u0447\u0435\u0433\u043E \u0437\u0430\u043F\u0438\u0441\u044B\u0432\u0430\u0442\u044C" : "Nothing to write")
           );
           postToUi({
             type: "REMAP_APPLIED",
@@ -53844,7 +53932,7 @@ figma make deploy --build-dir dist
           });
         } catch (err) {
           const message = String((err == null ? void 0 : err.message) || err);
-          figma.notify("Remap failed: " + message, { error: true });
+          figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0435\u0440\u0435\u043D\u0430\u0437\u043D\u0430\u0447\u0438\u0442\u044C \u0446\u0432\u0435\u0442\u0430: " : "Remap failed: ") + message, { error: true });
           postToUi({ type: "REMAP_ERROR", message });
         }
         break;
@@ -53853,7 +53941,9 @@ figma make deploy --build-dir dist
         try {
           const report2 = await revertRemap((label3) => postToUi({ type: "REMAP_PROGRESS", label: label3 }));
           remapInventory = null;
-          figma.notify(`Reverted ${report2.values} values` + (report2.names ? ` and ${report2.names} names` : ""));
+          figma.notify(
+            nativeLocale.russian ? `\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0439: ${report2.values}` + (report2.names ? ` \xB7 \u0438\u043C\u0451\u043D: ${report2.names}` : "") : `Reverted ${report2.values} values` + (report2.names ? ` and ${report2.names} names` : "")
+          );
           postToUi({ type: "REMAP_REVERTED", report: report2, canRevert: hasRemapSnapshot() });
         } catch (err) {
           postToUi({ type: "REMAP_ERROR", message: String((err == null ? void 0 : err.message) || err) });
@@ -53880,7 +53970,9 @@ figma make deploy --build-dir dist
           const report2 = msg.type === "REMAP_REBIND_APPLY" ? await applyRebind(plan, rebindOptions, progress2) : await previewRebind(plan, rebindOptions, progress2);
           if (msg.type === "REMAP_REBIND_APPLY") {
             remapInventory = null;
-            figma.notify(`Rebound: ${report2.summary}`);
+            figma.notify(
+              nativeLocale.russian ? `\u041F\u0440\u0438\u0432\u044F\u0437\u043A\u0438 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B: ${russianRebind(report2.counts)}` : `Rebound: ${report2.summary}`
+            );
           }
           postToUi({
             type: msg.type === "REMAP_REBIND_APPLY" ? "REMAP_REBOUND" : "REMAP_REBIND_PLAN",
@@ -53898,7 +53990,9 @@ figma make deploy --build-dir dist
         try {
           const report2 = await revertRebind((label3) => postToUi({ type: "REMAP_PROGRESS", label: label3 }));
           remapInventory = null;
-          figma.notify(`Rebind reverted: ${report2.summary}`);
+          figma.notify(
+            nativeLocale.russian ? `\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043F\u0440\u0438\u0432\u044F\u0437\u043E\u043A \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u044B: ${russianRebind(report2.counts)}` : `Rebind reverted: ${report2.summary}`
+          );
           postToUi({
             type: "REMAP_REBIND_REVERTED",
             counts: report2.counts,
@@ -53920,7 +54014,9 @@ figma make deploy --build-dir dist
           const plan = fromMapping ? planFromMappingFile(parseMappingFile(msg.mapping)) : (await planRemap(msg.source, msg.options, msg.overrides, msg.excluded)).plan;
           postToUi({ type: "REMAP_PROGRESS", label: "drawing the board\u2026" });
           const report2 = await drawRemapBoard(plan, { title: msg.title });
-          figma.notify(report2.rows ? `${report2.section}: ${report2.rows} pairs on this page` : `${report2.section}: nothing moves`);
+          figma.notify(
+            nativeLocale.russian ? `${report2.section}: ${report2.rows ? `\u043F\u0430\u0440 \u043D\u0430 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0435: ${report2.rows}` : "\u043F\u0435\u0440\u0435\u043C\u0435\u0449\u0435\u043D\u0438\u0439 \u043D\u0435\u0442"}` : report2.rows ? `${report2.section}: ${report2.rows} pairs on this page` : `${report2.section}: nothing moves`
+          );
           postToUi(__spreadValues({
             type: "REMAP_BOARD_DRAWN",
             report: report2
@@ -53935,7 +54031,7 @@ figma make deploy --build-dir dist
           const report2 = await unparkLegacyNames();
           remapInventory = null;
           figma.notify(
-            report2.restored ? `Restored ${report2.restored} name(s) from legacy/` : "Nothing of this plugin\u2019s to restore"
+            nativeLocale.russian ? report2.restored ? `\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E \u0438\u043C\u0451\u043D \u0438\u0437 legacy/: ${report2.restored}` : "\u041D\u0435\u0442 \u0438\u043C\u0451\u043D \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F" : report2.restored ? `Restored ${report2.restored} name(s) from legacy/` : "Nothing of this plugin\u2019s to restore"
           );
           postToUi({ type: "REMAP_UNPARKED", report: report2 });
         } catch (err) {
@@ -54629,7 +54725,9 @@ figma make deploy --build-dir dist
           }
           if (!dry) figma.commitUndo();
           const failed2 = made.reduce((total, node) => total + node.failed, 0) + refused.length;
-          figma.notify(dry ? `Would create ${made.length} node(s)` : `Created ${made.length} node(s)`);
+          figma.notify(
+            nativeLocale.russian ? `${dry ? "\u0411\u0443\u0434\u0435\u0442 \u0441\u043E\u0437\u0434\u0430\u043D\u043E \u0443\u0437\u043B\u043E\u0432" : "\u0421\u043E\u0437\u0434\u0430\u043D\u043E \u0443\u0437\u043B\u043E\u0432"}: ${made.length}` : dry ? `Would create ${made.length} node(s)` : `Created ${made.length} node(s)`
+          );
           postToUi(__spreadValues(__spreadProps(__spreadValues({
             type: "NODES_CREATED",
             dryRun: dry
@@ -54639,7 +54737,7 @@ figma make deploy --build-dir dist
           }), refused.length > 0 ? { refused } : {}));
         } catch (error) {
           const message = String((error == null ? void 0 : error.message) || error);
-          figma.notify("Create failed: " + message, { error: true });
+          figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u0443\u0437\u043B\u044B: " : "Create failed: ") + message, { error: true });
           postToUi({ type: "CANVAS_ERROR", command: "NODE_CREATE", message });
         }
         break;
@@ -54688,7 +54786,9 @@ figma make deploy --build-dir dist
           }
           if (!dry) figma.commitUndo();
           const failed2 = reports.filter((report2) => !report2.ok).length;
-          figma.notify(dry ? `Would change ${reports.length} node(s)` : `Changed ${reports.length - failed2} node(s)`);
+          figma.notify(
+            nativeLocale.russian ? dry ? `\u0411\u0443\u0434\u0435\u0442 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u043E \u0443\u0437\u043B\u043E\u0432: ${reports.length}` : `\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u043E \u0443\u0437\u043B\u043E\u0432: ${reports.length - failed2}` : dry ? `Would change ${reports.length} node(s)` : `Changed ${reports.length - failed2} node(s)`
+          );
           const touched = reports.length - failed2;
           postToUi(__spreadProps(__spreadValues({
             type: "NODES_SET",
@@ -54699,7 +54799,7 @@ figma make deploy --build-dir dist
           }));
         } catch (error) {
           const message = String((error == null ? void 0 : error.message) || error);
-          figma.notify("Change failed: " + message, { error: true });
+          figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0443\u0437\u043B\u044B: " : "Change failed: ") + message, { error: true });
           postToUi({ type: "CANVAS_ERROR", command: "NODE_SET", message });
         }
         break;
@@ -54742,7 +54842,7 @@ figma make deploy --build-dir dist
             if (found.length >= limit) return;
             if (types && !types.includes(node.type)) return;
             if (wanted && !node.name.toLowerCase().includes(wanted)) return;
-            if (stamped && !stamped.every(([key, value2]) => node.getPluginData(key) === value2)) return;
+            if (stamped && !stamped.every(([key2, value2]) => node.getPluginData(key2) === value2)) return;
             found.push(node);
           });
           postToUi({
@@ -54848,7 +54948,9 @@ figma make deploy --build-dir dist
           }
           if (!dry) figma.commitUndo();
           const failed2 = reports.filter((report2) => !report2.ok).length;
-          figma.notify(dry ? `Would copy ${reports.length} node(s)` : `Copied ${reports.length - failed2} node(s)`);
+          figma.notify(
+            nativeLocale.russian ? dry ? `\u0411\u0443\u0434\u0435\u0442 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E \u0443\u0437\u043B\u043E\u0432: ${reports.length}` : `\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E \u0443\u0437\u043B\u043E\u0432: ${reports.length - failed2}` : dry ? `Would copy ${reports.length} node(s)` : `Copied ${reports.length - failed2} node(s)`
+          );
           const made = reports.length - failed2;
           postToUi(__spreadProps(__spreadValues({
             type: "NODES_CLONED",
@@ -54859,7 +54961,7 @@ figma make deploy --build-dir dist
           }));
         } catch (error) {
           const message = String((error == null ? void 0 : error.message) || error);
-          figma.notify("Copy failed: " + message, { error: true });
+          figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0443\u0437\u043B\u044B: " : "Copy failed: ") + message, { error: true });
           postToUi({ type: "CANVAS_ERROR", command: "NODE_CLONE", message });
         }
         break;
@@ -54919,7 +55021,9 @@ figma make deploy --build-dir dist
             );
             const report3 = await applyProps(group2, plan.steps, false);
             figma.commitUndo();
-            figma.notify(`${radial ? "Radial" : "Linear"} repeat \xD7${count2}`);
+            figma.notify(
+              nativeLocale.russian ? `${radial ? "\u0420\u0430\u0434\u0438\u0430\u043B\u044C\u043D\u044B\u0439" : "\u041B\u0438\u043D\u0435\u0439\u043D\u044B\u0439"} \u043F\u043E\u0432\u0442\u043E\u0440 \xD7${count2}` : `${radial ? "Radial" : "Linear"} repeat \xD7${count2}`
+            );
             postToUi({
               type: "NODES_GROUPED",
               as,
@@ -54949,7 +55053,9 @@ figma make deploy --build-dir dist
             }
             figma.commitUndo();
             const wrong = freed.filter((one) => one.ok === false).length;
-            figma.notify(wrong > 0 ? `${wrong} could not be detached` : `Detached ${freed.length}`);
+            figma.notify(
+              nativeLocale.russian ? wrong > 0 ? `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u0441\u043E\u0435\u0434\u0438\u043D\u0438\u0442\u044C: ${wrong}` : `\u041E\u0442\u0441\u043E\u0435\u0434\u0438\u043D\u0435\u043D\u043E: ${freed.length}` : wrong > 0 ? `${wrong} could not be detached` : `Detached ${freed.length}`
+            );
             postToUi({ type: "NODES_GROUPED", as, failed: wrong, nodes: freed });
             break;
           }
@@ -54971,7 +55077,9 @@ figma make deploy --build-dir dist
             }
             figma.commitUndo();
             const wrong = outlined.filter((one) => one.ok === false).length;
-            figma.notify(wrong > 0 ? `${wrong} could not be outlined` : `Outlined ${outlined.length}`);
+            figma.notify(
+              nativeLocale.russian ? wrong > 0 ? `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0435\u0440\u0435\u0432\u0435\u0441\u0442\u0438 \u0432 \u043A\u043E\u043D\u0442\u0443\u0440\u044B: ${wrong}` : `\u041F\u0435\u0440\u0435\u0432\u0435\u0434\u0435\u043D\u043E \u0432 \u043A\u043E\u043D\u0442\u0443\u0440\u044B: ${outlined.length}` : wrong > 0 ? `${wrong} could not be outlined` : `Outlined ${outlined.length}`
+            );
             postToUi({ type: "NODES_GROUPED", as, failed: wrong, nodes: outlined });
             break;
           }
@@ -54982,7 +55090,9 @@ figma make deploy --build-dir dist
             }
             const released = figma.ungroup(nodes[0]);
             figma.commitUndo();
-            figma.notify(`Released ${released.length} node(s)`);
+            figma.notify(
+              nativeLocale.russian ? `\u0420\u0430\u0437\u0433\u0440\u0443\u043F\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E \u0443\u0437\u043B\u043E\u0432: ${released.length}` : `Released ${released.length} node(s)`
+            );
             postToUi({
               type: "NODES_GROUPED",
               as,
@@ -55018,7 +55128,9 @@ figma make deploy --build-dir dist
           }
           const report2 = await applyProps(made, plan.steps, false);
           figma.commitUndo();
-          figma.notify(`${as[0].toUpperCase()}${as.slice(1)}: ${made.name}`);
+          figma.notify(
+            nativeLocale.russian ? `${groupNotice(as)}: ${made.name}` : `${as[0].toUpperCase()}${as.slice(1)}: ${made.name}`
+          );
           postToUi({
             type: "NODES_GROUPED",
             as,
@@ -55029,7 +55141,7 @@ figma make deploy --build-dir dist
           });
         } catch (error) {
           const message = String((error == null ? void 0 : error.message) || error);
-          figma.notify("Group failed: " + message, { error: true });
+          figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u0433\u0440\u0443\u043F\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0443\u0437\u043B\u044B: " : "Group failed: ") + message, { error: true });
           postToUi({ type: "CANVAS_ERROR", command: "NODE_GROUP", message });
         }
         break;
@@ -55117,7 +55229,9 @@ figma make deploy --build-dir dist
           const applied = result && plan.steps.length > 0 ? await applyProps(result, plan.steps, false) : null;
           figma.commitUndo();
           const failed2 = reports.filter((report2) => !report2.ok).length;
-          figma.notify(set ? `Variant set: ${set.name}` : `${made.length} component(s)`);
+          figma.notify(
+            nativeLocale.russian ? set ? `\u041D\u0430\u0431\u043E\u0440 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432: ${set.name}` : `\u041A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442\u043E\u0432: ${made.length}` : set ? `Variant set: ${set.name}` : `${made.length} component(s)`
+          );
           postToUi(__spreadValues(__spreadProps(__spreadValues({
             type: "COMPONENTS_MADE",
             as,
@@ -55147,7 +55261,7 @@ figma make deploy --build-dir dist
           }), applied ? { applied: applied.applied } : {}));
         } catch (error) {
           const message = String((error == null ? void 0 : error.message) || error);
-          figma.notify("Component failed: " + message, { error: true });
+          figma.notify((nativeLocale.russian ? "\u041E\u0448\u0438\u0431\u043A\u0430 \u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442\u0430: " : "Component failed: ") + message, { error: true });
           postToUi({ type: "CANVAS_ERROR", command: "COMPONENT_MAKE", message });
         }
         break;
@@ -55177,7 +55291,7 @@ figma make deploy --build-dir dist
                 }
                 const before = Object.keys(definitionsOf(owner));
                 const slot = owner.createSlot();
-                const made = Object.keys(definitionsOf(owner)).find((key) => !before.includes(key));
+                const made = Object.keys(definitionsOf(owner)).find((key2) => !before.includes(key2));
                 if (!made) throw new Error("the slot was created but Figma reported no property for it");
                 full = owner.editComponentProperty(made, __spreadValues(__spreadValues({
                   name: entry.name
@@ -55198,42 +55312,42 @@ figma make deploy --build-dir dist
             }
           }
           for (const entry of plan.edit) {
-            const key = propertyKey(owner, entry.name);
-            if (!key) {
+            const key2 = propertyKey(owner, entry.name);
+            if (!key2) {
               done.push({ edited: entry.name, ok: false, error: noSuchProperty(owner, entry.name) });
               continue;
             }
             try {
-              const full = owner.editComponentProperty(key, __spreadValues(__spreadValues(__spreadValues({}, entry.rename ? { name: entry.rename } : {}), entry.default === void 0 ? {} : { defaultValue: entry.default }), entry.preferred ? { preferredValues: await preferredValues(entry.preferred) } : {}));
+              const full = owner.editComponentProperty(key2, __spreadValues(__spreadValues(__spreadValues({}, entry.rename ? { name: entry.rename } : {}), entry.default === void 0 ? {} : { defaultValue: entry.default }), entry.preferred ? { preferredValues: await preferredValues(entry.preferred) } : {}));
               done.push({ edited: full });
             } catch (error) {
               done.push({ edited: entry.name, ok: false, error: String((error == null ? void 0 : error.message) || error) });
             }
           }
           for (const name of plan.remove) {
-            const key = propertyKey(owner, name);
-            if (!key) {
+            const key2 = propertyKey(owner, name);
+            if (!key2) {
               done.push({ removed: name, ok: false, error: noSuchProperty(owner, name) });
               continue;
             }
-            const wasSlot = ((_y = definitionsOf(owner)[key]) == null ? void 0 : _y.type) === "SLOT";
+            const wasSlot = ((_y = definitionsOf(owner)[key2]) == null ? void 0 : _y.type) === "SLOT";
             try {
-              owner.deleteComponentProperty(key);
-              done.push(__spreadValues({ removed: key }, wasSlot ? { note: "the slot's own layer stays on the canvas" } : {}));
+              owner.deleteComponentProperty(key2);
+              done.push(__spreadValues({ removed: key2 }, wasSlot ? { note: "the slot's own layer stays on the canvas" } : {}));
             } catch (error) {
               done.push({ removed: name, ok: false, error: String((error == null ? void 0 : error.message) || error) });
             }
           }
           for (const entry of plan.bind) {
             const definitions = definitionsOf(owner);
-            const key = Object.keys(definitions).find(
+            const key2 = Object.keys(definitions).find(
               (candidate) => candidate === entry.property || humanPropertyName(candidate) === entry.property
             );
-            if (!key) {
+            if (!key2) {
               done.push({ bound: entry.property, ok: false, error: `no such property on ${owner.name}` });
               continue;
             }
-            bindings.push({ node: entry.node, property: key, type: definitions[key].type });
+            bindings.push({ node: entry.node, property: key2, type: definitions[key2].type });
           }
           for (const entry of bindings) {
             const field = bindingField(entry.type);
@@ -55256,7 +55370,9 @@ figma make deploy --build-dir dist
           }
           figma.commitUndo();
           const failed2 = done.filter((one) => one.ok === false).length;
-          figma.notify(failed2 > 0 ? `${failed2} of ${done.length} failed` : `${done.length} change(s)`);
+          figma.notify(
+            nativeLocale.russian ? failed2 > 0 ? `\u041E\u0448\u0438\u0431\u043E\u043A: ${failed2} \u0438\u0437 ${done.length}` : `\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439: ${done.length}` : failed2 > 0 ? `${failed2} of ${done.length} failed` : `${done.length} change(s)`
+          );
           postToUi({
             type: "COMPONENT_PROPERTIES",
             component: { id: owner.id, name: owner.name },
@@ -55266,7 +55382,7 @@ figma make deploy --build-dir dist
           });
         } catch (error) {
           const message = String((error == null ? void 0 : error.message) || error);
-          figma.notify("Property failed: " + message, { error: true });
+          figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u0432\u043E\u0439\u0441\u0442\u0432\u043E: " : "Property failed: ") + message, { error: true });
           postToUi({ type: "CANVAS_ERROR", command: "COMPONENT_PROPERTY", message });
         }
         break;
@@ -55690,7 +55806,7 @@ figma make deploy --build-dir dist
               const entry = (_a2 = used.get(id)) != null ? _a2 : { kind: shaderKind, nodes: [], keys: /* @__PURE__ */ new Set(), meta: {} };
               if (entry.nodes.length < 10) entry.nodes.push(`${node.name} (${node.id})`);
               if (properties && typeof properties === "object") {
-                for (const key of Object.keys(properties)) entry.keys.add(key);
+                for (const key2 of Object.keys(properties)) entry.keys.add(key2);
               }
               if (metadata && typeof metadata === "object") {
                 Object.assign(entry.meta, metadata);
@@ -55880,7 +55996,9 @@ figma make deploy --build-dir dist
             }
           }
           figma.commitUndo();
-          figma.notify(`${existing ? "Updated" : "Created"} style "${style.name}"`);
+          figma.notify(
+            nativeLocale.russian ? `${existing ? "\u041E\u0431\u043D\u043E\u0432\u043B\u0451\u043D" : "\u0421\u043E\u0437\u0434\u0430\u043D"} \u0441\u0442\u0438\u043B\u044C \xAB${style.name}\xBB` : `${existing ? "Updated" : "Created"} style "${style.name}"`
+          );
           postToUi({
             type: "STYLE_MADE",
             updated: existing !== null,
@@ -55894,7 +56012,7 @@ figma make deploy --build-dir dist
           });
         } catch (error) {
           const message = String((error == null ? void 0 : error.message) || error);
-          figma.notify("Style failed: " + message, { error: true });
+          figma.notify((nativeLocale.russian ? "\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0442\u0438\u043B\u044F: " : "Style failed: ") + message, { error: true });
           postToUi({ type: "CANVAS_ERROR", command: "STYLE_MAKE", message });
         }
         break;
@@ -55914,7 +56032,9 @@ figma make deploy --build-dir dist
           const name = style.name;
           style.remove();
           figma.commitUndo();
-          figma.notify(`Removed style "${name}"`);
+          figma.notify(
+            nativeLocale.russian ? `\u0423\u0434\u0430\u043B\u0451\u043D \u0441\u0442\u0438\u043B\u044C \xAB${name}\xBB` : `Removed style "${name}"`
+          );
           postToUi({ type: "STYLE_REMOVED", name, kind });
         } catch (error) {
           const message = String((error == null ? void 0 : error.message) || error);
@@ -56026,7 +56146,9 @@ figma make deploy --build-dir dist
           const before = page.flowStartingPoints.map((point2) => point2.name);
           page.flowStartingPoints = points;
           figma.commitUndo();
-          figma.notify(points.length === 0 ? "Starting points cleared" : `${points.length} starting point(s)`);
+          figma.notify(
+            nativeLocale.russian ? points.length === 0 ? "\u041D\u0430\u0447\u0430\u043B\u044C\u043D\u044B\u0435 \u0442\u043E\u0447\u043A\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u044B" : `\u041D\u0430\u0447\u0430\u043B\u044C\u043D\u044B\u0445 \u0442\u043E\u0447\u0435\u043A: ${points.length}` : points.length === 0 ? "Starting points cleared" : `${points.length} starting point(s)`
+          );
           postToUi({
             type: "FLOWS",
             page: { id: page.id, name: page.name },
@@ -56074,7 +56196,9 @@ figma make deploy --build-dir dist
         if (msg.divider !== true) page.name = name;
         if (msg.activate === true) await figma.setCurrentPageAsync(page);
         figma.commitUndo();
-        figma.notify(msg.divider === true ? "Page divider created" : `Page "${page.name}" created`);
+        figma.notify(
+          nativeLocale.russian ? msg.divider === true ? "\u0420\u0430\u0437\u0434\u0435\u043B\u0438\u0442\u0435\u043B\u044C \u0441\u0442\u0440\u0430\u043D\u0438\u0446 \u0441\u043E\u0437\u0434\u0430\u043D" : `\u0421\u043E\u0437\u0434\u0430\u043D\u0430 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \xAB${page.name}\xBB` : msg.divider === true ? "Page divider created" : `Page "${page.name}" created`
+        );
         postToUi({
           type: "PAGE_CREATED",
           page: __spreadValues({ id: page.id, name: page.name }, page.isPageDivider ? { divider: true } : {}),
@@ -56129,7 +56253,9 @@ figma make deploy --build-dir dist
       }
       case "UNDO": {
         figma.triggerUndo();
-        figma.notify("Undone");
+        figma.notify(
+          nativeLocale.russian ? "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u043E" : "Undone"
+        );
         postToUi({ type: "UNDONE" });
         break;
       }
@@ -56228,9 +56354,9 @@ figma make deploy --build-dir dist
       case "STORAGE_KEYS": {
         const keys = await figma.clientStorage.keysAsync();
         const rows = [];
-        for (const key of keys.sort()) {
-          const value2 = await figma.clientStorage.getAsync(key);
-          rows.push({ key, bytes: value2 === void 0 ? 0 : (_Q = (_P = JSON.stringify(value2)) == null ? void 0 : _P.length) != null ? _Q : 0 });
+        for (const key2 of keys.sort()) {
+          const value2 = await figma.clientStorage.getAsync(key2);
+          rows.push({ key: key2, bytes: value2 === void 0 ? 0 : (_Q = (_P = JSON.stringify(value2)) == null ? void 0 : _P.length) != null ? _Q : 0 });
         }
         postToUi({ type: "STORAGE_KEYS", keys: rows });
         break;
@@ -56242,12 +56368,12 @@ figma make deploy --build-dir dist
           break;
         }
         const known = new Set(await figma.clientStorage.keysAsync());
-        const missing = keys.filter((key) => !known.has(key));
+        const missing = keys.filter((key2) => !known.has(key2));
         if (missing.length > 0) {
           refuse("STORAGE_REMOVE", `no such key: ${missing.join(", ")}`);
           break;
         }
-        for (const key of keys) await figma.clientStorage.deleteAsync(key);
+        for (const key2 of keys) await figma.clientStorage.deleteAsync(key2);
         if (keys.includes(MODULES_KEY)) await loadUserModules();
         postToUi({ type: "STORAGE_REMOVED", keys });
         break;
@@ -56459,7 +56585,9 @@ figma make deploy --build-dir dist
             (sum, row) => sum + row.done.filter((entry) => entry.ok === false).length,
             0
           );
-          figma.notify(failed2 > 0 ? `${failed2} link(s) refused` : `Links on ${rows.length} node(s)`);
+          figma.notify(
+            nativeLocale.russian ? failed2 > 0 ? `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0441\u0441\u044B\u043B\u043E\u043A: ${failed2}` : `\u0423\u0437\u043B\u043E\u0432 \u0441\u043E \u0441\u0441\u044B\u043B\u043A\u0430\u043C\u0438: ${rows.length}` : failed2 > 0 ? `${failed2} link(s) refused` : `Links on ${rows.length} node(s)`
+          );
           postToUi({ type: "DEV_LINKS_SET", failed: failed2, nodes: rows });
         } catch (error) {
           postToUi({ type: "CANVAS_ERROR", command: "DEV_LINK_SET", message: String((error == null ? void 0 : error.message) || error) });
@@ -56521,7 +56649,9 @@ figma make deploy --build-dir dist
           }
           figma.commitUndo();
           const failed2 = rows.filter((row) => row.ok === false).length;
-          figma.notify(failed2 > 0 ? `${failed2} node(s) refused the note` : clearing ? `Cleared ${rows.length}` : `Annotated ${rows.length}`);
+          figma.notify(
+            nativeLocale.russian ? failed2 > 0 ? `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0437\u0430\u043C\u0435\u0442\u043A\u0443 \u043A \u0443\u0437\u043B\u0430\u043C: ${failed2}` : clearing ? `\u0423\u0434\u0430\u043B\u0435\u043D\u043E \u0437\u0430\u043C\u0435\u0442\u043E\u043A: ${rows.length}` : `\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E \u0437\u0430\u043C\u0435\u0442\u043E\u043A: ${rows.length}` : failed2 > 0 ? `${failed2} node(s) refused the note` : clearing ? `Cleared ${rows.length}` : `Annotated ${rows.length}`
+          );
           postToUi({ type: "ANNOTATED", cleared: clearing, failed: failed2, nodes: rows });
         } catch (error) {
           postToUi({ type: "CANVAS_ERROR", command: "ANNOTATE", message: String((error == null ? void 0 : error.message) || error) });
@@ -56539,8 +56669,8 @@ figma make deploy --build-dir dist
           const known = await figma.annotations.getAnnotationCategoriesAsync();
           const find = (wanted) => {
             var _a2;
-            const key = typeof wanted === "string" ? wanted.trim() : "";
-            const hit = (_a2 = known.find((one) => one.id === key)) != null ? _a2 : known.find((one) => one.label.toLowerCase() === key.toLowerCase());
+            const key2 = typeof wanted === "string" ? wanted.trim() : "";
+            const hit = (_a2 = known.find((one) => one.id === key2)) != null ? _a2 : known.find((one) => one.label.toLowerCase() === key2.toLowerCase());
             if (!hit) throw new Error(`no category ${JSON.stringify(wanted)} \u2014 this file has: ${known.map((one) => one.label).join(", ") || "(none)"}`);
             return hit;
           };
@@ -56660,7 +56790,9 @@ figma make deploy --build-dir dist
           }
           figma.commitUndo();
           const failed2 = done.filter((entry) => entry.ok === false).length;
-          figma.notify(failed2 > 0 ? `${failed2} measurement(s) refused` : `${done.length} measurement(s)`);
+          figma.notify(
+            nativeLocale.russian ? failed2 > 0 ? `\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0438\u0437\u043C\u0435\u0440\u0435\u043D\u0438\u0439: ${failed2}` : `\u0418\u0437\u043C\u0435\u0440\u0435\u043D\u0438\u0439: ${done.length}` : failed2 > 0 ? `${failed2} measurement(s) refused` : `${done.length} measurement(s)`
+          );
           postToUi({ type: "MEASUREMENTS_SET", failed: failed2, done, total: page.getMeasurements().length });
         } catch (error) {
           postToUi({ type: "CANVAS_ERROR", command: "MEASURE_SET", message: String((error == null ? void 0 : error.message) || error) });
@@ -56721,7 +56853,9 @@ figma make deploy --build-dir dist
             }, diverged.length > 0 ? { diverged } : {}), dropped.length > 0 ? { dropped } : {}), failed2.length > 0 ? { failed: failed2 } : {}), notValues.length > 0 ? { notValues } : {}), msg.keep === true ? { copy: copy.id } : {}));
           }
           const broken = reports.filter((one) => one.ok === false).length;
-          figma.notify(broken > 0 ? `${broken} of ${reports.length} did not survive` : `${reports.length} survived the round trip`);
+          figma.notify(
+            nativeLocale.russian ? broken > 0 ? `\u041D\u0435 \u043F\u0440\u043E\u0448\u043B\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443: ${broken} \u0438\u0437 ${reports.length}` : `\u041F\u0440\u043E\u0448\u043B\u0438 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443 \u043F\u043E\u0441\u043B\u0435 \u0437\u0430\u043F\u0438\u0441\u0438 \u0438 \u0447\u0442\u0435\u043D\u0438\u044F: ${reports.length}` : broken > 0 ? `${broken} of ${reports.length} did not survive` : `${reports.length} survived the round trip`
+          );
           postToUi({ type: "ROUNDTRIP", checked: reports.length, broken, nodes: reports });
         } catch (error) {
           postToUi({ type: "CANVAS_ERROR", command: "NODE_ROUNDTRIP", message: String((error == null ? void 0 : error.message) || error) });
@@ -56838,18 +56972,18 @@ figma make deploy --build-dir dist
             const missing = [];
             let spec = withImages(row.spec, (hash) => figma.getImageByHash(hash) ? { hash } : images[hash] ? { bytes: images[hash] } : (missing.push(hash), null));
             const unavailable = [];
-            for (const key of instanceKeysIn(spec)) {
-              if (componentImports.has(key)) continue;
+            for (const key2 of instanceKeysIn(spec)) {
+              if (componentImports.has(key2)) continue;
               try {
-                await withCeiling(figma.importComponentByKeyAsync(key), 2e4, `importing component ${key.slice(0, 8)}\u2026`);
-                componentImports.set(key, null);
+                await withCeiling(figma.importComponentByKeyAsync(key2), 2e4, `importing component ${key2.slice(0, 8)}\u2026`);
+                componentImports.set(key2, null);
               } catch (error) {
-                componentImports.set(key, String((error == null ? void 0 : error.message) || error));
+                componentImports.set(key2, String((error == null ? void 0 : error.message) || error));
               }
             }
-            spec = withoutInstances(spec, (key) => {
+            spec = withoutInstances(spec, (key2) => {
               var _a2;
-              return (_a2 = componentImports.get(key)) != null ? _a2 : null;
+              return (_a2 = componentImports.get(key2)) != null ? _a2 : null;
             }, unavailable);
             const problems = [];
             const plan = planCreate(spec, "spec", problems);
@@ -56947,7 +57081,9 @@ figma make deploy --build-dir dist
             replace: msg.replace === true,
             allowDowngrade: msg.allowDowngrade === true
           });
-          figma.notify(`${result.replaced ? "Updated" : "Installed"} "${result.module.name}"`);
+          figma.notify(
+            nativeLocale.russian ? `${result.replaced ? "\u041E\u0431\u043D\u043E\u0432\u043B\u0451\u043D" : "\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D"} \u043C\u043E\u0434\u0443\u043B\u044C \xAB${result.module.name}\xBB` : `${result.replaced ? "Updated" : "Installed"} "${result.module.name}"`
+          );
           postToUi({
             type: "MODULE_INSTALLED",
             id: result.module.id,
@@ -56957,11 +57093,14 @@ figma make deploy --build-dir dist
           });
         } catch (error) {
           if (error instanceof ModuleValidationError) {
-            figma.notify(`Module refused: ${error.problems.length} problem(s)`, { error: true });
+            figma.notify(
+              nativeLocale.russian ? `\u041C\u043E\u0434\u0443\u043B\u044C \u043E\u0442\u043A\u043B\u043E\u043D\u0451\u043D \xB7 \u043F\u0440\u043E\u0431\u043B\u0435\u043C: ${error.problems.length}` : `Module refused: ${error.problems.length} problem(s)`,
+              { error: true }
+            );
             postToUi({ type: "MODULE_REJECTED", problems: error.problems });
           } else {
             const message = String((error == null ? void 0 : error.message) || error);
-            figma.notify("Install failed: " + message, { error: true });
+            figma.notify((nativeLocale.russian ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043C\u043E\u0434\u0443\u043B\u044C: " : "Install failed: ") + message, { error: true });
             postToUi({ type: "MODULE_ERROR", message });
           }
         }
@@ -56970,7 +57109,9 @@ figma make deploy --build-dir dist
       case "MODULE_REMOVE": {
         try {
           await removeUserModule(msg.id);
-          figma.notify(`Removed "${msg.id}"`);
+          figma.notify(
+            nativeLocale.russian ? `\u0423\u0434\u0430\u043B\u0451\u043D \u043C\u043E\u0434\u0443\u043B\u044C \xAB${msg.id}\xBB` : `Removed "${msg.id}"`
+          );
           postToUi({ type: "MODULE_REMOVED", id: msg.id, modules: describeModules(userModules) });
         } catch (error) {
           refuse("MODULE_REMOVE", String((error == null ? void 0 : error.message) || error));
@@ -57070,7 +57211,10 @@ figma make deploy --build-dir dist
           if (report2.error) figma.notify(`${block3.label}: ${report2.error}`, { error: true });
         } catch (error) {
           const message = String((error == null ? void 0 : error.message) || error);
-          figma.notify(`${block3.label} failed: ${message}`, { error: true });
+          figma.notify(
+            nativeLocale.russian ? `${block3.label} \u2014 \u043E\u0448\u0438\u0431\u043A\u0430: ${message}` : `${block3.label} failed: ${message}`,
+            { error: true }
+          );
           postToUi({ type: "MODULE_ERROR", message });
         }
         break;
@@ -57105,7 +57249,7 @@ figma make deploy --build-dir dist
           const report2 = await generateDesignKit(colorVariables);
           postToUi({ type: "KIT_GENERATED", report: report2 });
           figma.notify(
-            `Kit: ${report2.components} components, ${report2.variants} variants` + (report2.slots > 0 ? `, ${report2.slots} slots` : "") + (report2.bound > 0 ? ` \u2014 ${report2.bound} bound to tokens` : " \u2014 no matching tokens, using defaults")
+            nativeLocale.russian ? `\u041D\u0430\u0431\u043E\u0440: \u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442\u043E\u0432 \u2014 ${report2.components}, \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432 \u2014 ${report2.variants}` + (report2.slots > 0 ? `, \u0441\u043B\u043E\u0442\u043E\u0432 \u2014 ${report2.slots}` : "") + (report2.bound > 0 ? ` \xB7 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D\u043E \u043A \u0442\u043E\u043A\u0435\u043D\u0430\u043C: ${report2.bound}` : " \xB7 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u0442\u043E\u043A\u0435\u043D\u043E\u0432 \u043D\u0435\u0442, \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u044B \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E") : `Kit: ${report2.components} components, ${report2.variants} variants` + (report2.slots > 0 ? `, ${report2.slots} slots` : "") + (report2.bound > 0 ? ` \u2014 ${report2.bound} bound to tokens` : " \u2014 no matching tokens, using defaults")
           );
         } catch (error) {
           postToUi({ type: "KIT_ERROR", message: error instanceof Error ? error.message : String(error) });
@@ -57126,7 +57270,7 @@ figma make deploy --build-dir dist
             overflows: result.overflows.map(({ nodeId, nodeName, expected, actual }) => ({ nodeId, nodeName, expected, actual }))
           });
           figma.notify(
-            `Translations: ${result.applied.length} applied, ${result.skipped.length} skipped` + (result.overflows.length > 0 ? `, ${result.overflows.length} overflow(s)` : "")
+            nativeLocale.russian ? `\u041F\u0435\u0440\u0435\u0432\u043E\u0434\u044B: \u043F\u0440\u0438\u043C\u0435\u043D\u0435\u043D\u043E \u2014 ${result.applied.length}, \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043E \u2014 ${result.skipped.length}` + (result.overflows.length > 0 ? `, \u043D\u0435 \u043F\u043E\u043C\u0435\u0441\u0442\u0438\u043B\u043E\u0441\u044C \u2014 ${result.overflows.length}` : "") : `Translations: ${result.applied.length} applied, ${result.skipped.length} skipped` + (result.overflows.length > 0 ? `, ${result.overflows.length} overflow(s)` : "")
           );
         } catch (error) {
           postToUi({
@@ -57175,7 +57319,7 @@ figma make deploy --build-dir dist
           const manualAssets = modules2.templates ? collectManualAssets(nodes) : [];
           if (manualAssets.length > 0) {
             figma.notify(
-              `${manualAssets.length} video(s): Figma API can't export them \u2014 attach in the plugin panel, or Dev Mode (Shift+D) \u2192 Assets \u2192 Download`,
+              nativeLocale.russian ? `\u0412\u0438\u0434\u0435\u043E: ${manualAssets.length}. Figma API \u043D\u0435 \u043F\u043E\u0437\u0432\u043E\u043B\u044F\u0435\u0442 \u0438\u0445 \u044D\u043A\u0441\u043F\u043E\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C. \u041F\u0440\u0438\u043A\u0440\u0435\u043F\u0438\u0442\u0435 \u0438\u0445 \u0432 \u043F\u0430\u043D\u0435\u043B\u0438 \u043F\u043B\u0430\u0433\u0438\u043D\u0430 \u0438\u043B\u0438 \u0441\u043A\u0430\u0447\u0430\u0439\u0442\u0435 \u0432 Dev Mode (Shift+D) \u2192 Assets \u2192 Download` : `${manualAssets.length} video(s): Figma API can't export them \u2014 attach in the plugin panel, or Dev Mode (Shift+D) \u2192 Assets \u2192 Download`,
               { timeout: 8e3 }
             );
           }
@@ -57254,8 +57398,8 @@ figma make deploy --build-dir dist
             const startScene = startRootId ? sceneNodesById.get(startRootId) : void 0;
             const windowSize = startScene && "width" in startScene ? { width: startScene.width, height: startScene.height } : { width: 1024, height: 768 };
             const bootstrapTokensCss = files["static/css/bootstrap-tokens.css"];
-            for (const key of Object.keys(files)) {
-              if (key.startsWith("templates/") || key.startsWith("static/")) delete files[key];
+            for (const key2 of Object.keys(files)) {
+              if (key2.startsWith("templates/") || key2.startsWith("static/")) delete files[key2];
             }
             const tauri = buildTauriExportTree({
               project,
@@ -57451,7 +57595,10 @@ figma make deploy --build-dir dist
       if (!first && fresh.length > 0) {
         const last = fresh[fresh.length - 1];
         const what = last.kind === "request" ? "asks" : "wrote";
-        figma.notify(fresh.length === 1 ? `\u2709 ${last.from.name} ${what}: ${last.text.slice(0, 80)}` : `\u2709 ${fresh.length} new messages in this file`, { timeout: 6e3 });
+        figma.notify(
+          nativeLocale.russian ? fresh.length === 1 ? `\u2709 ${last.from.name} ${last.kind === "request" ? "\u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u0442" : "\u043F\u0438\u0448\u0435\u0442"}: ${last.text.slice(0, 80)}` : `\u2709 \u041D\u043E\u0432\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u0432 \u0444\u0430\u0439\u043B\u0435: ${fresh.length}` : fresh.length === 1 ? `\u2709 ${last.from.name} ${what}: ${last.text.slice(0, 80)}` : `\u2709 ${fresh.length} new messages in this file`,
+          { timeout: 6e3 }
+        );
       }
       first = false;
     };

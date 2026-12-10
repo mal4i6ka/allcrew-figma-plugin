@@ -47,6 +47,11 @@ function render(items: unknown[]): { list: string; to: string } {
   const code = [...helpers, 'mailAgo', 'mailLeft', 'mailName', 'mailRenderTo', 'mailRender'].map(lift).join('\n') + '\nmailRender()'
   runInNewContext(code, {
     document: { getElementById: element },
+    uiLocale: {
+      text: (value: string) => value,
+      format: (template: string, values: Record<string, string>) =>
+        template.replace(/\{(\w+)\}/g, (_, key: string) => values[key]),
+    },
     MAIL: { me: { address: 'user:1', agent: 'agent:1', name: 'Me' }, people: [], items, now: Date.now() },
     MAIL_FILTER: 'all',
     MAIL_LABEL: 'Messages',

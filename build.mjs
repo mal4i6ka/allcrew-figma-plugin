@@ -41,6 +41,10 @@ const EMBEDS = [
 
 async function copyUi() {
   let ui = readFileSync("ui.html", "utf8");
+  const localeMarker = "'__ALLCREW_UI_RU__'";
+  if (ui.split(localeMarker).length !== 2) throw new Error("Expected one Russian UI catalog marker");
+  const russian = JSON.parse(readFileSync("ui-ru.json", "utf8"));
+  ui = ui.replace(localeMarker, () => JSON.stringify(russian).replace(/</g, "\\u003c"));
   for (const entry of EMBEDS) {
     if (!ui.includes(entry.marker)) {
       throw new Error(`ui.html no longer contains ${entry.marker} — the ${entry.file} download would ship empty`);

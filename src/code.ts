@@ -194,6 +194,7 @@ import { runModuleCommand } from './modules/run.ts'
 import { beginRecording, endRecording } from './agent/ui-post.ts'
 import { identity, mayDecide, type MailItem } from './mail/mailbox.ts'
 import { ackMail, decideMail, mailMe, mailView, sendMail, watchMail } from './mail/store.ts'
+import { nativeLocale, quickProblem, russianRebind, groupNotice } from './native-notices.ts'
 
 /* ------------------------------------------------------------------ types */
 
@@ -207,6 +208,8 @@ export interface ExportModules {
 }
 
 type PluginMessage =
+  | { type: 'get-ui-locale'; preferred?: 'ru' | 'en' }
+  | { type: 'set-ui-locale'; locale: 'ru' | 'en' }
   | { type: 'READ_VARIABLES' }
   | { type: 'EMIT_TOKENS' }
   | { type: 'EMIT_DJANGO'; cssFile: string; scope?: ExportScope }
@@ -1771,6 +1774,8 @@ const panelReady = new Promise<void>((resolve) => {
 })
 setPanelUp(false)
 
+if (figma.mode !== 'textreview') void nativeLocale.read(figma.clientStorage)
+
 if (figma.mode === 'textreview') {
   // The headless reviewer Figma runs beside the open file: no panel, no channel — it answers
   // "what is wrong with this text" from the rules in storage, and leaves a note of what it
@@ -1849,7 +1854,7 @@ if (figma.mode === 'textreview') {
     if (key === 'command') result.setSuggestions(suggestCommands(UI_COMMANDS, query))
     else {
       const parsed = parseQuickParams(query)
-      if ('problem' in parsed) result.setError(parsed.problem)
+      if ('problem' in parsed) result.setError(quickProblem(parsed.problem))
       else result.setSuggestions([])
     }
   })
@@ -1871,13 +1876,17 @@ function openPanel(): void {
 /** A panel command run from quick actions: the same handler a click reaches, then a toast. */
 async function runQuickAction(command: string, raw: unknown): Promise<void> {
   const known = UI_COMMANDS.find((one) => one.name === command)
+  await nativeLocale.read(figma.clientStorage)
   const parsed = parseQuickParams(raw)
   if (!known || known.access === 'deny') {
-    figma.notify(`No command ${command}`, { error: true })
+    figma.notify(
+      nativeLocale.russian
+        ? `Нет команды ${command}`
+        : `No command ${command}`, { error: true })
     return
   }
   if ('problem' in parsed) {
-    figma.notify(parsed.problem, { error: true })
+    figma.notify(quickProblem(parsed.problem), { error: true })
     return
   }
   recordEvent({ kind: 'QUICK_ACTION', data: { command, params: parsed.params } })
@@ -3391,7 +3400,10 @@ setModuleAdminProvider({
       capabilities,
       modules: describeModules(userModules),
     })
-    figma.notify(`${result.replaced ? 'Updated' : 'Installed'} "${result.module.name}"`)
+    figma.notify(
+      nativeLocale.russian
+        ? `${result.replaced ? 'Обновлён' : 'Установлен'} модуль «${result.module.name}»`
+        : `${result.replaced ? 'Updated' : 'Installed'} "${result.module.name}"`)
     return {
       id: result.module.id,
       version: result.module.version,
@@ -3416,7 +3428,10 @@ setModuleAdminProvider({
   async remove(id) {
     await removeUserModule(id)
     postToUi({ type: 'MODULE_REMOVED', id, modules: describeModules(userModules) })
-    figma.notify(`Removed "${id}"`)
+    figma.notify(
+      nativeLocale.russian
+        ? `Удалён модуль «${id}»`
+        : `Removed "${id}"`)
     return { id, removed: true }
   },
   export(id, includeState) {
@@ -3767,6 +3782,17 @@ function requireEditor(feature: string, what: string): void {
 
 async function handleUiMessage(msg: PluginMessage): Promise<void> {
   switch (msg.type) {
+    case 'get-ui-locale': {
+      // @agent deny: private panel preference, not file content
+      const locale = await nativeLocale.read(figma.clientStorage, msg.preferred)
+      postToUi({ type: 'ui-locale', locale })
+      break
+    }
+    case 'set-ui-locale': {
+      // @agent deny: language is chosen by the designer in the panel
+      if (msg.locale === 'ru' || msg.locale === 'en') await nativeLocale.select(figma.clientStorage, msg.locale)
+      break
+    }
     /* ---- design-tokens target ---- */
     case 'SCAN_TOKENS': {
       // @agent read: build the design-token package (tokens, DESIGN.md, component docs, and the file's own guidelines under guidelines/) and hand back the files
@@ -3893,11 +3919,14 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
       // @agent write: create typography variables and bind text styles to them
       try {
         const report = await generateTypographyVariables(await loadExportOptions())
-        figma.notify(`Created ${report.created} variables · bound ${report.bound} field(s)` + (report.failed ? ` · ${report.failed} failed` : ''))
+        figma.notify(
+          nativeLocale.russian
+            ? `Создано переменных: ${report.created} · привязано полей: ${report.bound}` + (report.failed ? ` · ошибок: ${report.failed}` : '')
+            : `Created ${report.created} variables · bound ${report.bound} field(s)` + (report.failed ? ` · ${report.failed} failed` : ''))
         postToUi({ type: 'TYPOGRAPHY_GENERATED', report })
       } catch (err) {
         const message = String((err as Error)?.message || err)
-        figma.notify('Generate failed: ' + message)
+        figma.notify((nativeLocale.russian ? 'Не удалось создать переменные: ' : 'Generate failed: ') + message)
         postToUi({ type: 'TYPOGRAPHY_ERROR', message })
       }
       break
@@ -3956,14 +3985,14 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         const report = await applyPalette(generatePalette(settings), options)
         await figma.clientStorage.setAsync(PALETTE_SETTINGS_KEY, settings)
         const parts: string[] = []
-        if (options.variables) parts.push(`${report.created} new · ${report.updated} updated variables`)
-        if (report.themeRoles) parts.push(`${report.themeRoles} theme roles`)
-        if (report.swatches) parts.push(`${report.swatches} swatches`)
-        figma.notify(parts.join(' · ') || 'Nothing selected to generate')
+        if (options.variables) parts.push(nativeLocale.russian ? `Переменных создано: ${report.created} · обновлено: ${report.updated}` : `${report.created} new · ${report.updated} updated variables`)
+        if (report.themeRoles) parts.push(nativeLocale.russian ? `Ролей темы: ${report.themeRoles}` : `${report.themeRoles} theme roles`)
+        if (report.swatches) parts.push(nativeLocale.russian ? `Образцов: ${report.swatches}` : `${report.swatches} swatches`)
+        figma.notify(parts.join(' · ') || (nativeLocale.russian ? 'Для генерации ничего не выбрано' : 'Nothing selected to generate'))
         postToUi({ type: 'PALETTE_APPLIED', report })
       } catch (err) {
         const message = String((err as Error)?.message || err)
-        figma.notify('Palette failed: ' + message)
+        figma.notify((nativeLocale.russian ? 'Не удалось создать палитру: ' : 'Palette failed: ') + message)
         postToUi({ type: 'PALETTE_ERROR', message })
       }
       break
@@ -4028,15 +4057,15 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         remapInventory = null
         figma.notify(
           [
-            report.values ? `${report.values} values` : '',
-            report.styles ? `${report.styles} styles` : '',
-            report.paints ? `${report.paints} painted places` : '',
-          ].filter(Boolean).join(' · ') || 'Nothing to replace'
+            report.values ? (nativeLocale.russian ? `Значений: ${report.values}` : `${report.values} values`) : '',
+            report.styles ? (nativeLocale.russian ? `Стилей: ${report.styles}` : `${report.styles} styles`) : '',
+            report.paints ? (nativeLocale.russian ? `Заливок: ${report.paints}` : `${report.paints} painted places`) : '',
+          ].filter(Boolean).join(' · ') || (nativeLocale.russian ? 'Нечего заменять' : 'Nothing to replace')
         )
         postToUi({ type: 'REMAP_DIRECT_APPLIED', report, canRevert: hasRemapSnapshot() })
       } catch (err) {
         const message = String((err as Error)?.message || err)
-        figma.notify('Color replacement failed: ' + message, { error: true })
+        figma.notify((nativeLocale.russian ? 'Не удалось заменить цвета: ' : 'Color replacement failed: ') + message, { error: true })
         postToUi({ type: 'REMAP_DIRECT_ERROR', message })
       }
       break
@@ -4111,12 +4140,12 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         remapInventory = null
         figma.notify(
           [
-            report.values ? `${report.values} values` : '',
-            report.renamed ? `${report.renamed} renamed` : '',
-            report.legacy ? `${report.legacy} parked in legacy/` : '',
+            report.values ? (nativeLocale.russian ? `Значений: ${report.values}` : `${report.values} values`) : '',
+            report.renamed ? (nativeLocale.russian ? `Переименовано: ${report.renamed}` : `${report.renamed} renamed`) : '',
+            report.legacy ? (nativeLocale.russian ? `Перенесено в legacy/: ${report.legacy}` : `${report.legacy} parked in legacy/`) : '',
           ]
             .filter(Boolean)
-            .join(' · ') || 'Nothing to write'
+            .join(' · ') || (nativeLocale.russian ? 'Нечего записывать' : 'Nothing to write')
         )
         postToUi({
           type: 'REMAP_APPLIED',
@@ -4131,7 +4160,7 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         })
       } catch (err) {
         const message = String((err as Error)?.message || err)
-        figma.notify('Remap failed: ' + message, { error: true })
+        figma.notify((nativeLocale.russian ? 'Не удалось переназначить цвета: ' : 'Remap failed: ') + message, { error: true })
         postToUi({ type: 'REMAP_ERROR', message })
       }
       break
@@ -4141,7 +4170,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
       try {
         const report = await revertRemap((label) => postToUi({ type: 'REMAP_PROGRESS', label }))
         remapInventory = null
-        figma.notify(`Reverted ${report.values} values` + (report.names ? ` and ${report.names} names` : ''))
+        figma.notify(
+          nativeLocale.russian
+            ? `Восстановлено значений: ${report.values}` + (report.names ? ` · имён: ${report.names}` : '')
+            : `Reverted ${report.values} values` + (report.names ? ` and ${report.names} names` : ''))
         postToUi({ type: 'REMAP_REVERTED', report, canRevert: hasRemapSnapshot() })
       } catch (err) {
         postToUi({ type: 'REMAP_ERROR', message: String((err as Error)?.message || err) })
@@ -4178,7 +4210,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         if (msg.type === 'REMAP_REBIND_APPLY') {
           // Bindings changed under the inventory's feet; the next Read starts clean.
           remapInventory = null
-          figma.notify(`Rebound: ${report.summary}`)
+          figma.notify(
+            nativeLocale.russian
+              ? `Привязки обновлены: ${russianRebind(report.counts)}`
+              : `Rebound: ${report.summary}`)
         }
         postToUi({
           type: msg.type === 'REMAP_REBIND_APPLY' ? 'REMAP_REBOUND' : 'REMAP_REBIND_PLAN',
@@ -4197,7 +4232,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
       try {
         const report = await revertRebind((label) => postToUi({ type: 'REMAP_PROGRESS', label }))
         remapInventory = null
-        figma.notify(`Rebind reverted: ${report.summary}`)
+        figma.notify(
+          nativeLocale.russian
+            ? `Изменения привязок отменены: ${russianRebind(report.counts)}`
+            : `Rebind reverted: ${report.summary}`)
         postToUi({
           type: 'REMAP_REBIND_REVERTED',
           counts: report.counts,
@@ -4232,7 +4270,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
           : (await planRemap(msg.source!, msg.options, msg.overrides, msg.excluded)).plan
         postToUi({ type: 'REMAP_PROGRESS', label: 'drawing the board…' })
         const report = await drawRemapBoard(plan, { title: msg.title })
-        figma.notify(report.rows ? `${report.section}: ${report.rows} pairs on this page` : `${report.section}: nothing moves`)
+        figma.notify(
+          nativeLocale.russian
+            ? `${report.section}: ${report.rows ? `пар на странице: ${report.rows}` : 'перемещений нет'}`
+            : report.rows ? `${report.section}: ${report.rows} pairs on this page` : `${report.section}: nothing moves`)
         postToUi({
           type: 'REMAP_BOARD_DRAWN',
           report,
@@ -4251,7 +4292,9 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         const report = await unparkLegacyNames()
         remapInventory = null
         figma.notify(
-          report.restored ? `Restored ${report.restored} name(s) from legacy/` : 'Nothing of this plugin’s to restore'
+          nativeLocale.russian
+            ? report.restored ? `Восстановлено имён из legacy/: ${report.restored}` : 'Нет имён для восстановления'
+            : report.restored ? `Restored ${report.restored} name(s) from legacy/` : 'Nothing of this plugin’s to restore'
         )
         postToUi({ type: 'REMAP_UNPARKED', report })
       } catch (err) {
@@ -5165,7 +5208,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         if (!dry) figma.commitUndo()
 
         const failed = made.reduce((total, node) => total + node.failed, 0) + refused.length
-        figma.notify(dry ? `Would create ${made.length} node(s)` : `Created ${made.length} node(s)`)
+        figma.notify(
+          nativeLocale.russian
+            ? `${dry ? 'Будет создано узлов' : 'Создано узлов'}: ${made.length}`
+            : dry ? `Would create ${made.length} node(s)` : `Created ${made.length} node(s)`)
         postToUi({
           type: 'NODES_CREATED',
           dryRun: dry,
@@ -5178,7 +5224,7 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         })
       } catch (error) {
         const message = String((error as Error)?.message || error)
-        figma.notify('Create failed: ' + message, { error: true })
+        figma.notify((nativeLocale.russian ? 'Не удалось создать узлы: ' : 'Create failed: ') + message, { error: true })
         postToUi({ type: 'CANVAS_ERROR', command: 'NODE_CREATE', message })
       }
       break
@@ -5246,7 +5292,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         if (!dry) figma.commitUndo()
 
         const failed = reports.filter((report) => !report.ok).length
-        figma.notify(dry ? `Would change ${reports.length} node(s)` : `Changed ${reports.length - failed} node(s)`)
+        figma.notify(
+          nativeLocale.russian
+            ? dry ? `Будет изменено узлов: ${reports.length}` : `Изменено узлов: ${reports.length - failed}`
+            : dry ? `Would change ${reports.length} node(s)` : `Changed ${reports.length - failed} node(s)`)
         const touched = reports.length - failed
         postToUi({
           type: 'NODES_SET',
@@ -5257,7 +5306,7 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         })
       } catch (error) {
         const message = String((error as Error)?.message || error)
-        figma.notify('Change failed: ' + message, { error: true })
+        figma.notify((nativeLocale.russian ? 'Не удалось изменить узлы: ' : 'Change failed: ') + message, { error: true })
         postToUi({ type: 'CANVAS_ERROR', command: 'NODE_SET', message })
       }
       break
@@ -5448,7 +5497,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         if (!dry) figma.commitUndo()
 
         const failed = reports.filter((report) => !report.ok).length
-        figma.notify(dry ? `Would copy ${reports.length} node(s)` : `Copied ${reports.length - failed} node(s)`)
+        figma.notify(
+          nativeLocale.russian
+            ? dry ? `Будет скопировано узлов: ${reports.length}` : `Скопировано узлов: ${reports.length - failed}`
+            : dry ? `Would copy ${reports.length} node(s)` : `Copied ${reports.length - failed} node(s)`)
         const made = reports.length - failed
         postToUi({
           type: 'NODES_CLONED',
@@ -5459,7 +5511,7 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         })
       } catch (error) {
         const message = String((error as Error)?.message || error)
-        figma.notify('Copy failed: ' + message, { error: true })
+        figma.notify((nativeLocale.russian ? 'Не удалось скопировать узлы: ' : 'Copy failed: ') + message, { error: true })
         postToUi({ type: 'CANVAS_ERROR', command: 'NODE_CLONE', message })
       }
       break
@@ -5528,7 +5580,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
           )
           const report = await applyProps(group, plan.steps, false)
           figma.commitUndo()
-          figma.notify(`${radial ? 'Radial' : 'Linear'} repeat ×${count}`)
+          figma.notify(
+            nativeLocale.russian
+              ? `${radial ? 'Радиальный' : 'Линейный'} повтор ×${count}`
+              : `${radial ? 'Radial' : 'Linear'} repeat ×${count}`)
           postToUi({
             type: 'NODES_GROUPED',
             as,
@@ -5565,7 +5620,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
           }
           figma.commitUndo()
           const wrong = freed.filter((one) => one.ok === false).length
-          figma.notify(wrong > 0 ? `${wrong} could not be detached` : `Detached ${freed.length}`)
+          figma.notify(
+            nativeLocale.russian
+              ? wrong > 0 ? `Не удалось отсоединить: ${wrong}` : `Отсоединено: ${freed.length}`
+              : wrong > 0 ? `${wrong} could not be detached` : `Detached ${freed.length}`)
           postToUi({ type: 'NODES_GROUPED', as, failed: wrong, nodes: freed })
           break
         }
@@ -5590,7 +5648,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
           }
           figma.commitUndo()
           const wrong = outlined.filter((one) => one.ok === false).length
-          figma.notify(wrong > 0 ? `${wrong} could not be outlined` : `Outlined ${outlined.length}`)
+          figma.notify(
+            nativeLocale.russian
+              ? wrong > 0 ? `Не удалось перевести в контуры: ${wrong}` : `Переведено в контуры: ${outlined.length}`
+              : wrong > 0 ? `${wrong} could not be outlined` : `Outlined ${outlined.length}`)
           postToUi({ type: 'NODES_GROUPED', as, failed: wrong, nodes: outlined })
           break
         }
@@ -5602,7 +5663,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
           }
           const released = figma.ungroup(nodes[0] as GroupNode)
           figma.commitUndo()
-          figma.notify(`Released ${released.length} node(s)`)
+          figma.notify(
+            nativeLocale.russian
+              ? `Разгруппировано узлов: ${released.length}`
+              : `Released ${released.length} node(s)`)
           postToUi({
             type: 'NODES_GROUPED',
             as,
@@ -5643,7 +5707,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
 
         const report = await applyProps(made, plan.steps, false)
         figma.commitUndo()
-        figma.notify(`${as[0].toUpperCase()}${as.slice(1)}: ${made.name}`)
+        figma.notify(
+          nativeLocale.russian
+            ? `${groupNotice(as)}: ${made.name}`
+            : `${as[0].toUpperCase()}${as.slice(1)}: ${made.name}`)
         postToUi({
           type: 'NODES_GROUPED',
           as,
@@ -5654,7 +5721,7 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         })
       } catch (error) {
         const message = String((error as Error)?.message || error)
-        figma.notify('Group failed: ' + message, { error: true })
+        figma.notify((nativeLocale.russian ? 'Не удалось сгруппировать узлы: ' : 'Group failed: ') + message, { error: true })
         postToUi({ type: 'CANVAS_ERROR', command: 'NODE_GROUP', message })
       }
       break
@@ -5769,7 +5836,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         figma.commitUndo()
 
         const failed = reports.filter((report) => !report.ok).length
-        figma.notify(set ? `Variant set: ${set.name}` : `${made.length} component(s)`)
+        figma.notify(
+          nativeLocale.russian
+            ? set ? `Набор вариантов: ${set.name}` : `Компонентов: ${made.length}`
+            : set ? `Variant set: ${set.name}` : `${made.length} component(s)`)
         postToUi({
           type: 'COMPONENTS_MADE',
           as,
@@ -5807,7 +5877,7 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         })
       } catch (error) {
         const message = String((error as Error)?.message || error)
-        figma.notify('Component failed: ' + message, { error: true })
+        figma.notify((nativeLocale.russian ? 'Ошибка компонента: ' : 'Component failed: ') + message, { error: true })
         postToUi({ type: 'CANVAS_ERROR', command: 'COMPONENT_MAKE', message })
       }
       break
@@ -5945,7 +6015,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
 
         figma.commitUndo()
         const failed = done.filter((one) => one.ok === false).length
-        figma.notify(failed > 0 ? `${failed} of ${done.length} failed` : `${done.length} change(s)`)
+        figma.notify(
+          nativeLocale.russian
+            ? failed > 0 ? `Ошибок: ${failed} из ${done.length}` : `Изменений: ${done.length}`
+            : failed > 0 ? `${failed} of ${done.length} failed` : `${done.length} change(s)`)
         postToUi({
           type: 'COMPONENT_PROPERTIES',
           component: { id: owner.id, name: owner.name },
@@ -5955,7 +6028,7 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         })
       } catch (error) {
         const message = String((error as Error)?.message || error)
-        figma.notify('Property failed: ' + message, { error: true })
+        figma.notify((nativeLocale.russian ? 'Не удалось изменить свойство: ' : 'Property failed: ') + message, { error: true })
         postToUi({ type: 'CANVAS_ERROR', command: 'COMPONENT_PROPERTY', message })
       }
       break
@@ -6752,7 +6825,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         }
 
         figma.commitUndo()
-        figma.notify(`${existing ? 'Updated' : 'Created'} style "${style.name}"`)
+        figma.notify(
+          nativeLocale.russian
+            ? `${existing ? 'Обновлён' : 'Создан'} стиль «${style.name}»`
+            : `${existing ? 'Updated' : 'Created'} style "${style.name}"`)
         postToUi({
           type: 'STYLE_MADE',
           updated: existing !== null,
@@ -6766,7 +6842,7 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         })
       } catch (error) {
         const message = String((error as Error)?.message || error)
-        figma.notify('Style failed: ' + message, { error: true })
+        figma.notify((nativeLocale.russian ? 'Ошибка стиля: ' : 'Style failed: ') + message, { error: true })
         postToUi({ type: 'CANVAS_ERROR', command: 'STYLE_MAKE', message })
       }
       break
@@ -6789,7 +6865,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         const name = style.name
         style.remove()
         figma.commitUndo()
-        figma.notify(`Removed style "${name}"`)
+        figma.notify(
+          nativeLocale.russian
+            ? `Удалён стиль «${name}»`
+            : `Removed style "${name}"`)
         postToUi({ type: 'STYLE_REMOVED', name, kind })
       } catch (error) {
         const message = String((error as Error)?.message || error)
@@ -6917,7 +6996,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         const before = (page as PageNode).flowStartingPoints.map((point) => point.name)
         ;(page as PageNode).flowStartingPoints = points
         figma.commitUndo()
-        figma.notify(points.length === 0 ? 'Starting points cleared' : `${points.length} starting point(s)`)
+        figma.notify(
+          nativeLocale.russian
+            ? points.length === 0 ? 'Начальные точки удалены' : `Начальных точек: ${points.length}`
+            : points.length === 0 ? 'Starting points cleared' : `${points.length} starting point(s)`)
         postToUi({
           type: 'FLOWS',
           page: { id: page.id, name: page.name },
@@ -6973,7 +7055,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
       if (msg.divider !== true) page.name = name
       if (msg.activate === true) await figma.setCurrentPageAsync(page)
       figma.commitUndo()
-      figma.notify(msg.divider === true ? 'Page divider created' : `Page "${page.name}" created`)
+      figma.notify(
+        nativeLocale.russian
+          ? msg.divider === true ? 'Разделитель страниц создан' : `Создана страница «${page.name}»`
+          : msg.divider === true ? 'Page divider created' : `Page "${page.name}" created`)
       postToUi({
         type: 'PAGE_CREATED',
         page: { id: page.id, name: page.name, ...(page.isPageDivider ? { divider: true } : {}) },
@@ -7034,7 +7119,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
     case 'UNDO': {
       // @agent write: take back the last change — Cmd+Z, for an agent. Every write here closes its own undo step, so this undoes the most recent one; if the designer has worked since, it undoes theirs instead, so read before you reach for it
       figma.triggerUndo()
-      figma.notify('Undone')
+      figma.notify(
+        nativeLocale.russian
+          ? 'Действие отменено'
+          : 'Undone')
       postToUi({ type: 'UNDONE' })
       break
     }
@@ -7428,7 +7516,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
           (sum, row) => sum + row.done.filter((entry) => (entry as { ok?: boolean }).ok === false).length,
           0
         )
-        figma.notify(failed > 0 ? `${failed} link(s) refused` : `Links on ${rows.length} node(s)`)
+        figma.notify(
+          nativeLocale.russian
+            ? failed > 0 ? `Не удалось добавить ссылок: ${failed}` : `Узлов со ссылками: ${rows.length}`
+            : failed > 0 ? `${failed} link(s) refused` : `Links on ${rows.length} node(s)`)
         postToUi({ type: 'DEV_LINKS_SET', failed, nodes: rows })
       } catch (error) {
         postToUi({ type: 'CANVAS_ERROR', command: 'DEV_LINK_SET', message: String((error as Error)?.message || error) })
@@ -7509,7 +7600,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         }
         figma.commitUndo()
         const failed = rows.filter((row) => row.ok === false).length
-        figma.notify(failed > 0 ? `${failed} node(s) refused the note` : clearing ? `Cleared ${rows.length}` : `Annotated ${rows.length}`)
+        figma.notify(
+          nativeLocale.russian
+            ? failed > 0 ? `Не удалось добавить заметку к узлам: ${failed}` : clearing ? `Удалено заметок: ${rows.length}` : `Добавлено заметок: ${rows.length}`
+            : failed > 0 ? `${failed} node(s) refused the note` : clearing ? `Cleared ${rows.length}` : `Annotated ${rows.length}`)
         postToUi({ type: 'ANNOTATED', cleared: clearing, failed, nodes: rows })
       } catch (error) {
         postToUi({ type: 'CANVAS_ERROR', command: 'ANNOTATE', message: String((error as Error)?.message || error) })
@@ -7668,7 +7762,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         }
         figma.commitUndo()
         const failed = done.filter((entry) => (entry as { ok?: boolean }).ok === false).length
-        figma.notify(failed > 0 ? `${failed} measurement(s) refused` : `${done.length} measurement(s)`)
+        figma.notify(
+          nativeLocale.russian
+            ? failed > 0 ? `Не удалось добавить измерений: ${failed}` : `Измерений: ${done.length}`
+            : failed > 0 ? `${failed} measurement(s) refused` : `${done.length} measurement(s)`)
         postToUi({ type: 'MEASUREMENTS_SET', failed, done, total: page.getMeasurements().length })
       } catch (error) {
         postToUi({ type: 'CANVAS_ERROR', command: 'MEASURE_SET', message: String((error as Error)?.message || error) })
@@ -7753,7 +7850,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         }
 
         const broken = reports.filter((one) => one.ok === false).length
-        figma.notify(broken > 0 ? `${broken} of ${reports.length} did not survive` : `${reports.length} survived the round trip`)
+        figma.notify(
+          nativeLocale.russian
+            ? broken > 0 ? `Не прошли проверку: ${broken} из ${reports.length}` : `Прошли проверку после записи и чтения: ${reports.length}`
+            : broken > 0 ? `${broken} of ${reports.length} did not survive` : `${reports.length} survived the round trip`)
         postToUi({ type: 'ROUNDTRIP', checked: reports.length, broken, nodes: reports })
       } catch (error) {
         postToUi({ type: 'CANVAS_ERROR', command: 'NODE_ROUNDTRIP', message: String((error as Error)?.message || error) })
@@ -8027,7 +8127,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
           replace: msg.replace === true,
           allowDowngrade: msg.allowDowngrade === true,
         })
-        figma.notify(`${result.replaced ? 'Updated' : 'Installed'} "${result.module.name}"`)
+        figma.notify(
+          nativeLocale.russian
+            ? `${result.replaced ? 'Обновлён' : 'Установлен'} модуль «${result.module.name}»`
+            : `${result.replaced ? 'Updated' : 'Installed'} "${result.module.name}"`)
         postToUi({
           type: 'MODULE_INSTALLED',
           id: result.module.id,
@@ -8037,11 +8140,14 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         })
       } catch (error) {
         if (error instanceof ModuleValidationError) {
-          figma.notify(`Module refused: ${error.problems.length} problem(s)`, { error: true })
+          figma.notify(
+            nativeLocale.russian
+              ? `Модуль отклонён · проблем: ${error.problems.length}`
+              : `Module refused: ${error.problems.length} problem(s)`, { error: true })
           postToUi({ type: 'MODULE_REJECTED', problems: error.problems })
         } else {
           const message = String((error as Error)?.message || error)
-          figma.notify('Install failed: ' + message, { error: true })
+          figma.notify((nativeLocale.russian ? 'Не удалось установить модуль: ' : 'Install failed: ') + message, { error: true })
           postToUi({ type: 'MODULE_ERROR', message })
         }
       }
@@ -8052,7 +8158,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
       // @agent param id: the module to uninstall, as MODULES_LIST names it
       try {
         await removeUserModule(msg.id)
-        figma.notify(`Removed "${msg.id}"`)
+        figma.notify(
+          nativeLocale.russian
+            ? `Удалён модуль «${msg.id}»`
+            : `Removed "${msg.id}"`)
         postToUi({ type: 'MODULE_REMOVED', id: msg.id, modules: describeModules(userModules) })
       } catch (error) {
         refuse('MODULE_REMOVE', String((error as Error)?.message || error))
@@ -8173,7 +8282,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         if (report.error) figma.notify(`${block.label}: ${report.error}`, { error: true })
       } catch (error) {
         const message = String((error as Error)?.message || error)
-        figma.notify(`${block.label} failed: ${message}`, { error: true })
+        figma.notify(
+          nativeLocale.russian
+            ? `${block.label} — ошибка: ${message}`
+            : `${block.label} failed: ${message}`, { error: true })
         postToUi({ type: 'MODULE_ERROR', message })
       }
       break
@@ -8214,7 +8326,11 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         const report = await generateDesignKit(colorVariables)
         postToUi({ type: 'KIT_GENERATED', report })
         figma.notify(
-          `Kit: ${report.components} components, ${report.variants} variants` +
+          nativeLocale.russian
+            ? `Набор: компонентов — ${report.components}, вариантов — ${report.variants}` +
+              (report.slots > 0 ? `, слотов — ${report.slots}` : '') +
+              (report.bound > 0 ? ` · привязано к токенам: ${report.bound}` : ' · подходящих токенов нет, использованы значения по умолчанию')
+            : `Kit: ${report.components} components, ${report.variants} variants` +
             (report.slots > 0 ? `, ${report.slots} slots` : '') +
             (report.bound > 0 ? ` — ${report.bound} bound to tokens` : ' — no matching tokens, using defaults')
         )
@@ -8241,7 +8357,10 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
           overflows: result.overflows.map(({ nodeId, nodeName, expected, actual }) => ({ nodeId, nodeName, expected, actual })),
         })
         figma.notify(
-          `Translations: ${result.applied.length} applied, ${result.skipped.length} skipped` +
+          nativeLocale.russian
+            ? `Переводы: применено — ${result.applied.length}, пропущено — ${result.skipped.length}` +
+              (result.overflows.length > 0 ? `, не поместилось — ${result.overflows.length}` : '')
+            : `Translations: ${result.applied.length} applied, ${result.skipped.length} skipped` +
             (result.overflows.length > 0 ? `, ${result.overflows.length} overflow(s)` : '')
         )
       } catch (error) {
@@ -8310,7 +8429,9 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
         const manualAssets = modules.templates ? collectManualAssets(nodes) : []
         if (manualAssets.length > 0) {
           figma.notify(
-            `${manualAssets.length} video(s): Figma API can't export them — attach in the plugin panel, or Dev Mode (Shift+D) → Assets → Download`,
+            nativeLocale.russian
+              ? `Видео: ${manualAssets.length}. Figma API не позволяет их экспортировать. Прикрепите их в панели плагина или скачайте в Dev Mode (Shift+D) → Assets → Download`
+              : `${manualAssets.length} video(s): Figma API can't export them — attach in the plugin panel, or Dev Mode (Shift+D) → Assets → Download`,
             { timeout: 8000 }
           )
         }
@@ -8690,7 +8811,10 @@ if (figma.mode !== 'codegen' && figma.mode !== 'textreview') {
     if (!first && fresh.length > 0) {
       const last = fresh[fresh.length - 1]
       const what = last.kind === 'request' ? 'asks' : 'wrote'
-      figma.notify(fresh.length === 1 ? `✉ ${last.from.name} ${what}: ${last.text.slice(0, 80)}` : `✉ ${fresh.length} new messages in this file`, { timeout: 6000 })
+      figma.notify(
+        nativeLocale.russian
+          ? fresh.length === 1 ? `✉ ${last.from.name} ${last.kind === 'request' ? 'спрашивает' : 'пишет'}: ${last.text.slice(0, 80)}` : `✉ Новых сообщений в файле: ${fresh.length}`
+          : fresh.length === 1 ? `✉ ${last.from.name} ${what}: ${last.text.slice(0, 80)}` : `✉ ${fresh.length} new messages in this file`, { timeout: 6000 })
     }
     first = false
   }

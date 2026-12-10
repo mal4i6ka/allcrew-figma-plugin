@@ -85,6 +85,9 @@ on a copy of the file in a paid organization. Method, per-task scores and how to
 Figma's browser app can't import development plugins. To update, replace the folder with a newer release.
 To build from source, run `npm ci && npm run build` and import this checkout's `manifest.json`.
 
+**Русский интерфейс.** В сборке из исходников можно выбрать язык панели: русский или английский.
+Выбор сохраняется для пользователя. Он не меняет текст макета, имена слоёв и переменных или язык экспортируемого проекта.
+
 ## Connect an agent
 
 ```bash
