@@ -6925,6 +6925,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           '- Platform conventions fill functional/accessibility gaps only. Label each one `' +
           (fidelity.platformDefaults && fidelity.platformDefaults.label || 'PLATFORM_DEFAULT') +
           '`; never use a platform design system to replace brand styling.',
+          '- Before assembling or consolidating reusable components, call `guide.get` with `{"id":"system.assemble"}`.',
           '- Final report: ' + (fidelity.reportSections || []).join('; ') + '.',
           '',
           '## Several files open at once',

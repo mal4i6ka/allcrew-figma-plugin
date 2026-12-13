@@ -974,7 +974,8 @@ writes code from the pixels while the file could have told it the token, the var
 transition.
 
 `guide.list` names the tasks (`file.bootstrap`, `product.fidelity`, `screen.build`, `mobile.app`,
-`system.extract`, `motion.implement`, `fidelity.check`, `document.write`, `component.repair`, `library.reuse`); `guide.get` hands one back with its
+`system.assemble`, `system.extract`, `motion.implement`, `fidelity.check`, `document.write`,
+`component.repair`, `library.reuse`); `guide.get` hands one back with its
 steps, the example params for each, what to verify when it is finished, and the traps the task
 has. Each step carries the op's *own* summary and guidance alongside it, so a playbook is one
 call rather than one plus five lookups.

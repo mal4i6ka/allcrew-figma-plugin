@@ -1056,7 +1056,9 @@ export const WRITE_OPS: readonly OpDef[] = [
       'field "opacity" binds a FLOAT token to the whole layer; null unbinds. `fill` / `stroke` bind COLOR tokens. ' +
       'Figma documents COLOR_OPACITY as a FLOAT picker scope, but its Plugin API still exposes only `color` as a ' +
       'bindable paint field, so paint opacity cannot be bound here until Figma adds that field. The report names ' +
-      'what each successful write displaced.',
+      'what each successful write displaced. Inspect each dryRun target: even an instance descendant can resolve to "main component". ' +
+      'Never apply that plan for one instance. For local paint overrides use plugin.call → NODE_SET with fill or stroke {variable} ' +
+      'on the instance layer, preserving other paints; verify the instance, unchanged main and sibling with node.get.',
     mutates: true,
     params: {
       bindings: {

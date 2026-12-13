@@ -132,6 +132,7 @@ export const GUIDES: readonly Guide[] = [
     notes: [
       'The plugin cannot read the repository. Search AGENTS.md, PRODUCT.md, DESIGN.md, .agents/context, README/ADRs and existing product code before deciding a fact is missing.',
       'Do not create product/design documentation silently. Offer to record an agreed direction after the user answers.',
+      'For repeated structures or a design-system mirror, follow system.assemble before drawing or importing.',
     ],
   },
 
@@ -274,6 +275,122 @@ export const GUIDES: readonly Guide[] = [
       'Animate from a transition’s `curve`, not from the CSS `timingFunction` beside it: a spring arrives there as eighty sampled points, and `curve` carries the damping ratio, stiffness and solved settle time instead.',
       'Read `units.scale` before you emit a single number. It is 1 for a logical artboard and 2 or 3 for one drawn at density, and nothing else in the answer will tell you — a build that ignores it is correct in proportion and twice the size.',
       'On Android a font size, a line height and a letter spacing go in `sp`; everything else goes in `dp`. `units.textUnit` says so. A text metric in `dp` ignores the system font-size setting, which is the most common accessibility defect in a generated Android UI.',
+    ],
+  },
+
+  {
+    id: 'system.assemble',
+    title: 'Assemble a reusable design system in Figma',
+    goal: 'Linked, configurable instances that preserve the approved appearance and carry an implementation contract.',
+    when: 'Before building or consolidating components, mirroring a product or composing repeated screen elements.',
+    steps: [
+      {
+        op: 'design.evidence',
+        why: 'After file.bootstrap and product.fidelity, tie each repeated role to an approved reference and the corresponding source or story.',
+        params: { nodeId: '1:16', includeChildren: true },
+      },
+      {
+        op: 'plugin.call',
+        why: 'Start observing the open page before recording the baseline; save next and check that the target is in scope.',
+        params: { command: 'CHANGES_WATCH', params: { on: true } },
+      },
+      {
+        op: 'components.list',
+        why: 'Inventory mains, sets and exact property keys; check library.reuse and existing code mappings before proposing anything missing.',
+        params: { scope: 'document' },
+      },
+      {
+        op: 'component.api',
+        why: 'Separate real state or size deltas from changes in content, visibility, nested instances and layout.',
+        each: 'candidate set',
+      },
+      {
+        op: 'component.instances',
+        why: 'Record affected consumers and their overrides before deciding whether a change belongs on a main or one instance.',
+        each: 'candidate main or set',
+        params: { nodeId: '1:25', nested: true },
+      },
+      { op: 'styles.list', why: 'Reuse named type, paint and effect styles rather than reconstructing them from pixels.' },
+      {
+        op: 'variables.get',
+        why: 'Map semantic roles to primitive aliases, code names and resolved values in every supported mode before binding.',
+        params: { resolve: true },
+      },
+      {
+        op: 'node.get',
+        why: 'Save main links, nested overrides, copy, bindings and sizing alongside baseline measurements and screenshots.',
+        params: { nodeId: '1:16', paints: true, effects: true, fullText: true },
+      },
+      {
+        op: 'plugin.commands',
+        why: 'Check current NODE_CREATE and COMPONENT_PROPERTY schemas before adding missing structure or exposing controls.',
+      },
+      {
+        op: 'plugin.call',
+        why: 'With authorization and Allow changes, expose controls on the main, then compose linked instances from primitives up.',
+        params: { command: 'NODE_CREATE', params: { nodes: [{ kind: 'instance', of: '1:25' }], dryRun: true } },
+      },
+      {
+        op: 'instance.swap',
+        why: 'For an existing instance, preview a compatible swap instead of replacing it; stop on lost or unmapped overrides.',
+        params: { nodes: ['1:26'], to: '1:25', preserveOverrides: true, dryRun: true },
+      },
+      {
+        op: 'node.bind',
+        why: 'Bind shared semantic roles on the main and inherit container modes; inspect each dry-run target because even an instance descendant id can resolve to "main component" — never apply that plan for a local change.',
+      },
+      {
+        op: 'plugin.call',
+        why: 'For single-mode themes, override only the intended instance or descendant via NODE_SET with fill or stroke {variable}, preserving the rest of the paint stack.',
+        params: {
+          command: 'NODE_SET',
+          params: { nodes: [{ node: 'I1:26;1:27', props: { fill: { variable: 'dark/surface' } } }], dryRun: true },
+        },
+      },
+      {
+        op: 'node.get',
+        why: 'Read the edited instance, main and sibling back separately; only the instance should resolve the new binding.',
+        each: 'target, main and unaffected sibling',
+        params: { nodeId: 'I1:26;1:27', paints: true },
+      },
+      {
+        op: 'component.describe',
+        why: 'Put implementation rules and a verified documentation link on the main or set, not on a variant or an example.',
+      },
+      {
+        op: 'plugin.call',
+        why: 'After each batch read from the saved next, review local and remote changes, then advance to the returned next.',
+        params: { command: 'CHANGES_READ', params: { since: 42 } },
+      },
+      {
+        op: 'variables.get',
+        why: 'Periodically and before handoff reconcile token identities, aliases and per-mode values against baseline and code: CHANGES_READ can miss variable edits.',
+        params: { resolve: true },
+      },
+      {
+        op: 'variables.usage',
+        why: 'Check consumers including nested overrides; compare actual resolved paints and bindings with node.get.',
+        params: { nodeId: '1:16', instances: 'deep' },
+      },
+      {
+        op: 'component.instances',
+        why: 'Verify the intended main for every placement and compare override values, not just instance counts.',
+        params: { nodeId: '1:25', nested: true },
+      },
+      { op: 'design.measure', why: 'Compare root and child constraints, wrapping and spacing to the same approved viewport and state.' },
+      { op: 'node.screenshot', why: 'Open the render of the assembled screen and inspect it beside the baseline, including unaffected neighbors.' },
+    ],
+    checks: [
+      'One main or set per reusable structure, never per SKU, language, theme or breakpoint. Use Auto Layout for reflow, not detached copies or a matrix of variants.',
+      'TEXT controls copy, BOOLEAN visibility, INSTANCE_SWAP one replaceable child, SLOT variable content with allowed children and limits. Reserve variants for demonstrated discrete states, sizes or structural alternatives.',
+      'Read back descriptions and property targets. State intent, constraints, defaults, state transitions and edge cases, keyboard/focus behavior, token → code and property → source mappings, and the reference node/story, revision and viewport. Mark unknowns; tags are not behavior.',
+      'On authorized scratch instances exercise long and empty text, toggles, swaps, slot limits, states, widths and themes. Check inheritance, preserved overrides and an unaffected sibling; report untested cases.',
+      'Follow inventory cursors to completion. On lost/truncated changes, scope gaps or conflicting edits, re-read affected nodes and tokens before proceeding. Never infer no drift from an empty log.',
+    ],
+    notes: [
+      'Use actual ids and cursors, dry-run supported writes and inspect per-entry results. Never detach, clone a main for a theme, replace tokens with literals or globally rebind for one instance.',
+      'Figma: https://help.figma.com/hc/en-us/articles/38741465279895-The-difference-between-slots-instance-swaps-and-variants · https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables',
+      'Handoff: https://developers.figma.com/docs/figma-mcp-server/structure-figma-file/ · https://carbondesignsystem.com/contributing/component-checklist/',
     ],
   },
 

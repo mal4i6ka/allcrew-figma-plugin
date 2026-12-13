@@ -60,11 +60,15 @@ export const ICONS_FILE = 'ICONS.md'
 export type DescriptionKind = 'contract' | 'notes' | 'tags'
 
 /** A search-tag segment: a short bare-word phrase, no sentence punctuation, no markdown syntax. */
-const TAG_SEGMENT = /^[A-Za-z][A-Za-z0-9 '’&/-]{0,40}$/
+const TAG_SEGMENT = /^[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9 '’&/-]{0,40}$/
 
 /** Conditional/state language — the fingerprint of real behaviour rules. */
 const BEHAVIOUR_LANGUAGE =
   /\b(if|when|while|unless|until|then|must|should|never|always|only|hover(ed)?|press(ed)?|focus(ed)?|disabled|active|selected|checked|loading|error|invalid|state|states|min|max|fill|chang(e|es|ing)|switch(es)?|toggle(s)?|show(s)?|hide(s)?|limit(s)?)\b|%|\d+\s*px/i
+
+// JavaScript \b does not delimit Cyrillic words. Match rules, not substrings such as «при» in «пример».
+const RUSSIAN_BEHAVIOUR =
+  /(?:^|[^\wа-яё])(?:если|когда|пока|при|только|всегда|никогда|нельзя|долж(?:ен|на|но|ны)|(?:показыва|скрыва|открыва|закрыва)(?:ть|ет|ется)|переносится|обрезается|недоступ(?:ен|на|но|ны)|состояни[ея]|ограничени[ея]|поведение|клавиатура|фокус)(?![\wа-яё])/i
 
 /**
  * Classifies a description before it is promoted to a contract:
@@ -82,12 +86,12 @@ export function classifyDescription(
   const text = description.trim()
   if (!text) return 'notes'
   const segments = text.split(/[,;\n]+/).map((segment) => segment.trim()).filter(Boolean)
-  const tagLike = segments.filter(
+  // A single rule among labels still belongs in COMPONENTS.md, not the icon index.
+  if (segments.length >= 3 && segments.every(
     (segment) => TAG_SEGMENT.test(segment) && segment.split(/\s+/).length <= 3
-  )
-  if (segments.length >= 3 && tagLike.length >= segments.length * 0.8) return 'tags'
+  )) return 'tags'
   if (resolvedMentionCount > 0) return 'contract'
-  if (BEHAVIOUR_LANGUAGE.test(text)) return 'contract'
+  if (BEHAVIOUR_LANGUAGE.test(text) || RUSSIAN_BEHAVIOUR.test(text)) return 'contract'
   const lower = text.toLowerCase()
   if (properties.some((property) => property.name && lower.indexOf(property.name.toLowerCase()) !== -1))
     return 'contract'

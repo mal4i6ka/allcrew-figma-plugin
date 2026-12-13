@@ -161,6 +161,7 @@ export function fidelityInstructions() {
     '5. For choice-bearing work, ask one grouped direction question only when product goal, primary user/job or visual direction is missing and materially affects the result.',
     '6. Material conflicts between repository contracts and Figma must be asked about, never resolved silently.',
     `7. Platform conventions fill functional/accessibility gaps only and must be labelled ${p.platformDefaults.label}; they never replace brand styling.`,
-    `8. Final reporting must include: ${p.reportSections.join('; ')}.`,
+    '8. Before assembling or consolidating reusable Figma components, call guide.get with id "system.assemble" on the connected plugin.',
+    `9. Final reporting must include: ${p.reportSections.join('; ')}.`,
   ].join('\n')
 }

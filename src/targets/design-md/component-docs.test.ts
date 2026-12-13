@@ -108,6 +108,29 @@ test('descriptions are classified before being promoted to contracts', () => {
   assert.equal(classifyDescription(SIDEBAR.description), 'notes')
 })
 
+test('Russian interaction rules reach implementers without promoting ordinary prose', () => {
+  const description = 'Если цена неизвестна, скрывать скидку. При закрытии вернуть фокус на кнопку.'
+  const card = { ...UNDOCUMENTED, name: 'Карточка', description }
+  const md = buildComponentsMd([card], { fileName: 'DS', usage: '' })
+  assert.match(md, /Behaviour contract — implement this/)
+  assert.ok(md.includes(`> ${description}`))
+  assert.equal(classifyDescription('Пример карточки из каталога.'), 'notes')
+  assert.equal(classifyDescription('Длинное название переносится на вторую строку.'), 'contract')
+})
+
+test('Russian icon keywords remain searchable even when they name states', () => {
+  const icon = { ...LOCK_ICON, description: 'замок, фокус, ошибка, состояние, закрыть' }
+  assert.equal(classifyDescription(icon.description), 'tags')
+  assert.equal(isIconDoc(icon), true)
+  assert.match(buildIconsMd([icon], { fileName: 'DS' }), /замок, фокус, ошибка/)
+})
+
+test('a Russian rule alongside short labels is not swallowed by the icon index', () => {
+  const description = 'Товар, цена, скидка, кнопка\nПри отсутствии товара кнопку нельзя нажать.'
+  assert.equal(classifyDescription(description), 'contract')
+  assert.equal(isIconDoc({ ...UNDOCUMENTED, description }), false)
+})
+
 test('search tags are rendered as metadata, never as a behaviour contract', () => {
   const md = buildComponentsMd([PROGRESS, LOCK_ICON, SIDEBAR], { fileName: 'DS', usage: '' })
   assert.match(md, /\*\*Search tags:\*\* lock, privacy, security/)

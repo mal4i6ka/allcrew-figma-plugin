@@ -14,6 +14,8 @@ A capture is a starting point, not a code generator or continuous two-way sync. 
 - Inspect `node.get`, `design.measure`, `styles.list`, `variables.get`, `variables.usage`, `components.list` and relevant variants. Check `codeconnect.parse` / `codeconnect.map` when available: they identify known mappings, not source patches. Verify unique selectors against text, role and dimensions. Never match on name, DOM order or color alone.
 - Save a minimal private map outside served roots: file identity and current handle, stable node ID/component key, source path and export, selector, story/state, viewport, mode, token identities, normalized property values on both sides and source revision or hashes. Record mismatches as existing drift, **not** approved edits. Never store credentials or raw private pages. Without a trustworthy baseline, report the difference and establish intent before writing back.
 
+- Before component work call `guide.get` with `{"id":"system.assemble"}`. Inventory existing mains, library keys, properties, instances and overrides against source. Before baseline capture, use `plugin.call` → `CHANGES_WATCH` with `on:true` on the relevant open page; save `next` alongside the map.
+
 ## 2. Import only if needed
 
 Reuse an existing mapped frame when possible. For a proof use a temporary checkout and an approved scratch page or copy. For an existing design, inspect `node.duplicate`, dry-run the copy, record returned IDs and verify placement, parent and bindings before editing. Never replace a user's screen with a fresh import.
@@ -34,7 +36,15 @@ Inspect the screenshot and native tree. Resolve unsupported features and mismatc
 
 For an approved design-system mirror use `components:true` in the dry run, inspect `components.matched` and `components.skipped`, and check each identity against the repository. Prefer `data-figma-component` keys or `components:{map:{buy:{component:'Button',variant:{Size:'Large'},textProperty:'Label'}}}` over names. Recheck actual instance IDs and overrides after import. Compare gradients, shadows and track geometry to browser screenshots at two widths. Verify spans, wraps and overflow after resizing a scratch frame; capture each media-query breakpoint independently.
 
+Use one main or set per structure across SKUs, languages, themes and breakpoints. Map copy → TEXT, visibility → BOOLEAN, one interchangeable child → INSTANCE_SWAP, flexible children → SLOT; reserve variants for proven discrete state, size or structural alternatives. Reflow with Auto Layout. Never detach or discard overrides.
+
+Inherit semantic variable modes. Check each `node.bind` dry-run `target`: even an `I…` descendant may resolve to `"main component"`. Never apply that plan for a local change. For single-mode themes use `plugin.call` → `NODE_SET` with `fill` or `stroke` `{variable}` on the intended instance layer, preserving other paints. Read back its binding, the unchanged main and an unaffected sibling.
+
+Read the main/set description with its property definitions. Map intent, constraints, state and edge behavior, keyboard/focus rules, semantic tokens and properties to actual source symbols and the baseline story, viewport and revision. With authorization fill gaps using `component.describe` and read back. Treat search tags as metadata, not requirements.
+
 ## 3. Compute a scoped three-way change
+
+Use `plugin.call` → `CHANGES_READ` with `since` set to the saved `next` after each batch. Review local and remote edits before advancing. On lost/truncated events or scope changes refresh the affected inventory. Events can miss variable edits: periodically and before applying a diff reconcile `variables.get` aliases and resolved values per mode, `variables.usage` and code tokens. Recheck `component.instances` and actual nested overrides on changed and unaffected instances.
 
 Read back current code and Figma immediately before proposing edits. Check the root **and** descendants: `frames.compare` can miss a root-only radius change. Use `design.measure` for CSS and `node.get` for unrounded corners, dimensions and bindings. Compare token identity as well as value. Normalize only equivalent semantics: a uniform pill radius renders as `min(radius, width/2, height/2)`; don't apply that rule to asymmetric or elliptical corners. Changed fixed height can cause inferred padding drift. Preserve flexible widths and min-height; never serialize incidental coordinates or inferred padding into CSS.
 

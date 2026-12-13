@@ -4,6 +4,12 @@ All notable changes to AllCrew Figma Workspace are documented here.
 
 ## Unreleased
 
+## 1.22.0 — 2026-12-13
+
+- Use `guide.get` with `system.assemble` to plan reusable components. The guide covers content properties, slots, shared theme tokens and checking that a local override does not change the main component.
+- The bundled design and reverse-sync skills explain how to document component behavior and reconcile design changes with code without overwriting local edits.
+- `COMPONENTS.md` recognizes Russian behavior descriptions as implementation rules while keeping search keywords separate.
+
 ## 1.21.0 — 2026-12-13
 
 - DOM capture now retains linear and radial gradients and CSS box shadows. Compatible grids become editable Grid or wrapping Auto Layout. Opt in to matching components and inspect proposed instances before applying.
