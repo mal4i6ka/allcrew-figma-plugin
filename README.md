@@ -73,6 +73,18 @@ on a copy of the file in a paid organization. Method, per-task scores and how to
 
 ## Install
 
+**Ask your agent in one sentence:**
+
+> Install AllCrew Figma Workspace from https://github.com/mal4i6ka/allcrew-figma-plugin for this agent, following AGENTS.md, including MCP and both skills.
+
+The [agent instructions](AGENTS.md) work in the repository and the release ZIP. The agent checks
+the files, installs the [design](skills/allcrew-figma-design/SKILL.md) and
+[reverse-sync](skills/allcrew-figma-reverse-sync/SKILL.md) skills, configures your MCP client and
+starts the local bridge. You import the manifest in **Figma Desktop**, pair and choose permissions.
+No Figma token is needed. Use Node.js 22+ for the agent setup.
+
+### Manual install
+
 1. Download `allcrew-figma-workspace-v<version>.zip` and `SHA256SUMS` from the
    [latest release](https://github.com/mal4i6ka/allcrew-figma-plugin/releases/latest), then check the archive:
    ```bash
@@ -90,13 +102,20 @@ To build from source, run `npm ci && npm run build` and import this checkout's `
 
 ## Connect an agent
 
+From the unpacked ZIP (replace `tools/` with `agent/` in a source checkout):
+
 ```bash
-node tools/bridge.mjs                  # the local bridge, 127.0.0.1 only
-node tools/mcp.mjs --install claude    # also cursor, windsurf, vscode
+node tools/install.mjs cursor           # preview; also codex, claude-code, claude, windsurf, vscode, manual
+node tools/install.mjs cursor --apply   # add missing skills, print MCP and bridge instructions
 ```
 
-Open **Agent Listener** in the plugin and pair within five minutes. **Allow reads** and **Allow changes**
-start off, and they are remembered per file. Every operation is documented in [agent/README.md](agent/README.md).
+Follow [AGENTS.md](AGENTS.md) to register the server using the printed arguments or merge the
+entry into your existing config. Restart your agent. In a separate terminal, keep
+`node tools/bridge.mjs` running on loopback. The MCP client starts `mcp.mjs`, not the bridge.
+
+Open **Agent Listener** in the plugin and pair within five minutes. Start with **Allow reads**;
+enable **Allow changes** only for work you authorize. Check both switches when reopening a file.
+Every operation is documented in [agent/README.md](agent/README.md).
 
 | Variable | Effect |
 |---|---|

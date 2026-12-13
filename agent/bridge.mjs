@@ -84,6 +84,9 @@ import { fingerprint, sourceSetFingerprint } from './source-set.mjs'
 import { acceptWebSocket } from './websocket.mjs'
 import { matchTab, readDesktopTabs, runRecentHistory } from './desktop-tabs.mjs'
 import { FIDELITY_POLICY } from './design-policy.mjs'
+import { DOM_IMPORT, prepareDom } from './dom-import.mjs'
+import { matchDomComponents } from './dom-components.mjs'
+import { createBatchRunner, resultNodeId } from './batch-refs.mjs'
 import { budgetBody, budgetOf, continuation, createStore, moreIdOf, staleMoreId } from './budget.mjs'
 import {
   ANALYTICS_MANIFEST,
@@ -674,11 +677,13 @@ function warnIfStale(plugin) {
 
 /** What one plugin's manifest says about an op — used to refuse a broadcast that would write. */
 function opIsMutating(plugin, op) {
+  if (op === DOM_IMPORT.name) return true
   const entry = (plugin.ops || []).find((candidate) => candidate.name === op)
   return entry ? entry.mutates === true : false
 }
 
 function opEntry(plugin, op) {
+  if (op === DOM_IMPORT.name) return DOM_IMPORT
   return (plugin.ops || []).find((candidate) => candidate.name === op) || null
 }
 /* ------------------------------------------------------------------- video */
@@ -1022,6 +1027,7 @@ export const REST_REFUSALS = {
   'guide.get': 'playbooks ship with the plugin build',
   'plugin.commands': 'the panel’s command surface exists only while the panel is open',
   'plugin.call': 'the panel’s command surface exists only while the panel is open',
+  'node.importDom': 'importing DOM layers needs an open Design file and Allow changes',
 }
 
 /* ---------------------------------------------------------------- comments */
@@ -2916,6 +2922,82 @@ async function runDesktopMcp(op, body) {
 }
 
 /**
+ * Preview is a separate read, not a second write. Never turn a completed mutation into
+ * a retryable error when its screenshot fails, or retrying could duplicate the artwork.
+ */
+async function preview(plugin, option, answer, signal) {
+  if (!plugin || !isOnline(plugin)) return { error: 'no connected file for preview' }
+  if (!plugin.gates.read) return { error: 'enable Allow reads to capture a preview' }
+  const nodeId = option.nodeId ?? resultNodeId(answer)
+  if (!nodeId) return { error: 'no unambiguous layer to render; specify returnScreenshot.nodeId' }
+  if (signal?.aborted) return { error: 'preview cancelled' }
+  const shot = await dispatch(plugin, 'node.screenshot', { nodeId, scale: option.scale ?? 1 }, signal)
+  return shot.ok ? shot.result : { error: shot.error, code: shot.code }
+}
+
+function previewProblem(option) {
+  if (option === undefined || typeof option === 'boolean') return null
+  if (!option || typeof option !== 'object' || Array.isArray(option) ||
+      Object.keys(option).some(k => k !== 'nodeId' && k !== 'scale') ||
+      (option.nodeId !== undefined && (typeof option.nodeId !== 'string' || !option.nodeId.trim())) ||
+      (option.scale !== undefined && (!Number.isFinite(option.scale) || option.scale < 0.1 || option.scale > 4))) {
+    return 'returnScreenshot must be boolean or {nodeId?: string, scale?: 0.1–4}'
+  }
+  return null
+}
+
+async function importDom(plugin, params, signal) {
+  if (!plugin.gates.write) return fail('gate_closed', 'enable Allow changes to import DOM layers')
+  if (plugin.editorType && plugin.editorType !== 'figma') return fail('bad_request', 'node.importDom requires Figma Design')
+  let plan
+  try {
+    plan = prepareDom(params ?? {})
+  } catch (err) {
+    return fail('param_invalid', err.message)
+  }
+  let components
+  if (params.components) {
+    if (!plugin.gates.read) return fail('gate_closed', 'component matching needs Allow reads')
+    const lookup = async (op, args) => {
+      if (signal?.aborted) throw new Error('component lookup cancelled')
+      const found = await dispatch(plugin, op, args, signal)
+      if (!found.ok) throw new Error(found.error)
+      return found.result
+    }
+    try {
+      components = await matchDomComponents(plan.command.params.nodes[0], params.components, lookup, FILES_DIR)
+    } catch (err) {
+      return fail('param_invalid', err.message)
+    }
+  }
+  if (plan.ellipses.length && plugin.expects !== BRIDGE_FINGERPRINT && plugin.gates.read) {
+    // Older panels only understand one radial handle. Detect support on the
+    // live panel rather than retrying a write that may already have succeeded.
+    const vocab = await dispatch(plugin,'plugin.vocabulary',{property:'fill'},signal)
+    if (vocab.ok && !vocab.result.note?.includes('radiusY')) {
+      for (const paint of plan.ellipses) delete paint.radiusY
+      plan.warnings.push('Older plugin: unequal radial axes approximated. Reload the updated Figma plugin for exact ellipses.')
+    }
+  }
+  if (signal?.aborted) return fail('disconnected', 'cancelled before creating layers')
+  const answer = await dispatch(plugin, 'plugin.call', plan.command, signal)
+  if (!answer.ok) return answer
+  const report = answer.result?.replies?.find(r => r.type === 'NODES_CREATED')
+  const root = report?.nodes?.[0]
+  if (!root?.id || report.failed || root.failed) {
+    const reason = report?.refused?.[0]?.error || root?.failures?.[0] || 'inspect the creation report'
+    return fail('figma_threw', `DOM import incomplete: ${reason}`, { result: {
+      id: params.dryRun ? undefined : root?.id, failures: root?.failures,
+      failed: report?.failed, warnings: plan.warnings, files: answer.result?.files,
+    } })
+  }
+  return { ok: true, result: {
+    ...(params.dryRun ? { dryRun: true } : { id: root.id }),
+    name: root.name, layers: plan.layers, warnings: plan.warnings, ...(components && {components}),
+  } }
+}
+
+/**
  * One op against one file, from body to answer. The whole of `POST /call`, factored out so the
  * batch route runs exactly the same path — a batch that took a different route to the same op
  * would be a second implementation of the gate, the schema check and the REST fallback.
@@ -2925,6 +3007,8 @@ async function runDesktopMcp(op, body) {
 export async function runCall(body, signal) {
   const op = typeof body.op === 'string' ? body.op : ''
   if (!op) return { code: 400, body: fail('bad_request', 'missing "op"') }
+  const problem = previewProblem(body.returnScreenshot)
+  if (problem) return { code: 400, body: fail('param_invalid', problem) }
 
   if (CODE_CONNECT_OPS.includes(op)) return runCodeConnect(op, body)
   if (FIGMA_DESKTOP_MCP_OPS.includes(op)) return runDesktopMcp(op, body)
@@ -3064,7 +3148,11 @@ export async function runCall(body, signal) {
   const discoveredFileKey =
     op === 'plugin.call' && body.params?.command === 'EMIT_REACT' ? await fileKeyForPlugin(plugin) : null
   const params = withDiscoveredFileUrl(op, body.params, discoveredFileKey)
-  const answer = await dispatch(plugin, op, params, signal)
+  const answer = op === DOM_IMPORT.name
+    ? await importDom(plugin, params, signal)
+    : await dispatch(plugin, op, params, signal)
+  const screenshot = answer.ok && body.returnScreenshot && !params?.dryRun && !params?.params?.dryRun
+    ? await preview(plugin, body.returnScreenshot, { ...answer, op }, signal) : null
   if (videoFile && answer.ok && answer.result && typeof answer.result === 'object') {
     answer.result = { ...answer.result, source: videoFile }
   }
@@ -3073,7 +3161,7 @@ export async function runCall(body, signal) {
   return {
     code: answer.ok ? 200 : 400,
     body: answer.ok
-      ? { ok: true, op, file: plugin.file, handle: plugin.handle, result: answer.result }
+      ? { ok: true, op, file: plugin.file, handle: plugin.handle, result: answer.result, ...(screenshot && { screenshot }) }
       : {
           ok: false,
           op,
@@ -3082,6 +3170,7 @@ export async function runCall(body, signal) {
           error: answer.error,
           code: answer.code,
           retryable: answer.retryable,
+          ...(answer.result && { result: answer.result }),
         },
   }
 }
@@ -3309,8 +3398,9 @@ const ROUTES = {
     /* Comment ops ride along in every view. They are not the plugin's and not the REST
      * fallback's — they are the bridge's own, and a client that cannot see them in the manifest
      * has no way to learn the channel can annotate a design at all. */
-    const withBridgeOps = (ops) => [
+    const withBridgeOps = (ops, plugin) => [
       ...ops,
+      ...(plugin && (!plugin.editorType || plugin.editorType === 'figma') ? [DOM_IMPORT] : []),
       ...COMMENT_MANIFEST.map((op) => ({ ...op, source: 'rest' })),
       ...TRANSFER_MANIFEST.map((op) => ({ ...op, source: 'bridge' })),
       ...HISTORY_MANIFEST.map((op) => ({ ...op, source: 'rest' })),
@@ -3323,7 +3413,7 @@ const ROUTES = {
     if (target) {
       const found = resolveTarget(target)
       if (found.error) return { code: 404, body: fail('ambiguous_target', found.error, { files: found.candidates || [] }) }
-      return { code: 200, body: { ...describe(found.plugin), policy: FIDELITY_POLICY, ops: withBridgeOps(found.plugin.ops || []) } }
+      return { code: 200, body: { ...describe(found.plugin), policy: FIDELITY_POLICY, ops: withBridgeOps(found.plugin.ops || [], found.plugin) } }
     }
     if (roster().length === 0) {
       // Nothing open: say what REST can still answer rather than an empty list that reads as
@@ -3342,7 +3432,7 @@ const ROUTES = {
         },
       }
     }
-    const files = roster().map((plugin) => ({ ...describe(plugin), ops: withBridgeOps(plugin.ops || []) }))
+    const files = roster().map((plugin) => ({ ...describe(plugin), ops: withBridgeOps(plugin.ops || [], plugin) }))
     return { code: 200, body: { online: true, count: files.length, policy: FIDELITY_POLICY, files, refuses: { ...COMMENT_REFUSALS, ...HISTORY_REFUSALS } } }
   },
 
@@ -3406,13 +3496,20 @@ const ROUTES = {
       }
     }
 
+    for (const request of [body, ...calls]) {
+      const problem = previewProblem(request?.returnScreenshot)
+      if (problem) return { code: 400, body: fail('param_invalid', problem) }
+    }
+    const runBatchCall = createBatchRunner(runCall, request => wantsRest(request, roster().length > 0)
+      ? `rest:${requestedFileKey(request) || fileKeyOf(request.target) || DEFAULT_FILE_KEY}`
+      : resolveTarget(request.target).plugin?.session)
     const results = []
     let failed = null
     for (const entry of calls) {
       // A caller that hung up mid-batch wants none of the rest run on its behalf.
       if (signal.aborted) break
       // Target and fileKey default to the batch's own, so a caller names the file once.
-      const answer = await runCall(
+      const answer = await runBatchCall(
         {
           target: body.target,
           fileKey: body.fileKey,
@@ -3428,6 +3525,20 @@ const ROUTES = {
     }
 
     const ok = results.every((result) => result.ok)
+    let screenshot
+    const last = results.at(-1)
+    const lastParams = calls.at(-1)?.params
+    if (ok && body.returnScreenshot && !signal.aborted && !lastParams?.dryRun && !lastParams?.params?.dryRun) {
+      const option = body.returnScreenshot
+      const target = option.nodeId ? body.target ?? last.handle : last.handle
+      try {
+        const nodeId = option.nodeId ? runBatchCall.resolveNodeId(option.nodeId, {target, fileKey:body.fileKey}) : undefined
+        const plugin = target && target !== '*' ? resolveTarget(target).plugin : undefined
+        screenshot = await preview(plugin, {nodeId, scale:option.scale}, last, signal)
+      } catch (err) {
+        screenshot = { error: err.message }
+      }
+    }
     return budgetReply({
       code: 200,
       body: {
@@ -3436,6 +3547,7 @@ const ROUTES = {
         // collapsing the two would lose which call broke.
         ok,
         batch: true,
+        ...(screenshot && { screenshot }),
         ran: results.length,
         of: calls.length,
         ...(failed !== null ? { failedAt: failed } : {}),

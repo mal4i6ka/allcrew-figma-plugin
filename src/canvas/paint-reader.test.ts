@@ -36,6 +36,19 @@ test('a picture and a video read as the hash a write puts back', async () => {
   assert.match(String(paintProblem({ video: { url: 'https://x' } })), /bytes only/)
 })
 
+test('an off-centre radial keeps its two different radii through a read and write', async () => {
+  const matrix = gradientTransform([0.25, 0.25], [0.75, 0.25], 'RADIAL', 0.125)
+  assert.deepEqual(matrix, [[1, 0, 0.25], [0, 4, -0.5]])
+  const read = await readPaintsForWrite([{
+    type: 'GRADIENT_RADIAL', gradientTransform: matrix,
+    gradientStops: [0,1].map(position => ({ position, color: {r:position,g:0,b:0,a:1} })),
+  }], nameOf) as { radiusY: number }
+  assert.equal(read.radiusY,0.125)
+  assert.equal(sendable(read),null)
+  assert.match(String(sendable({...read, radiusY:0})), /radiusY/)
+  assert.match(String(sendable({...read, gradient:'LINEAR'})), /radiusY/)
+})
+
 test('a gradient reads back to the handles it was written with, bound stops included', async () => {
   for (const kind of ['LINEAR', 'RADIAL'] as const) {
     const { from, to } = gradientHandles({ gradient: kind, angle: 30 })

@@ -921,6 +921,7 @@ test('a child may step out of the layout, and its x and y then mean something', 
 })
 
 test('bounds are numbers or null, and null is how one comes off', () => {
+  assert.ok(stepsOf({ minWidth: 170, maxWidth: 240, minHeight: 24, maxHeight: 40 }).every(dependsOnPlacement))
   assert.deepEqual(stepsOf({ maxWidth: 320 }), [{ step: 'bound', property: 'maxWidth', value: 320 }])
   assert.deepEqual(stepsOf({ maxWidth: null }), [{ step: 'bound', property: 'maxWidth', value: null }])
   assert.match(planProps({ minHeight: -4 }).problems[0], /minHeight must be >= 0/)

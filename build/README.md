@@ -1,171 +1,44 @@
-# AllCrew Figma Workspace — установка плагина
+# AllCrew Figma Workspace
 
-Готовый к запуску Figma-плагин. Собран заранее — билд не нужен, достаточно
-импортировать манифест.
+This ZIP is ready to import. No build, agent or Figma API token is required for local token export.
 
-Плагин делает три разные вещи, и первая из них — не единственная:
+## Ask an agent to install it
 
-1. **Экспорт пакета.** Переменные файла (design tokens) → CSS / JSON / TypeScript,
-   с темами; по желанию — iOS-каталог (`Assets.xcassets`), `res/values{,-night}/colors.xml`,
-   `Tokens.swift` и `Tokens.kt`. Дальше — целый сайт на Django + Bootstrap, React + CSS
-   Modules с Code Connect или приложение Tauri: что собирать, решает пресет в настройках.
-2. **Codegen в Dev Mode.** Панель кода Figma показывает тот же React, который
-   лежит в экспорте, — разработчик читает ровно то, что уедет в репозиторий.
-3. **Агентский канал.** Плагин слушает локальный мост, и терминальный агент
-   (Claude Code, Codex, Cursor, обычный `curl`) читает и пишет файл Figma
-   операциями, а не догадками: дерево экрана, токены за каждым значением, состояния
-   компонентов, прототип, ассеты. Включается в **Settings → Agent listener**;
-   чтения и записи разрешаются отдельными переключателями.
+Open the unpacked folder in your agent and say:
 
-## Содержимое архива
+> Install AllCrew Figma Workspace from this folder for this agent, following AGENTS.md, including MCP and both skills.
 
-```
-manifest.json       — манифест development plugin
-dist/code.js        — собранный main thread
-dist/ui.html        — собранный UI
-tools/bridge.mjs    — локальный Agent bridge
-tools/mcp.mjs       — MCP front для bridge
-tools/receiver.mjs  — необязательный Delivery receiver
-README.md           — эта инструкция
-LICENSE             — MIT
-PRIVACY.md          — обработка данных
-SECURITY.md         — trust model и security reporting
-CHANGELOG.md        — изменения по версиям
+Or, without a download:
+
+> Install AllCrew Figma Workspace from https://github.com/mal4i6ka/allcrew-figma-plugin for this agent, following AGENTS.md, including MCP and both skills.
+
+Use Node.js 22+ for agent setup. The [agent instructions](AGENTS.md) cover safe registration, existing configs and testing. Only you can import the manifest and grant access in Figma.
+
+## Install by hand
+
+1. Download the versioned ZIP and `SHA256SUMS` from the [same release](https://github.com/mal4i6ka/allcrew-figma-plugin/releases/latest). In the download directory run `shasum -a 256 -c SHA256SUMS` or compare `Get-FileHash -Algorithm SHA256` with the matching entry. Stop if they differ.
+2. Extract to a permanent folder. Keep `manifest.json`, `dist/code.js` and `dist/ui.html` together in their original locations.
+3. In **Figma Desktop** choose **Menu → Plugins → Development → Import plugin from manifest…** and select this folder's `manifest.json`. The browser app cannot import development plugins.
+4. Open a file and run **Plugins → Development → AllCrew Figma Workspace**. The plugin scans your variables. Use Settings to choose a preset, then export CSS, JSON, TypeScript, native tokens or a project. Dev Mode also offers code in its code panel. [Product guide](https://github.com/mal4i6ka/allcrew-figma-plugin/blob/main/docs/guide.md).
+
+## Optional local agent connection
+
+From this folder, choose `codex`, `claude-code`, `cursor`, `claude` (Desktop), `windsurf`, `vscode` or `manual`:
+
+```sh
+node tools/install.mjs codex           # preview paths and commands
+node tools/install.mjs codex --apply   # install missing skills, print the registration plan
 ```
 
-Не перемещай `manifest.json` относительно папки `dist/`: Figma разрешает `main` и
-`ui` относительно расположения манифеста.
+Follow [AGENTS.md](AGENTS.md) to register `tools/mcp.mjs` with your client. Restart the client and keep `node tools/bridge.mjs` running in a separate terminal. It listens on `127.0.0.1:8788` by default. In **Agent Listener** choose **Pair with bridge** within five minutes. Enable **Allow reads** to inspect the file and **Allow changes** only for requested edits. Recheck access after reopening. **Browser UI mirror** is independent: it mirrors the plugin panel, not an arbitrary web page.
 
----
+- [Design skill](skills/allcrew-figma-design/SKILL.md): build editable layouts with existing styles, variables and components. Check the rendered result.
+- [Reverse-sync skill](skills/allcrew-figma-reverse-sync/SKILL.md): capture a rendered app or story with `tools/dom-capture.mjs`, import editable layers and reconcile scoped changes with the original source.
+- [Agent reference](https://github.com/mal4i6ka/allcrew-figma-plugin/blob/main/agent/README.md): operations, bridge protocol and optional REST reads when the plugin is closed. REST needs a separate token; live plugin access does not.
+- `tools/receiver.mjs` is only for optional delivery to a configured receiver. See [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), [LICENSE](LICENSE) and [CHANGELOG.md](CHANGELOG.md).
 
-## Установка — для человека
+## Updates and panel size
 
-1. Распакуй архив в любую папку на диске (важно сохранить структуру —
-   `manifest.json` и `dist/` должны лежать рядом).
-2. Открой **Figma Desktop** (в браузерной версии импорт по манифесту
-   недоступен).
-3. Меню **Menu → Plugins → Development → Import plugin from manifest…**
-   (если пункта «Development» нет — включи Developer mode в настройках
-   аккаунта Figma).
-4. Выбери файл `manifest.json` из распакованной папки.
-5. Плагин появится в **Plugins → Development → AllCrew Figma Workspace**.
-6. Открой Figma-файл с нужными переменными/коллекциями и запусти плагин —
-   он сразу сканирует документ и показывает сводку. Настройки экспорта —
-   через шестерёнку в шапке плагина.
+**Settings → Updates → Check now** checks GitHub Releases. Automatic checking is off by default; enabling it checks at most once per day. A development plugin cannot update itself. Verify and unpack the new release separately. Keep the previous folder until you have switched the manifest and MCP paths, reviewed skill changes and reopened the plugin.
 
-Билд не требуется: `dist/code.js` и `dist/ui.html` уже собраны и готовы
-к работе как есть.
-
-## Обновления
-
-В **Settings → Updates** всегда доступна ручная кнопка **Check now**. Автоматический
-поиск релизов выключен по умолчанию; если включить его вручную, плагин обращается
-к публичному GitHub Releases API не чаще одного раза в 24 часа. При наличии новой
-версии в шапке появляется компактная панель с переходом к релизу и прямой загрузкой
-архива. Development-плагин не может заменить собственные файлы: после загрузки
-нужно заменить распакованную папку и заново открыть плагин в Figma.
-
-### Размер панели
-
-Потяни угол внизу справа, чтобы изменить окно плагина. Допустимый диапазон:
-340×320…1240×1200. Двойной клик по ручке подгоняет высоту под открытую страницу,
-не меняя ширину. Размер сохраняется глобально на этой машине через
-`figma.clientStorage` и восстанавливается при следующем запуске. Все экраны
-занимают доступную ширину; в узком окне шапка, настройки, редактор палитры,
-таблицы, действия модулей и footer складываются или прокручиваются без обрезания.
-После 560 px редактор палитры получает третью колонку полей. После 720 px экраны
-экспорта, токенов, DS Tools и Agent Listener переходят в смысловую split-сетку.
-В Django и Tauri setup- и review-карточки находятся в независимых вертикальных lanes:
-высокий linter больше не выталкивает растянутую regeneration-карточку под пустую grid-row.
-Плотные palette/remap и video-блоки сохраняют увеличенную ширину, а module blocks используют
-auto-fit сетку. Разновысокие блоки не используют row-span, поэтому высокий skill/code block
-не создаёт пустоту под короткой карточкой. Внутренняя
-рабочая область ограничена 1200 px, skill pane — 520 px, а одиночная DS-карточка
-ограничена 560 px в split-layout. Drag накапливает последовательные screen-space deltas в неокруглённом размере,
-ограничивает сам accumulator без overshoot и округляет только сообщение для Figma. Поэтому
-обратное движение сразу двигает край и мышью, и трекпадом. Live-запросы объединяются
-по animation frame, а в storage пишется только итоговый размер.
-В браузерном зеркале ручки нет: там раскладка следует за размером окна браузера.
-
----
-
-## Агентский канал: три шага
-
-Нужен, только если файл будет читать агент. Плагин без него работает как
-обычный экспортёр.
-
-1. Запусти мост из распакованного архива:
-   ```bash
-   node tools/bridge.mjs
-   ```
-   Это один самодостаточный ESM-файл: соседние модули уже собраны внутрь. Он слушает
-   только loopback (`127.0.0.1:8788`) и ничего не публикует наружу.
-2. Первый запуск создаёт секрет и открывает пятиминутное окно pairing. В плагине
-   выбери **Agent Listener → Pair with bridge**.
-3. **Allow reads** и **Allow changes** управляют только доступом внешних агентов.
-   Независимая настройка **Browser UI mirror** открывает тот же живой UI в Chrome:
-   после включения в шапке появляется иконка со ссылкой на подключённый файл.
-Канал вызовов использует отдельный WebSocket для каждого открытого файла и автоматически
-возвращается к HTTP polling со старым мостом. Мост также читает локальный список вкладок
-Figma Desktop, чтобы находить file key и выполнять `history.recent` без запроса ссылок.
-
-Skill и MCP публикуют fidelity-first контракт. Перед новым экраном, flow или редизайном агент
-проверяет `AGENTS.md` / `PRODUCT.md` / `DESIGN.md`, затем вызывает `design.evidence`.
-Существующий Figma-экран реализуется без общего вопроса о направлении; если для новой поверхности
-не определены цель, пользователь или визуальный язык, агент задаёт один сгруппированный вопрос.
-Платформенные стандарты закрывают только accessibility и системное поведение, не стиль бренда.
-
-Development plugin не получает стабильный `figma.fileKey`, поэтому разрешения не
-переносятся между запусками панели и не восстанавливаются по имени файла. После
-перезапуска включи нужные gates заново.
-
-Для MCP-клиента:
-
-```bash
-node tools/mcp.mjs --install claude
-# также поддерживаются cursor, windsurf и vscode
-```
-
-С закрытым плагином часть чтений отвечает через REST API Figma: назови файл
-(`fileKey` или переменная `ALLCREW_CHANNEL_FIGMA_FILE_KEY`) и положи токен в
-`~/.allcrew-channel/figma-token`. Такие ответы помечены `source: "rest"`, и канал прямо
-говорит, чего в них нет.
-
-Полная документация канала — `agent/README.md` в репозитории плагина;
-`GET /ops` у запущенного моста перечисляет операции с параметрами.
-
----
-
-## Установка — для агента
-
-Финальный шаг (импорт манифеста) — действие в GUI Figma Desktop: программного
-API для установки dev-плагина у Figma нет. Агент готовит и проверяет пакет,
-человек нажимает кнопку.
-
-1. Распаковать архив:
-   ```bash
-   unzip allcrew-figma-workspace-v*.zip -d ~/figma-plugins/allcrew-figma-workspace
-   ```
-2. Проверить целостность пакета перед тем, как просить человека его
-   импортировать:
-   ```bash
-   cd ~/figma-plugins/allcrew-figma-workspace
-   test -f manifest.json && test -f dist/code.js && test -f dist/ui.html && echo OK
-   python3 -c "import json; m=json.load(open('manifest.json')); \
-     assert m['main']=='dist/code.js' and m['ui']=='dist/ui.html'; print('manifest OK')"
-   ```
-3. Сообщить человеку абсолютный путь к `manifest.json` и попросить выполнить
-   шаги 3–5 из раздела «для человека».
-
-Пересобрать из исходников (если есть чекаут репозитория, а не только архив):
-
-```bash
-npm install
-npm run build     # обновляет dist/code.js и dist/ui.html
-npm run package   # пересобирает этот архив целиком
-```
-
-Основная функция плагина сети не требует: переменные читаются через Figma
-Plugin API на стороне клиента. Сеть нужна двум необязательным вещам — доставке
-собранного пакета на настраиваемый receiver-эндпоинт и агентскому мосту на
-петле.
+Drag the panel corner to resize (340 × 320 to 1240 × 1200). Double-click the handle to fit the current page's height. The size is saved locally. The browser mirror follows the browser window instead.

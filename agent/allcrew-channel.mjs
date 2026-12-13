@@ -321,7 +321,9 @@ async function cmdCall(argv) {
     try { params = JSON.parse(raw) } catch (err) { die(`params are not valid JSON: ${err.message}`) }
   }
 
-  const { status, body } = await request('POST', '/call', { op, params, ...(target ? { target } : {}) })
+  const returnScreenshot = params?.returnScreenshot
+  if (returnScreenshot !== undefined) delete params.returnScreenshot
+  const { status, body } = await request('POST', '/call', { op, params, returnScreenshot, ...(target ? { target } : {}) })
   if (!body.ok) {
     // 409 is the ambiguity refusal — the roster is the actionable half of that answer, so it
     // goes to stderr where a human sees it, while stdout stays parseable.
@@ -349,7 +351,7 @@ async function cmdCall(argv) {
       ? `Figma REST${body.fileKey || body.result?.fileKey ? ` (${body.fileKey || body.result.fileKey})` : ''}`
       : 'the bridge'
   process.stderr.write(`${op} — answered by ${by}\n`)
-  process.stdout.write(JSON.stringify(body.result, null, 2) + '\n')
+  process.stdout.write(JSON.stringify(returnScreenshot ? body : body.result, null, 2) + '\n')
 }
 
 /**
@@ -380,7 +382,7 @@ async function cmdBatch(argv) {
     die(`\nbatch failed (HTTP ${status}): ${body.error || 'no batch answer'}`, 1)
   }
   process.stderr.write(`batch — ran ${body.ran} of ${body.of}${body.ok ? '' : `, failed at #${body.failedAt}`}\n`)
-  process.stdout.write(JSON.stringify(body.results, null, 2) + '\n')
+  process.stdout.write(JSON.stringify(payload.returnScreenshot ? body : body.results, null, 2) + '\n')
   // A batch that ran and broke is a failure, however healthy the HTTP status looks.
   if (!body.ok) process.exit(1)
 }
@@ -618,7 +620,8 @@ async function runAuth(args) {
 
 /* Everything below runs the CLI. Guarded so the module can also be imported — by a test, or by
  * anything that wants `fileKeyFrom` — without the import itself trying to execute a command. */
-const RUNNING_AS_CLI = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+const RUNNING_AS_CLI = process.argv[1] && fs.existsSync(process.argv[1]) &&
+  import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href
 
 const [command, ...rest] = RUNNING_AS_CLI ? process.argv.slice(2) : []
 

@@ -91,6 +91,8 @@ export interface GradientRef {
   /** `"#FFFFFF"` shorthand spreads colours evenly; the long form places each one. */
   stops: Array<string | GradientStop>
   angle?: number
+  /** RADIAL only: second radius in normalized layer space, perpendicular to the first. */
+  radiusY?: number
   from?: [number, number]
   to?: [number, number]
   opacity?: number
@@ -570,7 +572,7 @@ export interface NodeProps {
   /** Auto-layout: direction, spacing, padding, alignment and how each axis is sized. */
   layout?: LayoutProps
 
-  /** What the layer is painted with. A list is a stack of layers, bottom-up; "none" or null clears it. */
+  /** What the layer is painted with. A list is a stack of layers, bottom-up; "none" or null clears it. RADIAL supports radiusY for ellipses. */
   fill?: PaintRef
   /** What the outline is painted with — the same shapes `fill` takes. */
   stroke?: PaintRef
@@ -1504,7 +1506,8 @@ export function movesToAnotherParent(step: PropStep): boolean {
 }
 
 export function dependsOnPlacement(step: PropStep): boolean {
-  if (step.step === 'sizing' || step.step === 'resize') return true
+  // A plain frame can take min/max bounds only after it belongs to auto layout.
+  if (step.step === 'sizing' || step.step === 'resize' || step.step === 'bound') return true
   // A move WITHIN the current parent has to wait until the node is in that parent. Run early, it
   // reordered the page the node had not left yet, and the placement that followed appended it
   // last — so `index: 0` was applied, reported, and had no effect anyone could see.
@@ -4875,12 +4878,13 @@ export function gradientHandles(ref: {
  *   translation lands the centre in the middle, which again gives the identity for the middle of
  *   the layer with a radius reaching half way.
  *
- * The y row is the x row turned a quarter in both cases, so a circle stays a circle.
+ * The y row is the x row turned a quarter, optionally scaled to the second radial handle.
  */
 export function gradientTransform(
   from: readonly [number, number],
   to: readonly [number, number],
-  kind: string = 'LINEAR'
+  kind: string = 'LINEAR',
+  radiusY?: number
 ): Transform {
   const centred = normaliseEnum(kind) !== 'LINEAR'
   const dx = to[0] - from[0]
@@ -4890,12 +4894,15 @@ export function gradientTransform(
   const origin = centred ? 0.5 : 0
   const a = (reach * dx) / squared
   const b = (reach * dy) / squared
+  const ratio = radiusY === undefined ? 1 : Math.sqrt(squared) / radiusY
+  const c = -b * ratio
+  const d = a * ratio
   // `+ 0` because negating zero gives -0, which is the same number and a different thing to read
   // in a stored matrix.
   const zeroed = (value: number) => value + 0
   return [
     [zeroed(a), zeroed(b), zeroed(origin - (a * from[0] + b * from[1]))],
-    [zeroed(-b), zeroed(a), zeroed(origin - (-b * from[0] + a * from[1]))],
+    [zeroed(c), zeroed(d), zeroed(origin - (c * from[0] + d * from[1]))],
   ]
 }
 
@@ -4906,13 +4913,13 @@ export function gradientTransform(
  * matrix sends to a known place: a linear gradient's start goes to (0, 0) and its end to (1, 0);
  * a centred one's centre goes to (0.5, 0.5) and its edge to (1, 0.5). Solving the 2×2 for those
  * two points gives the handles for ANY invertible matrix, including one a designer dragged by
- * hand. `skewed` says the matrix was not a rotation-and-scale — an elliptical radial, a sheared
- * linear — which two handles cannot describe, so a copy built from them will differ and should.
+ * hand. Orthogonal elliptical radials carry the second radius; `skewed` indicates a
+ * remaining distortion that cannot be reconstructed from the supplied handles.
  */
 export function gradientEnds(
   transform: readonly (readonly number[])[],
   kind: string = 'LINEAR'
-): { from: [number, number]; to: [number, number]; skewed: boolean } | null {
+): { from: [number, number]; to: [number, number]; skewed: boolean; radiusY?: number } | null {
   const [[a, b, tx], [c, d, ty]] = transform
   const det = a * d - b * c
   if (!Number.isFinite(det) || Math.abs(det) < 1e-9) return null
@@ -4929,6 +4936,10 @@ export function gradientEnds(
   const to = centred ? solve(1, 0.5) : solve(1, 0)
   const scale = Math.hypot(a, b) || 1
   const skewed = Math.abs(c + b) / scale > 1e-3 || Math.abs(d - a) / scale > 1e-3
+  const crossScale = Math.hypot(c, d)
+  if (skewed && normaliseEnum(kind) === 'RADIAL' && det > 0 && Math.abs(a*c+b*d) <= 1e-6*scale*crossScale) {
+    return { from, to, skewed: false, radiusY: 0.5 / crossScale }
+  }
   return { from, to, skewed }
 }
 
@@ -5043,8 +5054,8 @@ function gradientProblem(entry: Record<string, unknown>): string | null {
   if (!GRADIENTS.includes(kind)) return `gradient must be one of: ${GRADIENTS.join(', ')}`
 
   for (const key of Object.keys(entry)) {
-    if (!['gradient', 'stops', 'angle', 'from', 'to', 'opacity'].includes(key)) {
-      return `unknown key "${key}" — accepted: gradient, stops, angle, from, to, opacity`
+    if (!['gradient', 'stops', 'angle', 'from', 'to', 'opacity', 'radiusY'].includes(key)) {
+      return `unknown key "${key}" — accepted: gradient, stops, angle, from, to, opacity, radiusY`
     }
   }
   if (!Array.isArray(entry.stops) || entry.stops.length < 2) {
@@ -5084,6 +5095,8 @@ function gradientProblem(entry: Record<string, unknown>): string | null {
     }
   }
   if ((entry.from === undefined) !== (entry.to === undefined)) return 'from and to travel together'
+  if (entry.radiusY !== undefined && (kind !== 'RADIAL' || typeof entry.radiusY !== 'number' ||
+      !Number.isFinite(entry.radiusY) || entry.radiusY <= 0)) return 'radiusY must be positive and is only valid for RADIAL'
   if (entry.angle !== undefined && entry.from !== undefined) return 'name either an angle or from/to, not both'
   if (entry.opacity !== undefined && (typeof entry.opacity !== 'number' || entry.opacity < 0 || entry.opacity > 1)) {
     return 'opacity must be between 0 and 1'

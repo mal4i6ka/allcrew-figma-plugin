@@ -45,6 +45,24 @@ test('new primary-axis distribution values pass through to Figma', async () => {
   }
 })
 
+test('a CSS weight keeps its family when the available face is spelled without spaces', async () => {
+  const loaded: string[] = []
+  Object.assign(globalThis, { figma: {
+    mixed: Symbol('mixed'),
+    loadFontAsync: async ({style}: FontName) => {
+      loaded.push(style)
+      if (style !== 'SemiBold') throw new Error('missing style')
+    },
+  } })
+  for (let i=0;i<2;i++) {
+    const text = {type:'TEXT',fontName:{family:'Inter',style:'Regular'}}
+    const report = await applyProps(text as never, steps({fontName:{family:'Unbounded',style:'Semi Bold'}}))
+    assert.equal(report.failed,0)
+    assert.deepEqual(text.fontName,{family:'Unbounded',style:'SemiBold'})
+  }
+  assert.deepEqual(loaded,['Semi Bold','SemiBold'])
+})
+
 test('variable font axes load and apply without requiring a named style', async () => {
   const loaded: FontNameInput[] = []
   Object.assign(globalThis, {

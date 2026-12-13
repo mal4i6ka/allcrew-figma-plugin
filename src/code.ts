@@ -1765,13 +1765,8 @@ function clampUiSize(raw: unknown): { width: number; height: number } {
   }
 }
 
-/** Whether the panel is up, and a promise that settles when it is — what the startup posts wait
- * on, since the panel may open a while after load (see `openPanel`). */
+/** A quick action may run before the plugin has a panel. */
 let panelOpen = false
-let panelShown: () => void = () => undefined
-const panelReady = new Promise<void>((resolve) => {
-  panelShown = resolve
-})
 setPanelUp(false)
 
 if (figma.mode !== 'textreview') void nativeLocale.read(figma.clientStorage)
@@ -1789,7 +1784,6 @@ if (figma.mode === 'textreview') {
     figma.showUI(__html__, { visible: false, themeColors: true })
     panelOpen = true
     setPanelUp(true)
-    panelShown()
     listenEverywhere()
   } catch (error) {
     console.warn('[codegen] no hidden panel, so no agent channel here', error)
@@ -1870,7 +1864,6 @@ function openPanel(): void {
   panelOpen = true
   figma.showUI(__html__, { ...UI_SIZE, themeColors: true })
   setPanelUp(true)
-  panelShown()
 }
 
 /** A panel command run from quick actions: the same handler a click reaches, then a toast. */
@@ -2004,17 +1997,16 @@ async function rememberGates(gates: StoredGates): Promise<void> {
 
 const isRelaunch = figma.command === 'reexport'
 
-Promise.all([
-  figma.clientStorage.getAsync(EXPORT_OPTIONS_KEY),
-  figma.clientStorage.getAsync(USER_PRESETS_KEY),
-  figma.clientStorage.getAsync(PALETTE_SETTINGS_KEY),
-  figma.clientStorage.getAsync(UPDATE_PREFERENCES_KEY),
-  figma.clientStorage.getAsync(UI_SIZE_KEY),
-]).then(async ([storedOptions, storedPresets, storedPalette, storedUpdates, storedUiSize]) => {
-  // The headless text reviewer has no panel to tell anything to.
-  if (figma.mode === 'textreview') return
-  // Before any post: the panel may open on `run`, a moment after load.
-  await panelReady
+/** Buzz can replace the UI iframe without restarting this sandbox (sidebar ↔ modal).
+ * Read the current settings for each mounted panel, not once per plugin run. */
+async function initializePanel(): Promise<void> {
+  const [storedOptions, storedPresets, storedPalette, storedUpdates, storedUiSize] = await Promise.all([
+    figma.clientStorage.getAsync(EXPORT_OPTIONS_KEY),
+    figma.clientStorage.getAsync(USER_PRESETS_KEY),
+    figma.clientStorage.getAsync(PALETTE_SETTINGS_KEY),
+    figma.clientStorage.getAsync(UPDATE_PREFERENCES_KEY),
+    figma.clientStorage.getAsync(UI_SIZE_KEY),
+  ])
   if (figma.mode !== 'codegen') {
     const uiSize = clampUiSize(storedUiSize)
     figma.ui.resize(uiSize.width, uiSize.height)
@@ -2040,6 +2032,8 @@ Promise.all([
     // Dev Mode's code view loads the panel hidden, for the agent channel alone.
     ...(figma.mode === 'codegen' ? { headless: true } : {}),
   })
+  await handleUiMessage({ type: 'MODULES_LIST' })
+  await handleUiMessage({ type: 'MODULE_SCHEMA' })
   postToUi({ type: 'UPDATE_PREFERENCES', preferences: normalizeUpdatePreferences(storedUpdates) })
   const paletteSettings = normalizePaletteSettings(storedPalette)
   postToUi({
@@ -2047,7 +2041,7 @@ Promise.all([
     palette: generatePalette(paletteSettings),
     settings: paletteSettings,
   })
-})
+}
 
 
 function postSelectionToUi(): void {
@@ -8765,8 +8759,11 @@ async function handleUiMessage(msg: PluginMessage): Promise<void> {
 
 // The designer's own commands run shielded from whatever agent run is in progress (see
 // `asPanelCommand`); the agent channel's messages are the run, and go straight through.
-figma.ui.onmessage = (msg: PluginMessage) =>
-  msg.type.startsWith('AGENT_') ? handleUiMessage(msg) : asPanelCommand(() => handleUiMessage(msg))
+figma.ui.onmessage = (msg: PluginMessage | { type: 'PANEL_READY' }) => {
+  // This handshake is only for the actual panel, never an agent-callable command.
+  if (msg.type === 'PANEL_READY') return asPanelCommand(initializePanel)
+  return msg.type.startsWith('AGENT_') ? handleUiMessage(msg) : asPanelCommand(() => handleUiMessage(msg))
+}
 
 // The agent side of the same door. Registered from here rather than imported over there: the
 // handler already imports the op registry, so the registry reaching back for the handler would

@@ -8386,8 +8386,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         modDownloadJson(id + '.module.json', file)
       }
 
-      parent.postMessage({ pluginMessage: { type: 'MODULES_LIST' } }, '*')
-      parent.postMessage({ pluginMessage: { type: 'MODULE_SCHEMA' } }, '*')
       installInfoTips()
       // ── end User modules ─────────────────────────────────────────────────────────────
       // ── Remap ────────────────────────────────────────────────────────────────────────
@@ -9739,6 +9737,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
       }
 
+      if (!BROWSER_MIRROR) parent.postMessage({ pluginMessage: { type: 'PANEL_READY' } }, '*')
       // Startup: only list the page's top-level frames for the scope selector — a deep scan of a
       // large page can take seconds and stall Figma, so linting/i18n wait for the "Scan scope"
       // button instead of running unasked.

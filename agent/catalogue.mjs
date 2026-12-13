@@ -185,7 +185,7 @@ export const RECIPES = [
     ops: ['node.bind'],
     text: 'bind tokens on existing layers: node.bind {bindings:[{node:"<id>", field:"fill", variable:"<name>"}]} — `changes` says before → after per layer',
   },
-  { ops: ['node.screenshot'], text: 'check what you drew: node.screenshot {nodeId}' },
+  { ops: ['node.screenshot'], text: 'check what you drew: node.screenshot {nodeId}, or put returnScreenshot:true beside op and params for a preview in the same reply' },
   {
     ops: ['video.place'],
     text:
@@ -195,6 +195,16 @@ export const RECIPES = [
   {
     ops: ['node.build'],
     text: 'node.build only builds node.spec\'s answer (copying layers between files) — never use it to create layers from scratch',
+  },
+]
+
+// Bridge-only ops are not in the sandbox registry checked by RECIPES. Show these only
+// when the connected bridge advertises them and the file allows the write.
+const CHANNEL_RECIPES = [
+  ...RECIPES,
+  {
+    ops: ['node.importDom'],
+    text: 'import rendered HTML as editable layers: run captureDom(element) from agent/dom-capture.mjs in the browser; pass its {root, warnings?} to node.importDom {snapshot, parent?, x?, y?, components?, dryRun:true}. Review grid warnings and component matches before writing',
   },
 ]
 
@@ -255,7 +265,7 @@ export function catalogueText(catalogue) {
     return 'No file is connected yet: call allcrew_channel_status, or pass fileKey for the REST reads.'
   }
   const offered = new Map(catalogue.visible.map((op) => [op.name, op]))
-  const recipes = RECIPES.filter((recipe) => recipe.ops.every((name) => offered.has(name)))
+  const recipes = CHANNEL_RECIPES.filter((recipe) => recipe.ops.every((name) => offered.has(name)))
   const signed = SIGNED_OPS.filter((name) => offered.has(name)).map((name) => signature(offered.get(name)))
   const lines = [
     ...(recipes.length ? ['Recipes (task → calls):', ...recipes.map((recipe) => `- ${recipe.text}`), ''] : []),

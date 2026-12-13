@@ -2,6 +2,17 @@
 
 All notable changes to AllCrew Figma Workspace are documented here.
 
+## Unreleased
+
+## 1.21.0 — 2026-12-13
+
+- DOM capture now retains linear and radial gradients and CSS box shadows. Compatible grids become editable Grid or wrapping Auto Layout. Opt in to matching components and inspect proposed instances before applying.
+
+- Import a measured browser subtree as editable Design layers with `node.importDom`. Reuse layer IDs by name within a batch and request a PNG preview with `returnScreenshot`.
+- Agent-led installation now includes design and reverse-sync skills in source and release archives.
+
+- In Figma Buzz, moving the plugin between the sidebar and a modal no longer leaves the screen picker stuck. The reopened panel restores the file’s listener permissions and installed module list.
+
 ## 1.20.0 — 2026-12-10
 
 - The plugin panel offers Russian and English. The choice is personal; switching languages does not rename layers or change exported files.

@@ -84,6 +84,30 @@ function withTime(result: AppliedProp, started: number): AppliedProp {
  */
 const LOADED_FONTS = new Set<string>()
 
+// CSS weights are named inconsistently across font families, e.g. Semi Bold vs
+// SemiBold. Never change family, weight or axes to approximate a missing font.
+const STYLE_ALIASES = new Map<string, string>()
+async function loadNamedFace(input: FontNameInput): Promise<FontNameInput> {
+  if (!input.style) {
+    await ensureFont(input)
+    return input
+  }
+  const key = JSON.stringify([input.family, input.style])
+  const known = STYLE_ALIASES.get(key)
+  const font = known ? { ...input, style: known } : input
+  try {
+    await ensureFont(font)
+    return font
+  } catch (error) {
+    const alias = input.style.replace(/^(Semi|Extra) (Bold|Light)(?= |$)/, '$1$2')
+    if (known || alias === input.style) throw error
+    const alternative = { ...input, style: alias }
+    await ensureFont(alternative)
+    STYLE_ALIASES.set(key, alias)
+    return alternative
+  }
+}
+
 export async function ensureFont(font: FontName | FontNameInput | { family: string; style?: string }): Promise<void> {
   const key = `${font.family}|${font.style ?? ''}|${JSON.stringify((font as { variationSettings?: unknown }).variationSettings ?? null)}`
   if (LOADED_FONTS.has(key)) return
@@ -389,10 +413,7 @@ async function applyStep(node: SceneNode, step: PropStep, dry: boolean): Promise
     case 'font': {
       if (!isText(node)) throw new Error(`only a text node has a font, not a ${node.type}`)
       const before = describeFont(node.fontName)
-      const font: FontNameInput = step.font
-      // Loading a family without a style loads every named instance, which is what variable-font
-      // axis selection needs before Figma can choose the closest instance.
-      await ensureFont(font)
+      const font = await loadNamedFace(step.font)
       const kept = await keptByStyle(node, 'textStyleId', before === describeFont(font))
       if (kept) return { property: 'fontName', before, after: before, kept }
       // The 1.141 docs explicitly accept FontNameInput here, but the generated property type
@@ -2080,7 +2101,7 @@ async function buildGradient(ref: GradientRef): Promise<GradientPaint> {
 
   return {
     type: `GRADIENT_${ref.gradient.toUpperCase()}` as GradientPaint['type'],
-    gradientTransform: gradientTransform(from, to, ref.gradient),
+    gradientTransform: gradientTransform(from, to, ref.gradient, ref.radiusY),
     gradientStops: stops,
     ...(ref.opacity === undefined ? {} : { opacity: ref.opacity }),
   }

@@ -19,6 +19,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ALL_OPS } from './ops.ts'
+import { DOM_IMPORT } from '../../agent/dom-import.mjs'
 import {
   COMMENT_MANIFEST,
   COMMENT_REFUSALS,
@@ -55,6 +56,7 @@ test('every registered op has a row in the README', () => {
  * so no open document could answer them however the plugin were written. Code Connect runs the
  * official CLI on this machine, and `figma.mcp` relays Figma's own desktop MCP server. */
 const BRIDGE_OPS = [
+  DOM_IMPORT,
   ...COMMENT_MANIFEST,
   ...TRANSFER_MANIFEST,
   ...HISTORY_MANIFEST,

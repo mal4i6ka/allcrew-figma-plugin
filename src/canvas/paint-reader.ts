@@ -87,6 +87,7 @@ async function readOne(paint: Record<string, unknown>, nameOf: NameOf): Promise<
     return {
       gradient: kind,
       ...(ends ? { from: ends.from, to: ends.to } : {}),
+      ...(ends?.radiusY !== undefined ? { radiusY: ends.radiusY } : {}),
       stops,
       ...(opacity === undefined ? {} : { opacity }),
     }

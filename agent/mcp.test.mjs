@@ -6,9 +6,24 @@
  */
 
 import test from 'node:test'
+import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 const { discoverResult, handle, initializeResult, mergeServers, serverEntry, MCP_CLIENTS, SERVER_NAME, opToTool, toolName } = await import('./mcp.mjs')
+
+test('an install from a symlinked download folder actually registers the server', {skip:process.platform==='win32'}, t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(),'mcp-home-'))
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}))
+  const link = path.join(home,'linked folder')
+  fs.symlinkSync(import.meta.dirname,link,'dir')
+  const proc = spawnSync(process.execPath,[path.join(link,'mcp.mjs'),'--install','cursor'],{env:{...process.env,HOME:home}})
+  assert.equal(proc.status,0,proc.stderr.toString())
+  const config = JSON.parse(fs.readFileSync(path.join(home,...MCP_CLIENTS.cursor.file),'utf8'))
+  assert.equal(config.mcpServers[SERVER_NAME].args[0],path.join(import.meta.dirname,'mcp.mjs'))
+})
 
 test('installing keeps every other server in the client’s config', () => {
   // People have other MCP servers configured. Overwriting the file — the obvious way to write
@@ -311,6 +326,154 @@ test('a typed op tool still resolves in compact mode even when it is not listed'
   } finally {
     globalThis.fetch = original
   }
+})
+
+const domImport = {
+  name: 'node.importDom', source: 'bridge', editors: ['figma'], mutates: true, summary: 'Import a rendered DOM snapshot.',
+  params: {
+    snapshot: { type: 'json', required: true, description: 'The {root, warnings?} returned by captureDom(element).' },
+    parent: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, dryRun: { type: 'boolean' },
+  },
+}
+const domRoster = () => [{ ...roster()[0], ops: [...OPS, domImport] }]
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+
+function previewFixture(t, bytes = png) {
+  const originalFetch = globalThis.fetch
+  const previousRoot = process.env.ALLCREW_CHANNEL_AGENT_FILES
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'allcrew-mcp-'))
+  t.after(() => {
+    globalThis.fetch = originalFetch
+    if (previousRoot === undefined) delete process.env.ALLCREW_CHANNEL_AGENT_FILES
+    else process.env.ALLCREW_CHANNEL_AGENT_FILES = previousRoot
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+  const root = path.join(tmp, 'agent-files')
+  process.env.ALLCREW_CHANNEL_AGENT_FILES = root
+  const dir = path.join(root, 'node.screenshot-1234abcd')
+  fs.mkdirSync(dir, { recursive: true })
+  const file = { path: path.join(dir, 'Hero.png'), bytes: bytes.length, mime: 'image/png' }
+  fs.writeFileSync(file.path, bytes)
+  return { tmp, root, dir, screenshot: { file, scale: 1 } }
+}
+
+test('DOM imports and their optional preview work through the compact call and a typed tool', async (t) => {
+  const { screenshot } = previewFixture(t)
+  const params = { snapshot: { root: { type: 'FRAME', name: 'Hero' }, warnings: [] }, parent: '0:1', x: 5, y: -8 }
+  const calls = fakeBridge(domRoster, ({ op }) => ({ ok: true, op, result: { id: '1:2' }, screenshot }))
+  const tools = await mcp.listTools()
+  const call = tools.find((tool) => tool.name === 'allcrew_channel_call')
+  const batch = tools.find((tool) => tool.name === 'allcrew_channel_batch').inputSchema.properties
+  assert.match(call.description, /captureDom\(element\)/)
+  assert.equal(batch.calls.items.properties.as.type, 'string')
+  for (const props of [call.inputSchema.properties, batch, batch.calls.items.properties, opToTool(domImport).inputSchema.properties]) {
+    const [flag, options] = props.returnScreenshot.anyOf
+    assert.equal(flag.const, true)
+    assert.equal(options.properties.nodeId.type, 'string')
+    assert.equal(options.properties.scale.type, 'number')
+  }
+  const described = await mcp.callTool('allcrew_channel_describe', { ops: ['node.importDom'] })
+  const [entry] = described.structuredContent.ops
+  assert.equal(entry.writes, true)
+  assert.deepEqual(entry.params.required, ['snapshot'])
+  assert.equal('returnScreenshot' in entry.params.properties, false)
+
+  for (const [name, args] of [
+    ['allcrew_channel_call', { op: 'node.importDom', params, returnScreenshot: true }],
+    ['node_importDom', { ...params, returnScreenshot: { nodeId: '1:2', scale: 1 } }],
+  ]) {
+    const reply = await mcp.callTool(name, args)
+    const sent = calls.at(-1)
+    assert.equal(sent.route, '/call')
+    assert.deepEqual(sent.body.params, params)
+    assert.deepEqual(sent.body.returnScreenshot, args.returnScreenshot)
+    assert.equal(reply.structuredContent.result.id, '1:2')
+    assert.deepEqual(JSON.parse(reply.content[0].text).screenshot, screenshot)
+    assert.deepEqual(reply.content[1], { type: 'image', mimeType: 'image/png', data: png.toString('base64') })
+  }
+  const ordinary = await mcp.callTool('allcrew_channel_call', { op: 'node.importDom', params })
+  assert.equal(ordinary.content.length, 1, 'no opt-in: even a bridge-supplied screenshot path is not opened')
+})
+
+test('a batch passes aliases intact and returns only requested previews alongside a partial write', async (t) => {
+  const { screenshot } = previewFixture(t)
+  const calls = fakeBridge(domRoster, () => ({
+    ok: false, batch: true, ran: 3, of: 3, failedAt: 2, screenshot,
+    results: [
+      { ok: true, op: 'node.importDom', result: { id: '4:9' }, screenshot },
+      { ok: true, op: 'design.ir', result: { id: '4:9' }, screenshot },
+      { ok: false, op: 'design.ir', error: 'not found' },
+    ],
+  }))
+  const args = {
+    calls: [
+      { op: 'node.importDom', as: 'hero', params: { snapshot: { root: { type: 'FRAME' } } }, returnScreenshot: true },
+      { op: 'design.ir', params: { nodeId: '$hero' } },
+      { op: 'design.ir', params: { nodeId: '$$literal' } },
+    ],
+    returnScreenshot: { nodeId: '$hero', scale: 1 },
+  }
+  const result = await mcp.callTool('allcrew_channel_batch', args)
+  assert.equal(calls[0].route, '/calls')
+  assert.deepEqual(calls[0].body.calls, args.calls)
+  assert.deepEqual(calls[0].body.returnScreenshot, args.returnScreenshot)
+  assert.equal(result.isError, true)
+  assert.equal(result.structuredContent.failedAt, 2)
+  assert.equal(result.structuredContent.results[0].result.id, '4:9')
+  assert.deepEqual(result.structuredContent.screenshot, screenshot)
+  assert.deepEqual(result.content.filter((block) => block.type === 'image').map((block) => block.data), Array(2).fill(png.toString('base64')))
+  assert.match(result.content[1].text, /calls\[0\]/)
+  assert.match(result.content[3].text, /Batch/)
+})
+
+test('preview failures and untrusted paths never expose bytes or turn a successful write into a retry', async (t) => {
+  const { tmp, dir, root, screenshot } = previewFixture(t)
+  const outside = path.join(tmp, 'node.screenshot-87654321')
+  fs.mkdirSync(outside)
+  fs.writeFileSync(path.join(outside, 'outside.png'), png)
+  fs.writeFileSync(path.join(dir, 'corrupt.png'), Buffer.alloc(png.length))
+  const unsafe = [
+    { path: path.join(outside, 'outside.png') },
+    { path: path.join(dir, 'corrupt.png') },
+    { path: path.join(dir, 'gone.png') },
+    { bytes: png.length - 1 },
+    { mime: 'text/plain' },
+  ]
+  if (process.platform !== 'win32') {
+    const linkedFile = path.join(dir, 'link.png')
+    const linkedRun = path.join(root, 'node.screenshot-abcdef12')
+    fs.symlinkSync(path.join(outside, 'outside.png'), linkedFile)
+    fs.symlinkSync(outside, linkedRun)
+    unsafe.push({ path: linkedFile }, { path: path.join(linkedRun, 'outside.png') })
+  }
+  const shots = [{ error: 'No single node to preview' }, ...unsafe.map((patch) => ({ file: { ...screenshot.file, ...patch } }))]
+  for (const shot of shots) {
+    fakeBridge(domRoster, () => ({ ok: true, op: 'node.importDom', result: { id: '4:9', file: screenshot.file }, screenshot: shot }))
+    const reply = await mcp.callTool('allcrew_channel_call', {
+      op: 'node.importDom', params: { snapshot: { root: { type: 'FRAME' } } }, returnScreenshot: true,
+    })
+    assert.equal(reply.isError, undefined)
+    assert.equal(reply.structuredContent.result.id, '4:9')
+    assert.deepEqual(reply.structuredContent.screenshot, shot)
+    assert.equal(reply.content.length, 1, 'metadata only, never inline an unrelated file')
+  }
+})
+
+test('step and final previews share the transport ceiling after JSON paging', async (t) => {
+  const { screenshot } = previewFixture(t, Buffer.concat([png, Buffer.alloc(1200 * 1024)]))
+  fakeBridge(domRoster, () => ({
+    ok: true, batch: true, ran: 1, of: 1, screenshot,
+    results: [{ ok: true, op: 'node.importDom', result: { id: '1:2', details: 'x'.repeat(6000) }, screenshot }],
+  }))
+  const reply = await mcp.callTool('allcrew_channel_batch', {
+    calls: [{ op: 'node.importDom', params: { snapshot: { root: { type: 'FRAME' } } }, returnScreenshot: true }],
+    returnScreenshot: true, maxBytes: 3000,
+  })
+  assert.ok(reply.structuredContent.truncated.moreId)
+  assert.equal(reply.structuredContent.results[0].result.id, '1:2')
+  assert.equal(reply.content.filter((block) => block.type === 'image').length, 1)
+  assert.ok(Buffer.byteLength(JSON.stringify(reply)) < 3 * 1024 * 1024)
+  assert.deepEqual(reply.structuredContent.screenshot.file, screenshot.file)
 })
 
 test('an answer over maxBytes comes back cut, marked truncated, and allcrew_channel_more reads the rest', async () => {

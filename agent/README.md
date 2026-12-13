@@ -1,5 +1,7 @@
 # Agent listener
 
+For agent-led setup and bundled design and reverse-sync skills, follow [AGENTS.md](../AGENTS.md).
+
 Lets a CLI agent — Claude Code, Codex, a shell script, `curl` — ask questions about the Figma
 file the designer currently has open, through the AllCrew Figma Workspace plugin's own Plugin API access.
 
@@ -639,6 +641,7 @@ build rather than going quietly undocumented, which is how the count used to rea
 | `node.move` | cut and paste: moves nodes into another frame, group, section or page, or reorders them with `index`. Keeps the canvas position across frames; refuses layers inside instances and a node into itself |
 | `node.duplicate` | copy and paste: copies nodes beside themselves or into any frame or page and reports each new id. A component pastes as an instance unless `components: "clone"`; a set needs it |
 | `node.build` | builds layers from `node.spec`'s answer in this file, reads them back and reports what diverged, what the file refused, which components it could not import and which pictures did not arrive; the writing half of `node.transfer` |
+| `node.importDom` | creates editable layers from a measured DOM snapshot in an open Design file; accepts `snapshot` or a relative JSON `source` under `ALLCREW_CHANNEL_DOM_ROOT`, optional `parent`, `x`, `y` and `dryRun`. See [DOM import](#dom-import). |
 | `node.transfer` | copies layers from one open file into another — the bridge's own op, since only it sees both: `node.spec` in `from`, `node.build` in `to`, one report per layer of what did not survive. Needs the write gate in `to` only |
 | `style.bind` | binds a paint style — a solid paint, or ONE gradient stop by position — or a text style field (`fontFamily`, `fontStyle`, `fontWeight`, `fontSize`, `lineHeight`, `letterSpacing`, `paragraphSpacing`, `paragraphIndent`) to a variable, and re-reads the style to check, because stop binding is undocumented API |
 | `style.remove` | deletes styles nothing uses. Refuses while a consumer exists; reports publish status first |
@@ -1514,6 +1517,42 @@ a half-built screen nobody asked for; one that stops without saying where is wor
 ops per batch, sized so a batch cannot outlive the single-call ceiling it shares.
 
 ---
+
+## DOM import
+
+Use an authorized browser page, not an HTML string. Sample a rendered element after fonts and images load. For example, in a Playwright script from the checkout (`tools/` instead of `agent/` in the release):
+
+```js
+import { captureDom } from './agent/dom-capture.mjs'
+const snapshot = await page.locator('main').evaluate(captureDom)
+const params = { snapshot, parent: '0:1', x: 1200, y: 40 }
+```
+
+Inspect `snapshot.warnings` and remove sensitive content before sending. Call `node.importDom` with `{...params, dryRun:true}` first. A live call returns `id`, source `layers` and `warnings`. No remote fetching: images must be readable in the browser or embedded. System fonts may be substituted. Check line breaks, spacing and omissions. This is not an automatic link to a codebase.
+
+- **Paints.** CSS linear and radial backgrounds become editable gradient fills. A radial fill can specify `radiusY` in normalized layer coordinates for an independent perpendicular radius. Use the updated plugin for unequal radii. Box shadows become editable drop and inner effects. Review warnings for unsupported gradients, tiling and blending.
+- **Layout.** The importer checks measured cells before enabling a native grid. It can preserve fixed and fractional columns, gaps and spans. For regular `auto-fit` cards a wrapping layout may stretch a partial row. Overlaps and incompatible tracks retain measured positions. Capture each media-query breakpoint separately; a snapshot does not include the site's stylesheet.
+- **Instances.** Default off. Set `components:true` with reads enabled to resolve an explicit `data-figma-component` key or a unique, exact semantic name. Optional `data-figma-variant` is a JSON object of axis names to option strings. For repeated names use `components:{map:{buy:{component:'Button',variant:{Size:'Large'},textProperty:'Label'}}}`. A matched instance keeps the design system's appearance. Only empty frames or a direct label with a compatible text property can be substituted. Inspect `result.components.matched` and `.skipped` in the dry run; ambiguous matches keep the captured layers.
+
+Alternatively use an `htmlToFigma` layer array as `snapshot` (frames, groups, rectangles, text, static SVG and solid colours). A `.json` file containing either format can be passed as `source` instead of `snapshot` only when the bridge was started with `ALLCREW_CHANNEL_DOM_ROOT` set to an absolute dedicated directory. Keep it free of private files. Limits: 4 MiB input, 500 layers, 32 levels, 100,000 text characters and 1.5 MiB embedded media. Split larger pages into sections. If creation is partial, inspect the returned `result.id` and failure report before retrying.
+
+### Batch references and previews
+
+Give a step producing one layer an `as` name. In subsequent node ID fields use `$name`, or `$$name` for a literal `$name`. Names are local to the batch and file. Text content is never interpolated. Do not bind dry runs. This example imports, edits and renders in one `/calls` request (the `snapshot` variable is the object above):
+
+```js
+const request = {
+  target: 'portfolio',
+  calls: [
+    { op: 'node.importDom', as: 'card', params },
+    { op: 'plugin.call', params: { command: 'NODE_SET',
+      params: { nodes: [{ node: '$card', props: { name: 'Review' } }] } } },
+  ],
+  returnScreenshot: { nodeId: '$card', scale: 1 },
+}
+```
+
+For live calls set `returnScreenshot` beside `op` and `params`, on a step or on the batch. `true` infers one unambiguous result layer (last step for a batch); otherwise specify `{nodeId, scale}` with scale 0.1–4. For CLI `call` put the option alongside the parameters in the input JSON. Preview requires Allow reads. Dry runs do not render. A failed preview returns `screenshot.error`, not a failed write: never repeat a write just to obtain a screenshot. MCP includes PNGs that fit its image budget alongside the structured result; `maxBytes` applies to JSON. Use `screenshot.file` for the local PNG.
 
 ## Building a screen on any platform, in order
 

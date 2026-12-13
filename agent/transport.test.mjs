@@ -758,6 +758,57 @@ test('the roster and the ops manifest are what the plugin published', async () =
   }
 })
 
+test('DOM import → alias → edit → screenshot renders the created layer once in the same file', async () => {
+  const plugin = await fakePlugin({
+    handle: async ({ op, params }) => {
+      if (op === 'node.screenshot') return {ok:true,result:{node:{id:params.nodeId},scale:params.scale}}
+      if (params.command === 'NODE_SET') return {ok:true,result:{edited: params.params.nodes[0].node}}
+      const root = params.params.nodes[0]
+      return {ok:true,result:{replies:[{type:'NODES_CREATED',nodes:[{id:'8:71',name:root.props.name}]}]}}
+    },
+  }).connect()
+  try {
+    const params = { snapshot: {root:{kind:'frame',props:{name:'Source',width:320,height:90}}}, x:600 }
+    const response = await api('POST','/calls',{
+      target:plugin.handle, calls:[
+        {op:'node.importDom',as:'tile',params},
+        {op:'plugin.call',params:{command:'NODE_SET',params:{nodes:[{node:'$tile',props:{name:'Edited'}}]}}},
+      ],returnScreenshot:{nodeId:'$tile',scale:0.5},
+    })
+    assert.equal(response.body.results[1].result.edited,'8:71')
+    assert.equal(response.body.screenshot.node.id,'8:71')
+    assert.equal(response.body.screenshot.scale,0.5)
+    assert.equal(plugin.seen[0].params.params.nodes[0].props.x,600)
+    assert.equal(plugin.seen.length,3)
+    const single = await api('POST','/call',{op:'node.importDom',params,returnScreenshot:true})
+    assert.equal(single.body.screenshot.node.id,'8:71')
+    const dry = await api('POST','/call',{op:'node.importDom',params:{...params,dryRun:true},returnScreenshot:true})
+    assert.equal(dry.body.result.dryRun,true)
+    assert.equal(dry.body.screenshot,undefined)
+    assert.equal(plugin.seen.length,6)
+  } finally { await plugin.stop() }
+})
+
+test('invalid DOM inputs and preview options fail before writes; capture failure preserves successful write', async () => {
+  const plugin = await fakePlugin({
+    handle: async ({op}) => op==='node.screenshot'
+      ? {ok:false,error:'render refused',code:'figma_threw'}
+      : {ok:true,result:{replies:[{type:'NODES_CREATED',nodes:[{id:'7:1'}]}]}},
+  }).connect()
+  try {
+    const request = {op:'node.importDom',params:{snapshot:{root:{kind:'frame',props:{name:'Test'}}}}}
+    for (const body of [{...request,target:'*'}, {...request,returnScreenshot:{scale:10}},
+      {...request,params:{snapshot:{root:{kind:'frame',props:{parent:'99:1'}}}}}]) {
+      assert.equal((await api('POST','/call',body)).body.ok,false)
+    }
+    assert.equal(plugin.seen.length,0)
+    const result = await api('POST','/call',{...request,returnScreenshot:true})
+    assert.equal(result.body.ok,true)
+    assert.equal(result.body.result.id,'7:1')
+    assert.match(result.body.screenshot.error,/render refused/)
+  } finally { await plugin.stop() }
+})
+
 /* ------------------------------------------------------------- node.transfer */
 
 const SPEC_OP = { name: 'node.spec', summary: 'read', mutates: false, params: { nodes: { type: 'string[]', required: true, description: 'ids' }, depth: { type: 'number', description: 'd' }, budgetBytes: { type: 'number', description: 'b' } } }

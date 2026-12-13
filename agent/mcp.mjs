@@ -34,6 +34,7 @@
  *   ALLCREW_CHANNEL_AGENT_SECRET       optional — else the file the bridge minted
  *   ALLCREW_CHANNEL_AGENT_SECRET_FILE  default ~/.allcrew-channel/agent-secret
  *   ALLCREW_CHANNEL_AGENT_FILE         optional default target (a handle, part of a name, or "*")
+ *   ALLCREW_CHANNEL_AGENT_FILES        same artifact root as the bridge, for requested PNG previews
  *   ALLCREW_CHANNEL_DEFAULT_WAIT_MS    how long a call waits for that file to reconnect (default 8000)
  *   ALLCREW_MCP_TOOLS                  compact (default) | full — or pass --tools=full. Compact lists
  *                                      a few tools plus a one-line-per-group catalogue; full lists one
@@ -178,8 +179,7 @@ function toolName(op) {
   return name
 }
 
-/** The one property every generated tool gains that the op itself does not declare: which of
- * several open files to ask. Optional — the bridge answers an unaddressed call when exactly one
+/** Which of several open files to ask. Optional — the bridge answers an unaddressed call when exactly one
  * file is connected, and refuses it with the roster when more than one is, which is the safety
  * property worth preserving rather than papering over with a guess. */
 const TARGET_PROP = {
@@ -203,7 +203,18 @@ const FILE_KEY_PROP = {
  * cut is reported with how to read the rest (allcrew_channel_more). */
 const MAX_BYTES_PROP = {
   type: 'number',
-  description: 'Answer budget in bytes (default 48000, 0 = none). Bigger answers come back cut, marked truncated, with a moreId for the rest.',
+  description: 'JSON answer budget in bytes (default 48000, 0 = none). Bigger answers come back cut, marked truncated, with a moreId for the rest.',
+}
+const RETURN_SCREENSHOT_PROP = {
+  description: 'After the call, step or batch, capture the resulting node (true) or specify a nodeId and/or scale. PNGs that fit are also returned as images; check screenshot.file or screenshot.error.',
+  anyOf: [
+    { type: 'boolean', const: true },
+    {
+      type: 'object',
+      properties: { nodeId: { type: 'string' }, scale: { type: 'number', minimum: 0.1, maximum: 4 } },
+      additionalProperties: false,
+    },
+  ],
 }
 /** Which params each op declares — so `maxBytes` is forwarded only to ops that budget themselves. */
 const opDeclares = new Map()
@@ -246,6 +257,7 @@ function opToTool(op) {
   opDeclares.set(op.name, new Set(Object.keys(op.params || {})))
   properties.target = TARGET_PROP
   properties.fileKey = FILE_KEY_PROP
+  properties.returnScreenshot = RETURN_SCREENSHOT_PROP
   if (!properties.maxBytes) properties.maxBytes = MAX_BYTES_PROP
   const description = [op.mutates ? '[writes to the document] ' : '', op.summary || '', op.agent ? '\n\n' + op.agent : '']
     .join('')
@@ -300,6 +312,7 @@ const META_TOOLS = [
         params: { type: 'object', description: "The op's parameters, as an object.", additionalProperties: true },
         target: TARGET_PROP,
         fileKey: FILE_KEY_PROP,
+        returnScreenshot: RETURN_SCREENSHOT_PROP,
         maxBytes: MAX_BYTES_PROP,
       },
       required: ['op'],
@@ -316,11 +329,13 @@ const META_TOOLS = [
       properties: {
         calls: {
           type: 'array',
-          description: 'The ops to run, in order.',
+          description: 'Run in order. Give a step as: "hero" and use "$hero" as a later node ID (including returnScreenshot.nodeId). Use "$$" for a literal leading "$" in an ID.',
           items: {
             type: 'object',
             properties: {
               op: { type: 'string', description: 'The op name, e.g. node.bind.' },
+              as: { type: 'string', description: 'Unique name for the resulting node ID within this batch, without the $ prefix.' },
+              returnScreenshot: RETURN_SCREENSHOT_PROP,
               params: { type: 'object', description: "That op's parameters.", additionalProperties: true },
             },
             required: ['op'],
@@ -333,6 +348,7 @@ const META_TOOLS = [
         },
         target: TARGET_PROP,
         fileKey: FILE_KEY_PROP,
+        returnScreenshot: RETURN_SCREENSHOT_PROP,
         maxBytes: MAX_BYTES_PROP,
       },
       required: ['calls'],
@@ -451,11 +467,10 @@ const DISCOVERY_TOOLS = [
   },
 ]
 
-/** One op as `allcrew_channel_describe` returns it: the schema WITHOUT the target/fileKey pair
- * every op shares (said once, at the top of the answer), so twelve ops cost twelve schemas. */
+/** Shared call options are said once, at the top of the answer, not once per op. */
 function describeOp(op, catalogue) {
   const tool = opToTool(op)
-  const { target, fileKey, ...properties } = tool.inputSchema.properties
+  const { target, fileKey, returnScreenshot, ...properties } = tool.inputSchema.properties
   if (properties.maxBytes === MAX_BYTES_PROP) delete properties.maxBytes
   const hidden = catalogue.hidden.find((entry) => entry.name === op.name)
   return {
@@ -495,6 +510,9 @@ function toResult(answer) {
      * `retryable` is the branch it almost always wants. Without these a model reads English and
      * guesses whether "reads are off" is worth trying again. */
     if (body?.code) text += `\n\ncode: ${body.code}` + (body.retryable === true ? ' (retryable)' : ' (not retryable)')
+    if (body?.op === 'node.importDom' && body.result?.id) {
+      text += `\nPartial import ${body.result.id} exists. Inspect it before retrying.`
+    }
     if (answer.status === 409 && Array.isArray(body?.files)) {
       text +=
         '\n\nConnected files:\n' + body.files.map((f) => `  ${f.handle}  ${f.file}`).join('\n') + '\n\nPass "target" to choose one.'
@@ -506,6 +524,7 @@ function toResult(answer) {
         ...(body?.code ? { code: body.code } : {}),
         ...(typeof body?.retryable === 'boolean' ? { retryable: body.retryable } : {}),
         ...(Array.isArray(body?.files) ? { files: body.files } : {}),
+        ...(body?.op === 'node.importDom' && body.result ? { result: body.result } : {}),
       },
       isError: true,
     }
@@ -514,14 +533,16 @@ function toResult(answer) {
    * Either way the document that answered is part of the answer — a model that cannot see it
    * cannot tell a right answer from a right-looking one. A batch whose `ok` is false is an
    * error even though the HTTP status is 200: the batch RAN, and something in it did not. */
+  let payload
   if (body.batch) {
-    const payload = { batch: true, ran: body.ran, of: body.of, ...(body.failedAt !== undefined ? { failedAt: body.failedAt } : {}), results: body.results }
-    return structuredResult(payload, !body.ok)
+    payload = { batch: true, ran: body.ran, of: body.of, ...(body.failedAt !== undefined ? { failedAt: body.failedAt } : {}), results: body.results }
+  } else if (body.broadcast) {
+    payload = { op: body.op, broadcast: true, count: body.count, results: body.results }
+  } else {
+    payload = { op: body.op, file: body.file, handle: body.handle, result: body.result }
   }
-  const payload = body.broadcast
-    ? { op: body.op, broadcast: true, count: body.count, results: body.results }
-    : { op: body.op, file: body.file, handle: body.handle, result: body.result }
-  return structuredResult(payload)
+  if (body.screenshot) payload.screenshot = body.screenshot
+  return structuredResult(payload, body.batch && !body.ok)
 }
 
 /** The budget a call asked for, else the server's. 0 means no budget. */
@@ -567,7 +588,7 @@ async function callTool(name, args, signal) {
     const searched = typeof params.query === 'string' && params.query.trim() && !params.ops && !params.groups
     return applyBudget(
       structuredResult({
-        every: 'Every op also takes target (which open file), fileKey (REST, no plugin) and maxBytes (answer budget) — not repeated below.',
+        every: 'Beside op and params: target (which open file), fileKey (REST, no plugin), maxBytes (JSON budget), returnScreenshot (true or {nodeId?, scale?}) — not repeated below.',
         ops: searched && picked.length > 4
           ? picked.map((op) => ({ name: op.name, summary: op.summary || '', ...(op.mutates ? { writes: true } : {}) }))
           : picked.map((op) => describeOp(op, catalogue)),
@@ -606,6 +627,8 @@ async function callTool(name, args, signal) {
     )
   }
 
+  const { returnScreenshot } = params
+  delete params.returnScreenshot
   if (name === 'allcrew_channel_call') {
     const op = typeof params.op === 'string' ? params.op : ''
     if (!op) return structuredResult({ error: 'allcrew_channel_call needs an "op".' }, true)
@@ -615,18 +638,16 @@ async function callTool(name, args, signal) {
     const fileKey = typeof params.fileKey === 'string' ? params.fileKey : prepared.lifted?.fileKey || ''
     const refused = await guardTarget(target, [prepared.op], signal)
     if (refused) return refused
-    return finish(
-      await toFile(
-        '/call',
-        {
-          op: prepared.op,
-          params: prepared.params,
-          ...(target ? { target } : {}),
-          ...(fileKey ? { fileKey } : {}),
-        },
-        signal
-      ),
-      [prepared.op],
+    return runTool(
+      '/call',
+      {
+        op: prepared.op,
+        params: prepared.params,
+        returnScreenshot,
+        ...(target ? { target } : {}),
+        ...(fileKey ? { fileKey } : {}),
+      },
+      signal,
       params.maxBytes === undefined && prepared.lifted?.maxBytes !== undefined ? budgetOf(prepared.lifted.maxBytes) : maxBytes,
       prepared.fixes
     )
@@ -668,24 +689,21 @@ async function callTool(name, args, signal) {
     }
     const target = pickTarget(params.target)
     const fileKey = typeof params.fileKey === 'string' ? params.fileKey : ''
-    const names = calls.map((call) => (call && typeof call.op === 'string' ? call.op : ''))
     // A call in a batch may name its own target; each one is checked against the default.
     for (const call of calls) {
       const refused = await guardTarget(typeof call?.target === 'string' && call.target ? call.target : target, [call?.op], signal)
       if (refused) return refused
     }
-    return finish(
-      await toFile(
-        '/calls',
-        {
-          calls,
-          ...(params.continueOnError === true ? { continueOnError: true } : {}),
-          ...(target ? { target } : {}),
-          ...(fileKey ? { fileKey } : {}),
-        },
-        signal
-      ),
-      names,
+    return runTool(
+      '/calls',
+      {
+        calls,
+        returnScreenshot,
+        ...(params.continueOnError === true ? { continueOnError: true } : {}),
+        ...(target ? { target } : {}),
+        ...(fileKey ? { fileKey } : {}),
+      },
+      signal,
       maxBytes,
       fixes
     )
@@ -718,9 +736,10 @@ async function callTool(name, args, signal) {
   const fileKey = explicitFileKey || named.lifted?.fileKey || ''
   const refused = await guardTarget(target, [op], signal)
   if (refused) return refused
-  return finish(
-    await toFile('/call', { op, params: named.params, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) }, signal),
-    [op],
+  return runTool(
+    '/call',
+    { op, params: named.params, returnScreenshot, ...(target ? { target } : {}), ...(fileKey ? { fileKey } : {}) },
+    signal,
     maxBytes,
     { coerced: typed.coerced, repaired: typed.repaired, aliased: named.aliased }
   )
@@ -756,7 +775,9 @@ function paramsError(error) {
 
 /** Bridge answer → tool result: shaped, reviewed (schema on a param error, node.build that made
  * nothing flagged), then held to the budget — review first, so a hint is never the part cut. */
-async function finish(answer, opNames, maxBytes, fixes = {}) {
+async function runTool(route, request, signal, maxBytes, fixes) {
+  const answer = await toFile(route, request, signal)
+  const opNames = request.calls ? request.calls.map((call) => call?.op) : [request.op]
   const catalogue = catalogueCache.catalogue
   let reviewed = reviewResult(toResult(answer), opNames, catalogue, (op) => describeOp(op, catalogue))
   const { coerced = [], repaired = [], aliased = [] } = fixes
@@ -776,7 +797,64 @@ async function finish(answer, opNames, maxBytes, fixes = {}) {
       },
     }
   }
-  return applyBudget(reviewed, maxBytes)
+  const result = applyBudget(reviewed, maxBytes)
+  if (!signal?.aborted && (request.returnScreenshot || request.calls?.some((step) => step?.returnScreenshot))) {
+    await appendScreenshots(result, request)
+  }
+  return result
+}
+
+// Only a bridge-created node.screenshot run may supply an image. Neither a path in an
+// arbitrary op's result nor a symlink inside the artifact directory grants local file access.
+const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex')
+async function screenshotData(file, room) {
+  if (file?.mime !== 'image/png' || typeof file.path !== 'string') return
+  if (!Number.isSafeInteger(file.bytes) || file.bytes < PNG_SIGNATURE.length || 4 * Math.ceil(file.bytes / 3) > room) return
+  const root = process.env.ALLCREW_CHANNEL_AGENT_FILES || path.join(os.homedir(), '.allcrew-channel', 'agent-files')
+  const dir = path.dirname(file.path)
+  const name = path.basename(file.path)
+  if (file.path !== path.join(root, path.basename(dir), name) || !/^node\.screenshot-[a-f0-9]{8}$/.test(path.basename(dir))) return
+  if (!/^[\w@-][\w.@-]{0,123}\.png$/.test(name)) return
+  try {
+    if (!(await fs.promises.lstat(dir)).isDirectory()) return
+    const stat = await fs.promises.lstat(file.path)
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size !== file.bytes) return
+    const handle = await fs.promises.open(file.path, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK)
+    try {
+      const opened = await handle.stat()
+      if (opened.dev !== stat.dev || opened.ino !== stat.ino || opened.size !== stat.size) return
+      const bytes = Buffer.allocUnsafe(stat.size)
+      const read = await handle.read(bytes, 0, bytes.length, 0)
+      if (read.bytesRead === bytes.length && bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return bytes.toString('base64')
+    } finally {
+      await handle.close()
+    }
+  } catch (error) {
+    // An artifact may have been swept or be inaccessible. Its path and the write result
+    // remain useful even when this MCP process cannot deliver the optional preview.
+    if (!error.code) throw error
+  }
+}
+
+// JSON keeps its normal paging budget. Share the 3 MiB transport ceiling across all PNGs,
+// counting base64, both JSON representations and headroom for the JSON-RPC envelope.
+async function appendScreenshots(result, request) {
+  const body = result.structuredContent
+  let remaining = 3 * 1024 * 1024 - 1024 - Buffer.byteLength(JSON.stringify(result))
+  async function append(shot, label) {
+    if (!shot?.file || shot.error || remaining < 128) return
+    const data = await screenshotData(shot.file, remaining - 128)
+    if (!data) return
+    if (label) result.content.push({ type: 'text', text: label })
+    result.content.push({ type: 'image', data, mimeType: 'image/png' })
+    remaining -= data.length + 128
+  }
+  if (body.batch && Array.isArray(body.results)) {
+    for (const [index, entry] of body.results.entries()) {
+      if (request.calls?.[index]?.returnScreenshot) await append(entry?.screenshot, `calls[${index}] screenshot:`)
+    }
+  }
+  if (request.returnScreenshot) await append(body.screenshot, body.batch ? 'Batch screenshot:' : '')
 }
 
 /** Refuse a write to a file other than the configured default (see assist.mjs). */
@@ -1145,7 +1223,8 @@ function install(client) {
 
 /* Guarded so the module can be imported — by a test, or by anything that wants the pure
  * schema/result helpers — without the import itself starting to read stdin. */
-const RUNNING_AS_CLI = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
+const RUNNING_AS_CLI = process.argv[1] && fs.existsSync(process.argv[1]) &&
+  import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href
 if (RUNNING_AS_CLI) {
   const flag = process.argv.indexOf('--install')
   if (flag >= 0) install(process.argv[flag + 1] || '')

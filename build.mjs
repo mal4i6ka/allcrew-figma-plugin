@@ -51,7 +51,8 @@ async function copyUi() {
     }
     const output = await embeddedScript(entry);
     const embedded = JSON.stringify(output.source).replace(/<\/script/gi, "<\\/script");
-    ui = ui.replace(entry.marker, embedded);
+    // Treat script contents literally, including the batch alias escape `$$`.
+    ui = ui.replace(entry.marker, () => embedded);
     if (entry.fingerprintMarker) {
       const count = ui.split(entry.fingerprintMarker).length - 1;
       if (count !== 1) throw new Error(`ui.html contains ${entry.fingerprintMarker} ${count} time(s), expected exactly 1`);

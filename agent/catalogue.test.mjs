@@ -74,6 +74,15 @@ test('Allow changes off leaves the writes out and says so in one line', () => {
   assert.equal(hiddenReason(OPS[3], file('figma', false)), 'writes are off — turn on Allow changes')
 })
 
+test('the DOM capture recipe requires a bridge offering the write in this editor', () => {
+  const dom = { name: 'node.importDom', source: 'bridge', editors: ['figma'], mutates: true }
+  const withImport = (editor, write) => catalogueText(buildCatalogue([{ ...file(editor, write), ops: [...OPS, dom] }]))
+  assert.match(withImport('figma', true), /captureDom\(element\).*node\.importDom.*snapshot.*dryRun:true/)
+  assert.doesNotMatch(withImport('figma', false), /captureDom|importDom/)
+  assert.doesNotMatch(withImport('figjam', true), /captureDom|importDom/)
+  assert.doesNotMatch(catalogueText(buildCatalogue([file('figma')])), /captureDom|importDom/)
+})
+
 test('a file without variables or styles folds those ops to the end — never hides them', () => {
   const empty = buildCatalogue([file('figma', true, { variables: 0, collections: 0, paintStyles: 0, textStyles: 0 })])
   assert.ok(empty.visible.some((op) => op.name === 'variables.create'), 'still offered: the agent may be about to create one')
